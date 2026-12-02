@@ -1,36 +1,24 @@
 # site
 
 Página particular com as minhas aplicações web, publicada no Cloudflare
-(Worker só de arquivos estáticos, `wrangler.jsonc`) e protegida pelo
-Cloudflare Access (só eu entro).
+(Worker só de arquivos estáticos `william-apps`, ver `wrangler.jsonc`) e
+protegida pelo Cloudflare Access (só eu entro).
 
 ## Como funciona
 
-- `pagina/` é a página inicial (HTML/CSS puro).
-- `aplicacoes.json` lista as aplicações: repositório no GitHub e nome do
-  pacote web anexado às releases (ex.: `holistico-web.zip`).
-- `construir.py` monta `dist/`: copia a página e, para cada aplicação, baixa o
-  pacote da **release mais recente** e o extrai em `dist/<id>/`. Aplicação sem
-  release ou sem pacote aparece como "Em breve".
+- `pagina/` é publicada como está: página inicial, estilo, `_headers` e
+  `robots.txt` (sem indexação).
+- `pagina/aplicacoes.json` lista as aplicações e o endereço de cada uma.
+  Aplicação com `"url": null` aparece como "Em breve".
+- Cada aplicação tem o **seu próprio Worker** no Cloudflare, ligado ao
+  repositório dela: a cada push no branch principal o Cloudflare compila e
+  publica a versão nova. Não há GitHub Actions nem token envolvidos.
 
-Para adicionar uma aplicação, acrescente uma entrada em `aplicacoes.json` e faça
-a release dela anexar o pacote web (um `.zip` com o `index.html` na raiz).
+## Configuração no Cloudflare
 
-## Configuração no Cloudflare (Workers & Pages)
+- **Build command:** vazio
+- **Deploy command:** `npx wrangler deploy`
 
-- **Build command:** `python3 construir.py`
-- **Deploy command:** `npx wrangler deploy` (publica o `dist/`, ver
-  `wrangler.jsonc`)
-- **Variável de build (Encrypt):** `GITHUB_TOKEN`: token *fine-grained* do
-  GitHub com acesso só de leitura a **Contents** nos repositórios das
-  aplicações (eles são privados).
-- **Deploy hook:** criado no Worker em *Settings › Builds › Deploy Hooks*. A URL vai para
-  o secret `CLOUDFLARE_DEPLOY_HOOK` de cada repositório de aplicação, que a
-  chama ao publicar uma release. Assim o site é reconstruído sozinho.
-
-## Testar localmente
-
-```sh
-GITHUB_TOKEN=... python3 construir.py
-python3 -m http.server -d dist 8000
-```
+Para adicionar uma aplicação: crie o Worker dela (ligado ao repositório),
+ative o Cloudflare Access no endereço `workers.dev` e acrescente a entrada em
+`pagina/aplicacoes.json`.

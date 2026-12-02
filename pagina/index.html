@@ -12,7 +12,7 @@
   <body>
     <header>
       <h1>Minhas aplicações</h1>
-      <p>Sempre na versão mais recente publicada.</p>
+      <p>Cada aplicação é atualizada sozinha a cada mudança no repositório dela.</p>
     </header>
     <main id="lista" aria-live="polite">
       <p class="carregando">Carregando…</p>
@@ -26,9 +26,6 @@
       </article>
     </template>
     <script>
-      const formatarData = (iso) =>
-        iso ? new Date(iso).toLocaleDateString("pt-BR") : "";
-
       fetch("aplicacoes.json", { cache: "no-store" })
         .then((r) => r.json())
         .then((apps) => {
@@ -41,9 +38,9 @@
             c.querySelector(".descricao").textContent = app.descricao;
             const versao = c.querySelector(".versao");
             const abrir = c.querySelector(".abrir");
-            if (app.disponivel) {
-              versao.textContent = `${app.versao} · ${formatarData(app.publicada_em)}`;
-              abrir.href = `${app.id}/`;
+            if (app.url) {
+              versao.textContent = new URL(app.url).host;
+              abrir.href = app.url;
             } else {
               versao.textContent = "Em breve";
               c.querySelector(".cartao").classList.add("indisponivel");
