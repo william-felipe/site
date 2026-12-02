@@ -1,0 +1,10 @@
+// Worker só de arquivos estáticos: publica o dist/ que o construir.py monta.
+// Build command: python3 construir.py · Deploy command: npx wrangler deploy
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "william-apps",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}

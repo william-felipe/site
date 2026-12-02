@@ -1,0 +1,63 @@
+/* Paleta: https://coolors.co/080705-2dd881-1282a2-e84855-eee5e9 */
+:root {
+  --fundo: #080705;
+  --verde: #2dd881;
+  --azul: #1282a2;
+  --vermelho: #e84855;
+  --texto: #eee5e9;
+  --cartao: #16140f;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+header, main {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 0;
+}
+
+h1 { margin: 0; color: var(--verde); }
+header p { margin: 0.25rem 0 0; opacity: 0.7; }
+
+main {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+  padding-bottom: 2rem;
+}
+
+.cartao {
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem;
+  background: var(--cartao);
+  border: 1px solid #2a2620;
+  border-top: 4px solid var(--azul);
+  border-radius: 0.5rem;
+}
+
+.cartao h2 { margin: 0 0 0.5rem; font-size: 1.25rem; }
+.descricao { flex: 1; margin: 0 0 0.75rem; }
+.versao { margin: 0 0 1rem; font-size: 0.875rem; opacity: 0.7; }
+
+.abrir {
+  align-self: flex-start;
+  padding: 0.5rem 1.25rem;
+  background: var(--verde);
+  color: var(--fundo);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 0.375rem;
+}
+.abrir:hover, .abrir:focus-visible { background: var(--texto); }
+
+.indisponivel { border-top-color: var(--vermelho); opacity: 0.6; }
