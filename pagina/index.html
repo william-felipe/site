@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Uso particular: pede aos buscadores que não indexem nem guardem cópia. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Minhas aplicações</title>
+    <link rel="stylesheet" href="estilo.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Minhas aplicações</h1>
+      <p>Sempre na versão mais recente publicada.</p>
+    </header>
+    <main id="lista" aria-live="polite">
+      <p class="carregando">Carregando…</p>
+    </main>
+    <template id="cartao">
+      <article class="cartao">
+        <h2></h2>
+        <p class="descricao"></p>
+        <p class="versao"></p>
+        <a class="abrir">Abrir</a>
+      </article>
+    </template>
+    <script>
+      const formatarData = (iso) =>
+        iso ? new Date(iso).toLocaleDateString("pt-BR") : "";
+
+      fetch("aplicacoes.json", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((apps) => {
+          const lista = document.getElementById("lista");
+          const modelo = document.getElementById("cartao");
+          lista.replaceChildren();
+          for (const app of apps) {
+            const c = modelo.content.cloneNode(true);
+            c.querySelector("h2").textContent = app.nome;
+            c.querySelector(".descricao").textContent = app.descricao;
+            const versao = c.querySelector(".versao");
+            const abrir = c.querySelector(".abrir");
+            if (app.disponivel) {
+              versao.textContent = `${app.versao} · ${formatarData(app.publicada_em)}`;
+              abrir.href = `${app.id}/`;
+            } else {
+              versao.textContent = "Em breve";
+              c.querySelector(".cartao").classList.add("indisponivel");
+              abrir.remove();
+            }
+            lista.append(c);
+          }
+        })
+        .catch(() => {
+          document.getElementById("lista").textContent =
+            "Não foi possível carregar a lista de aplicações.";
+        });
+    </script>
+  </body>
+</html>
