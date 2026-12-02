@@ -22,7 +22,9 @@
         <h2></h2>
         <p class="descricao"></p>
         <p class="versao"></p>
-        <a class="abrir">Abrir</a>
+        <div class="acoes">
+          <a class="abrir">Abrir</a>
+        </div>
       </article>
     </template>
     <script>
@@ -41,6 +43,13 @@
             if (app.url) {
               versao.textContent = new URL(app.url).host;
               abrir.href = app.url;
+              for (const d of app.downloads ?? []) {
+                const a = document.createElement("a");
+                a.className = "baixar";
+                a.href = new URL(d.arquivo, app.url).href;
+                a.textContent = `Baixar · ${d.sistema}`;
+                c.querySelector(".acoes").append(a);
+              }
             } else {
               versao.textContent = "Em breve";
               c.querySelector(".cartao").classList.add("indisponivel");
