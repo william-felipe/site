@@ -1,7 +1,8 @@
 # site
 
-Página particular com as minhas aplicações web, publicada no Cloudflare Pages
-e protegida pelo Cloudflare Access (só eu entro).
+Página particular com as minhas aplicações web, publicada no Cloudflare
+(Worker só de arquivos estáticos, `wrangler.jsonc`) e protegida pelo
+Cloudflare Access (só eu entro).
 
 ## Como funciona
 
@@ -15,14 +16,15 @@ e protegida pelo Cloudflare Access (só eu entro).
 Para adicionar uma aplicação, acrescente uma entrada em `aplicacoes.json` e faça
 a release dela anexar o pacote web (um `.zip` com o `index.html` na raiz).
 
-## Configuração no Cloudflare Pages
+## Configuração no Cloudflare (Workers & Pages)
 
 - **Build command:** `python3 construir.py`
-- **Build output directory:** `dist`
-- **Variável de ambiente (Secret):** `GITHUB_TOKEN`: token *fine-grained* do
+- **Deploy command:** `npx wrangler deploy` (publica o `dist/`, ver
+  `wrangler.jsonc`)
+- **Variável de build (Encrypt):** `GITHUB_TOKEN`: token *fine-grained* do
   GitHub com acesso só de leitura a **Contents** nos repositórios das
   aplicações (eles são privados).
-- **Deploy hook:** criado em *Settings › Builds › Deploy hooks*. A URL vai para
+- **Deploy hook:** criado no Worker em *Settings › Builds › Deploy Hooks*. A URL vai para
   o secret `CLOUDFLARE_DEPLOY_HOOK` de cada repositório de aplicação, que a
   chama ao publicar uma release. Assim o site é reconstruído sozinho.
 
