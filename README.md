@@ -20,9 +20,25 @@ protegida pelo Cloudflare Access (só eu entro).
   repositório dela: a cada push no branch principal o Cloudflare compila e
   publica a versão nova. Não há GitHub Actions nem token envolvidos.
 
+## Sair e log de acessos
+
+- O botão **Sair** é um link para `/cdn-cgi/access/logout`, que encerra a
+  sessão do Cloudflare Access.
+- `pagina/acessos.html` mostra os logins registrados pelo Access. Os dados vêm
+  de `/api/acessos`, servido por `src/index.js`: o Worker confere o token do
+  Access (assinatura, emissor e AUD) e só então consulta a API do Cloudflare
+  (`/accounts/{id}/access/logs/access_requests`).
+- Variáveis no painel do Worker (*Settings › Variables and Secrets*; o
+  `keep_vars` do `wrangler.jsonc` evita que o deploy as apague):
+  - `TEAM_DOMAIN` (texto): o nome do time do Zero Trust, ex.: `felipe-william`;
+  - `POLICY_AUD` (texto): o *Application Audience (AUD) Tag* da aplicação
+    `william-apps` no Access;
+  - `CF_API_TOKEN` (secret): token da API com permissão de leitura
+    *Access: Audit Logs*.
+
 ## Configuração no Cloudflare
 
-- **Build command:** vazio
+- **Build command:** vazio (o `src/index.js` não precisa de build)
 - **Deploy command:** `npx wrangler deploy`
 
 Para adicionar uma aplicação: crie o Worker dela (ligado ao repositório),

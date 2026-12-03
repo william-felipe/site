@@ -1,10 +1,19 @@
-// Worker só de arquivos estáticos: publica a pasta pagina/ como está.
+// Worker do site: publica pagina/ e roda src/index.js só nos caminhos que não
+// são arquivos (a API /api/*: e-mail de quem está logado e log de acessos).
 // Build command: (vazio) · Deploy command: npx wrangler deploy
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "william-apps",
+  "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./pagina"
-  }
+    "directory": "./pagina",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "ACCOUNT_ID": "18df5f08cc0d18b002b9981bedc54571"
+  },
+  // TEAM_DOMAIN, POLICY_AUD e o secret CF_API_TOKEN ficam no painel do Worker
+  // (Settings › Variables and Secrets); keep_vars evita que o deploy os apague.
+  "keep_vars": true
 }

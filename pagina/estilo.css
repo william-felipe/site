@@ -41,3 +41,18 @@
   --bs-btn-active-color: #fff;
   --bs-btn-active-bg: var(--azul);
 }
+
+.barra { background: #0f0e0b; }
+
+.btn-outline-vermelho {
+  --bs-btn-color: #eee5e9;
+  --bs-btn-border-color: var(--vermelho);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--vermelho);
+  --bs-btn-hover-border-color: var(--vermelho);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--vermelho);
+}
+
+.tabela-acessos { --bs-table-bg: #16140f; }
+.tabela-acessos td, .tabela-acessos th { white-space: nowrap; }
