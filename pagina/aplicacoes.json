@@ -6,17 +6,21 @@
     "downloads": [
       {
         "sistema": "Windows",
-        "arquivo": "download/holistico-windows-x86_64.zip"
+        "arquivo": "download/holistico-windows-x86_64.zip",
+        "icone": "windows"
       },
       {
         "sistema": "Linux",
-        "arquivo": "download/holistico-linux-x86_64.tar.gz"
+        "arquivo": "download/holistico-linux-x86_64.tar.gz",
+        "icone": "tux"
       }
-    ]
+    ],
+    "icone": "wallet2"
   },
   {
     "nome": "Desígnio",
     "descricao": "CAD para modelagem plana de roupas e acessórios.",
-    "url": null
+    "url": null,
+    "icone": "scissors"
   }
 ]
