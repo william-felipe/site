@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-bs-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,60 +7,96 @@
     <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
     <meta name="referrer" content="no-referrer" />
     <title>Minhas aplicações</title>
+    <!-- Bootstrap 5 e Bootstrap Icons hospedados aqui (vendor/): sem CDN de terceiros. -->
+    <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="estilo.css" />
   </head>
   <body>
-    <header>
-      <h1>Minhas aplicações</h1>
-      <p>Cada aplicação é atualizada sozinha a cada mudança no repositório dela.</p>
+    <header class="container py-5">
+      <h1 class="display-5 fw-bold text-verde mb-1">
+        <i class="bi bi-grid-3x3-gap-fill me-2" aria-hidden="true"></i>Minhas aplicações
+      </h1>
+      <p class="lead text-body-secondary mb-0">
+        Cada aplicação é atualizada sozinha a cada mudança no repositório dela.
+      </p>
     </header>
-    <main id="lista" aria-live="polite">
-      <p class="carregando">Carregando…</p>
-    </main>
-    <template id="cartao">
-      <article class="cartao">
-        <h2></h2>
-        <p class="descricao"></p>
-        <p class="versao"></p>
-        <div class="acoes">
-          <a class="abrir">Abrir</a>
+
+    <main class="container pb-5">
+      <div id="lista" class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4" aria-live="polite">
+        <div class="col">
+          <div class="d-flex align-items-center gap-2 text-body-secondary">
+            <div class="spinner-border spinner-border-sm" role="status"></div>
+            Carregando…
+          </div>
         </div>
-      </article>
+      </div>
+    </main>
+
+    <template id="cartao">
+      <div class="col">
+        <article class="card h-100 cartao">
+          <div class="card-body d-flex flex-column">
+            <h2 class="card-title h4 d-flex align-items-center gap-2">
+              <i class="bi icone" aria-hidden="true"></i><span class="nome"></span>
+            </h2>
+            <p class="card-text descricao flex-grow-1"></p>
+            <p class="card-text small text-body-secondary endereco"></p>
+            <div class="d-flex flex-wrap gap-2 acoes"></div>
+          </div>
+        </article>
+      </div>
     </template>
+
     <script>
+      const lista = document.getElementById("lista");
+      const modelo = document.getElementById("cartao");
+
+      function botao(classe, icone, texto, href) {
+        const a = document.createElement("a");
+        a.className = `btn ${classe} d-inline-flex align-items-center gap-2`;
+        a.href = href;
+        const i = document.createElement("i");
+        i.className = `bi bi-${icone}`;
+        i.setAttribute("aria-hidden", "true");
+        a.append(i, texto);
+        return a;
+      }
+
       fetch("aplicacoes.json", { cache: "no-store" })
         .then((r) => r.json())
         .then((apps) => {
-          const lista = document.getElementById("lista");
-          const modelo = document.getElementById("cartao");
           lista.replaceChildren();
           for (const app of apps) {
             const c = modelo.content.cloneNode(true);
-            c.querySelector("h2").textContent = app.nome;
+            c.querySelector(".icone").classList.add(`bi-${app.icone ?? "app"}`);
+            c.querySelector(".nome").textContent = app.nome;
             c.querySelector(".descricao").textContent = app.descricao;
-            const versao = c.querySelector(".versao");
-            const abrir = c.querySelector(".abrir");
+            const endereco = c.querySelector(".endereco");
+            const acoes = c.querySelector(".acoes");
             if (app.url) {
-              versao.textContent = new URL(app.url).host;
-              abrir.href = app.url;
+              endereco.textContent = new URL(app.url).host;
+              acoes.append(botao("btn-verde", "box-arrow-up-right", "Abrir", app.url));
               for (const d of app.downloads ?? []) {
-                const a = document.createElement("a");
-                a.className = "baixar";
-                a.href = new URL(d.arquivo, app.url).href;
-                a.textContent = `Baixar · ${d.sistema}`;
-                c.querySelector(".acoes").append(a);
+                const b = botao("btn-outline-azul", d.icone ?? "download", d.sistema,
+                  new URL(d.arquivo, app.url).href);
+                b.title = `Baixar para ${d.sistema}`;
+                const seta = document.createElement("i");
+                seta.className = "bi bi-download";
+                seta.setAttribute("aria-hidden", "true");
+                b.append(seta);
+                acoes.append(b);
               }
             } else {
-              versao.textContent = "Em breve";
               c.querySelector(".cartao").classList.add("indisponivel");
-              abrir.remove();
+              endereco.innerHTML = '<span class="badge text-bg-secondary"><i class="bi bi-hourglass-split me-1"></i>Em breve</span>';
             }
             lista.append(c);
           }
         })
         .catch(() => {
-          document.getElementById("lista").textContent =
-            "Não foi possível carregar a lista de aplicações.";
+          lista.innerHTML =
+            '<div class="col-12"><div class="alert alert-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Não foi possível carregar a lista de aplicações.</div></div>';
         });
     </script>
   </body>
