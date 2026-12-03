@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR" data-bs-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Uso particular: pede aos buscadores que não indexem nem guardem cópia. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Acessos · Minhas aplicações</title>
+    <!-- Bootstrap 5 e Bootstrap Icons hospedados aqui (vendor/): sem CDN de terceiros. -->
+    <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="estilo.css" />
+  </head>
+  <body>
+    <nav class="navbar navbar-expand border-bottom barra">
+      <div class="container">
+        <a class="navbar-brand fw-semibold text-verde" href="/">
+          <i class="bi bi-grid-3x3-gap-fill me-1" aria-hidden="true"></i>Minhas aplicações
+        </a>
+        <div class="navbar-nav me-auto">
+          <a class="nav-link" href="/">Aplicações</a>
+          <a class="nav-link active" aria-current="page" href="/acessos.html"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Acessos</a>
+        </div>
+        <span class="usuario navbar-text small me-3 d-none d-md-inline" hidden>
+          <i class="bi bi-person-circle me-1" aria-hidden="true"></i><span id="usuario"></span>
+        </span>
+        <a class="btn btn-sm btn-outline-vermelho d-inline-flex align-items-center gap-1" href="/cdn-cgi/access/logout">
+          <i class="bi bi-box-arrow-right" aria-hidden="true"></i>Sair
+        </a>
+      </div>
+    </nav>
+
+    <header class="container py-5">
+      <h1 class="display-5 fw-bold text-verde mb-1">Log de acessos</h1>
+      <p class="lead text-body-secondary mb-0">
+        Logins registrados pelo Cloudflare Access, do mais recente para o mais antigo.
+      </p>
+    </header>
+
+    <main class="container pb-5">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <label class="form-label mb-0" for="limite">Mostrar</label>
+        <select id="limite" class="form-select form-select-sm w-auto">
+          <option>25</option><option selected>50</option><option>100</option><option>200</option>
+        </select>
+        <button id="atualizar" class="btn btn-sm btn-outline-azul d-inline-flex align-items-center gap-1">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Atualizar
+        </button>
+        <span id="resumo" class="small text-body-secondary ms-auto"></span>
+      </div>
+      <div id="aviso"></div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle tabela-acessos">
+          <thead>
+            <tr>
+              <th scope="col">Data e hora</th>
+              <th scope="col">Resultado</th>
+              <th scope="col">E-mail</th>
+              <th scope="col">Aplicação</th>
+              <th scope="col">IP</th>
+              <th scope="col">Login por</th>
+            </tr>
+          </thead>
+          <tbody id="linhas">
+            <tr><td colspan="6" class="text-body-secondary">
+              <span class="spinner-border spinner-border-sm me-2" role="status"></span>Carregando…
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+
+    <script src="nav.js"></script>
+    <script src="acessos.js"></script>
+  </body>
+</html>
