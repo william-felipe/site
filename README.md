@@ -36,6 +36,15 @@ protegida pelo Cloudflare Access (só eu entro).
   - `CF_API_TOKEN` (secret): token da API com permissão de leitura
     *Access: Audit Logs*.
 
+## Tarefas
+
+- `pagina/tarefas.html` mostra a lista de tarefas para criar as aplicações do
+  levantamento de requisitos, com o progresso de cada uma.
+- A lista fica em `pagina/tarefas.json` (aplicação › fases › tarefas). Para
+  marcar uma tarefa como feita, troque `"feito": false` por `true` e faça o
+  push; para acrescentar uma, inclua `{ "texto": "...", "feito": false }` na
+  fase certa.
+
 ## Configuração no Cloudflare
 
 - **Build command:** vazio (o `src/index.js` não precisa de build)
