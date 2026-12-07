@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR" data-bs-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Uso particular: pede aos buscadores que não indexem nem guardem cópia. -->
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Tarefas · Minhas aplicações</title>
+    <!-- Bootstrap 5 e Bootstrap Icons hospedados aqui (vendor/): sem CDN de terceiros. -->
+    <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="estilo.css" />
+  </head>
+  <body>
+    <nav class="navbar navbar-expand border-bottom barra">
+      <div class="container">
+        <a class="navbar-brand fw-semibold text-verde" href="/">
+          <i class="bi bi-grid-3x3-gap-fill me-1" aria-hidden="true"></i>Minhas aplicações
+        </a>
+        <div class="navbar-nav me-auto">
+          <a class="nav-link" href="/">Aplicações</a>
+          <a class="nav-link" href="/acessos.html"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Acessos</a>
+          <a class="nav-link active" aria-current="page" href="/tarefas.html"><i class="bi bi-list-check me-1" aria-hidden="true"></i>Tarefas</a>
+        </div>
+        <span class="usuario navbar-text small me-3 d-none d-md-inline" hidden>
+          <i class="bi bi-person-circle me-1" aria-hidden="true"></i><span id="usuario"></span>
+        </span>
+        <a class="btn btn-sm btn-outline-vermelho d-inline-flex align-items-center gap-1" href="/cdn-cgi/access/logout">
+          <i class="bi bi-box-arrow-right" aria-hidden="true"></i>Sair
+        </a>
+      </div>
+    </nav>
+
+    <header class="container py-5">
+      <h1 class="display-5 fw-bold text-verde mb-1">Tarefas</h1>
+      <p class="lead text-body-secondary mb-0">
+        O que falta para criar cada aplicação do levantamento de requisitos.
+      </p>
+    </header>
+
+    <main class="container pb-5">
+      <div id="projetos" class="d-flex flex-column gap-4" aria-live="polite">
+        <div class="d-flex align-items-center gap-2 text-body-secondary">
+          <div class="spinner-border spinner-border-sm" role="status"></div>
+          Carregando…
+        </div>
+      </div>
+    </main>
+
+    <script src="nav.js"></script>
+    <script src="tarefas.js"></script>
+  </body>
+</html>

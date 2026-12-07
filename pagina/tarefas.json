@@ -1,0 +1,147 @@
+[
+  {
+    "nome": "Organizador automático de arquivos",
+    "icone": "folder-check",
+    "resumo": "Lê Desktop, Documentos e o scanner e organiza os arquivos pelas pessoas, entidades e propriedades citadas. 100% offline.",
+    "fases": [
+      {
+        "nome": "Definição",
+        "tarefas": [
+          { "texto": "Escolher a tecnologia do programa de computador e do OCR local (sem nuvem)", "feito": false },
+          { "texto": "Definir a convenção de nomes dos arquivos", "feito": false },
+          { "texto": "Definir a estrutura de pastas de destino (por pessoa, entidade e propriedade)", "feito": false },
+          { "texto": "Definir a pasta de entrada das digitalizações do scanner", "feito": false }
+        ]
+      },
+      {
+        "nome": "Leitura dos arquivos",
+        "tarefas": [
+          { "texto": "Varrer as pastas Desktop e Documentos", "feito": false },
+          { "texto": "Ler os documentos que chegam do scanner", "feito": false },
+          { "texto": "Extrair o texto de PDFs com texto", "feito": false },
+          { "texto": "OCR de PDFs escaneados e imagens", "feito": false },
+          { "texto": "Tratar documentos antigos ou mal conservados (OCR de baixa qualidade)", "feito": false },
+          { "texto": "Ler documentos de texto e planilhas", "feito": false }
+        ]
+      },
+      {
+        "nome": "Análise e índice",
+        "tarefas": [
+          { "texto": "Identificar pessoas, entidades e propriedades no conteúdo", "feito": false },
+          { "texto": "Agrupar os arquivos relacionados no mesmo lugar", "feito": false },
+          { "texto": "Montar o índice para localizar documentos (ex.: \"certidão de fulano\")", "feito": false },
+          { "texto": "Mostrar onde cada arquivo está", "feito": false }
+        ]
+      },
+      {
+        "nome": "Modo assistido",
+        "tarefas": [
+          { "texto": "Sugerir nomes padronizados para renomear", "feito": false },
+          { "texto": "Detectar arquivos duplicados e sugerir a remoção", "feito": false },
+          { "texto": "Tela para o usuário confirmar cada ação", "feito": false },
+          { "texto": "Pasta de quarentena com recuperação de duplicados e excluídos", "feito": false },
+          { "texto": "Garantir que nada é apagado sozinho nem de forma definitiva", "feito": false },
+          { "texto": "Registrar cada ação feita (o que mudou e onde estava)", "feito": false }
+        ]
+      },
+      {
+        "nome": "Privacidade e entrega",
+        "tarefas": [
+          { "texto": "Garantir e testar que nenhum dado sai do computador", "feito": false },
+          { "texto": "Rodar em uma única máquina, sem pasta compartilhada em rede", "feito": false },
+          { "texto": "Gerar o executável e cadastrar a aplicação no site", "feito": false }
+        ]
+      }
+    ]
+  },
+  {
+    "nome": "Treino em matemática avançada",
+    "icone": "calculator",
+    "resumo": "Treina cálculo, álgebra, álgebra linear, teoria dos números e geometria para dominar os conceitos a ponto de generalizar.",
+    "fases": [
+      {
+        "nome": "Definição",
+        "tarefas": [
+          { "texto": "Definir o formato do programa de computador e se precisa de conexão", "feito": false },
+          { "texto": "Escolher como mostrar fórmulas (renderização de LaTeX)", "feito": false },
+          { "texto": "Definir como as respostas são corrigidas", "feito": false }
+        ]
+      },
+      {
+        "nome": "Conteúdo",
+        "tarefas": [
+          { "texto": "Organizar o conteúdo por área: cálculo, álgebra, álgebra linear, teoria dos números e geometria", "feito": false },
+          { "texto": "Montar o banco de problemas seguindo os capítulos do Leithold", "feito": false }
+        ]
+      },
+      {
+        "nome": "Eixos de treino",
+        "tarefas": [
+          { "texto": "Memorização: associar conceitos (com revisão espaçada)", "feito": false },
+          { "texto": "Generalização: demonstrações de conceitos e teoremas", "feito": false },
+          { "texto": "Abstração: transformar problemas do dia a dia em linguagem matemática", "feito": false },
+          { "texto": "Suposição: simulações, testes e formulação de conjecturas", "feito": false }
+        ]
+      },
+      {
+        "nome": "Entrega",
+        "tarefas": [
+          { "texto": "Acompanhar o progresso do aluno por área e por eixo", "feito": false },
+          { "texto": "Publicar e cadastrar a aplicação no site", "feito": false }
+        ]
+      }
+    ]
+  },
+  {
+    "nome": "ERP da fábrica de confecção",
+    "icone": "building-gear",
+    "resumo": "Gestão integrada de toda a fábrica, com simulações de equipe e planejamento com redundância.",
+    "fases": [
+      {
+        "nome": "Definição",
+        "tarefas": [
+          { "texto": "Definir quem usa o sistema e o que cada um pode ver e fazer", "feito": false },
+          { "texto": "Decidir onde o sistema roda para ser centralizado (vários usuários)", "feito": false },
+          { "texto": "Decidir o que aproveitar do ERP pessoal (holístico)", "feito": false },
+          { "texto": "Modelar os dados: produtos, materiais, funcionários, máquinas e processos", "feito": false }
+        ]
+      },
+      {
+        "nome": "Módulos",
+        "tarefas": [
+          { "texto": "Controle de estoque", "feito": false },
+          { "texto": "Recursos humanos", "feito": false },
+          { "texto": "Planejamento dos processos de produção", "feito": false },
+          { "texto": "Otimização da linha de produção", "feito": false },
+          { "texto": "Manutenção do prédio", "feito": false },
+          { "texto": "Manutenção das máquinas", "feito": false },
+          { "texto": "Acompanhamento geral da empresa, com tudo registrado", "feito": false }
+        ]
+      },
+      {
+        "nome": "Simulações",
+        "tarefas": [
+          { "texto": "Funcionários necessários para manter a empresa funcionando", "feito": false },
+          { "texto": "Quanto a produção depende de cada funcionário", "feito": false },
+          { "texto": "Impacto de faltas, saídas e horas extras", "feito": false },
+          { "texto": "Benefício e folga possíveis sem prejudicar a produção", "feito": false },
+          { "texto": "Estratégias para cobrir faltas sem prejudicar empresa nem funcionário", "feito": false },
+          { "texto": "Levantar os outros cenários a simular", "feito": false }
+        ]
+      },
+      {
+        "nome": "Redundância",
+        "tarefas": [
+          { "texto": "Planejar equipes com redundância para nenhum processo parar", "feito": false },
+          { "texto": "Usar a folga para reduzir a carga e dar mais descanso aos funcionários", "feito": false }
+        ]
+      },
+      {
+        "nome": "Entrega",
+        "tarefas": [
+          { "texto": "Publicar e cadastrar a aplicação no site", "feito": false }
+        ]
+      }
+    ]
+  }
+]

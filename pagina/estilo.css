@@ -56,3 +56,12 @@
 
 .tabela-acessos { --bs-table-bg: #16140f; }
 .tabela-acessos td, .tabela-acessos th { white-space: nowrap; }
+
+.progresso { flex: 1; height: 0.6rem; background: #2a2620; }
+.progresso .progress-bar { background: var(--verde); }
+.fase { border-top: 1px solid var(--bs-border-color); }
+.fase summary { cursor: pointer; }
+.tarefa.feita span { text-decoration: line-through; color: var(--bs-secondary-color); }
+
+/* O d-md-inline do Bootstrap vencia o atributo hidden: o ícone aparecia sem e-mail. */
+.usuario[hidden] { display: none !important; }

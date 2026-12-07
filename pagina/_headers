@@ -5,3 +5,6 @@
 
 /aplicacoes.json
   Cache-Control: no-cache
+
+/tarefas.json
+  Cache-Control: no-cache
