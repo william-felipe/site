@@ -22,5 +22,11 @@
     "descricao": "CAD para modelagem plana de roupas e acessórios.",
     "url": null,
     "icone": "scissors"
+  },
+  {
+    "nome": "Forms Designer",
+    "descricao": "Editor visual de telas no estilo do Windows Forms. Os projetos ficam salvos na nuvem (R2).",
+    "url": "/designer/",
+    "icone": "window-stack"
   }
 ]

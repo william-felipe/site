@@ -45,6 +45,18 @@ protegida pelo Cloudflare Access (só eu entro).
   push; para acrescentar uma, inclua `{ "texto": "...", "feito": false }` na
   fase certa.
 
+## Forms Designer
+
+- `pagina/designer/index.html` é o editor (um arquivo só), aberto em `/designer/`.
+  A única mudança no editor original: o login é o do Cloudflare Access (não há
+  usuário e senha), e "Sair da conta" leva ao logout do Access.
+- Os projetos ficam no bucket R2 `forms-designer` (binding `PROJETOS` no
+  `wrangler.jsonc`), em `designer/{e-mail}/{id}.json`. A API é a mesma do
+  servidor em Rust do projeto original, servida por `src/designer.js` em
+  `/designer/api/*`, sempre depois de conferir o token do Access.
+- O bucket precisa existir antes do deploy: painel do Cloudflare › R2 ›
+  *Create bucket* › `forms-designer`.
+
 ## Configuração no Cloudflare
 
 - **Build command:** vazio (o `src/index.js` não precisa de build)

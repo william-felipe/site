@@ -3,6 +3,7 @@
 //
 //   GET /api/eu       → e-mail de quem está logado
 //   GET /api/acessos  → últimos acessos registrados pelo Cloudflare Access
+//   /designer/api/*   → projetos do Forms Designer na nuvem (src/designer.js)
 //
 // Toda chamada da API confere o token do Cloudflare Access (cabeçalho
 // Cf-Access-Jwt-Assertion): assinatura, emissor (o seu team domain) e público
@@ -14,6 +15,8 @@
 //   POLICY_AUD    texto  "Application Audience (AUD) Tag" da aplicação no Access
 //   CF_API_TOKEN  secret token da API com permissão "Access: Audit Logs" (leitura)
 //   ACCOUNT_ID    texto  definido no wrangler.jsonc
+
+import { designerApi } from "./designer.js";
 
 const CERTS_TTL_MS = 60 * 60 * 1000;
 let certsCache = { origem: null, chaves: null, validade: 0 };
@@ -142,6 +145,9 @@ async function listarAcessos(env, limite) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/designer/api/")) {
+      return designerApi(request, env, verificarAcesso, url.pathname.slice("/designer/api".length));
+    }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     if (request.method !== "GET") return json({ erro: "método não permitido" }, 405);
     try {

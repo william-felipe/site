@@ -91,11 +91,13 @@
             const endereco = c.querySelector(".endereco");
             const acoes = c.querySelector(".acoes");
             if (app.url) {
-              endereco.textContent = new URL(app.url).host;
-              acoes.append(botao("btn-verde", "box-arrow-up-right", "Abrir", app.url));
+              // url pode ser absoluta (outro Worker) ou um caminho deste site.
+              const base = new URL(app.url, location.href);
+              endereco.textContent = base.host + (base.origin === location.origin ? base.pathname : "");
+              acoes.append(botao("btn-verde", "box-arrow-up-right", "Abrir", base.href));
               for (const d of app.downloads ?? []) {
                 const b = botao("btn-outline-azul", d.icone ?? "download", d.sistema,
-                  new URL(d.arquivo, app.url).href);
+                  new URL(d.arquivo, base).href);
                 b.title = `Baixar para ${d.sistema}`;
                 const seta = document.createElement("i");
                 seta.className = "bi bi-download";
