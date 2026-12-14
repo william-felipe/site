@@ -45,17 +45,19 @@ protegida pelo Cloudflare Access (só eu entro).
   push; para acrescentar uma, inclua `{ "texto": "...", "feito": false }` na
   fase certa.
 
-## Forms Designer
+## Designer de Interfaces
 
-- `pagina/designer/index.html` é o editor (um arquivo só), aberto em `/designer/`.
-  A única mudança no editor original: o login é o do Cloudflare Access (não há
-  usuário e senha), e "Sair da conta" leva ao logout do Access.
-- Os projetos ficam no bucket R2 `forms-designer` (binding `PROJETOS` no
-  `wrangler.jsonc`), em `designer/{e-mail}/{id}.json`. A API é a mesma do
-  servidor em Rust do projeto original, servida por `src/designer.js` em
-  `/designer/api/*`, sempre depois de conferir o token do Access.
-- O bucket precisa existir antes do deploy: painel do Cloudflare › R2 ›
-  *Create bucket* › `forms-designer`.
+- `pagina/designer/` é o editor, aberto em `/designer/`: `index.html` abre o
+  modo usado da última vez, `egui.html` (janelas) ou `ratatui.html` (terminal).
+  Os três arquivos são os do projeto original, com só uma linha a mais (o meta
+  `robots`). Para atualizar o editor, basta trocar esses arquivos.
+- A API fica em `/api/designer/*` (`src/interfaces.js`): é a mesma API do
+  `lib/files.js` original, que usava D1, reescrita para o bucket R2
+  `forms-designer` (binding `PROJETOS`). Arquivos em
+  `interfaces/{e-mail}/{caminho}`, pastas vazias como `interfaces/{e-mail}/{pasta}/`.
+  Toda chamada confere o token do Access, e cada e-mail só vê os seus arquivos.
+- Projetos da versão anterior (Forms Designer, `designer/{e-mail}/{id}.json`)
+  vão sozinhos para a pasta "Forms Designer" na primeira vez que a lista é aberta.
 
 ## Configuração no Cloudflare
 
