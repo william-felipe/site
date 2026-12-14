@@ -24,8 +24,8 @@
     "icone": "scissors"
   },
   {
-    "nome": "Forms Designer",
-    "descricao": "Editor visual de telas no estilo do Windows Forms. Os projetos ficam salvos na nuvem (R2).",
+    "nome": "Designer de Interfaces",
+    "descricao": "Desenha janelas (egui) e telas de terminal (ratatui) e gera o código Rust. Os arquivos ficam na nuvem (R2), em pastas.",
     "url": "/designer/",
     "icone": "window-stack"
   }

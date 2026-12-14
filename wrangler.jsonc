@@ -1,6 +1,6 @@
 // Worker do site: publica pagina/ e roda src/index.js só nos caminhos que não
 // são arquivos (a API /api/*: e-mail de quem está logado e log de acessos;
-// e /designer/api/*: projetos do Forms Designer no R2).
+// e /api/designer/*: arquivos do Designer de Interfaces no R2).
 // Build command: (vazio) · Deploy command: npx wrangler deploy
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -11,8 +11,8 @@
     "directory": "./pagina",
     "binding": "ASSETS"
   },
-  // Projetos do Forms Designer (pagina/designer/). Crie o bucket no painel
-  // (R2 › Create bucket › forms-designer) antes do primeiro deploy.
+  // Arquivos do Designer de Interfaces (pagina/designer/), no bucket R2
+  // forms-designer (criado no painel: R2 › Create bucket).
   "r2_buckets": [
     { "binding": "PROJETOS", "bucket_name": "forms-designer" }
   ],
