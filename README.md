@@ -49,8 +49,11 @@ protegida pelo Cloudflare Access (só eu entro).
 
 - `pagina/designer/` é o editor, aberto em `/designer/`: `index.html` abre o
   modo usado da última vez, `egui.html` (janelas) ou `ratatui.html` (terminal).
-  Os três arquivos são os do projeto original, com só uma linha a mais (o meta
-  `robots`). Para atualizar o editor, basta trocar esses arquivos.
+  Os três arquivos vêm do projeto original, com o meta `robots` a mais. O
+  `egui.html` tem também mudanças feitas aqui: TableLayout e "Formulário"
+  (rótulos e campos alinhados em tabela), TextAlign nos campos e Font Size do
+  formulário herdado pelos controles. Ao trocar o `egui.html` por uma versão
+  nova do projeto original, essas mudanças precisam ser refeitas.
 - A API fica em `/api/designer/*` (`src/interfaces.js`): é a mesma API do
   `lib/files.js` original, que usava D1, reescrita para o bucket R2
   `forms-designer` (binding `PROJETOS`). Arquivos em
