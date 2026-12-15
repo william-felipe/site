@@ -58,7 +58,8 @@ protegida pelo Cloudflare Access (só eu entro).
   de mostrar só os ícones e o contêiner Expander (seção
   colapsável, que vira acordeão quando empilhada com Dock Top). O `ratatui.html` também ganhou aqui a
   TableLayout e o "Formulário" (no código gerado viram `Layout` com
-  `Constraint` e a função `celula`) e o Expander (seção colapsável). Ao trocar um desses arquivos por uma
+  `Constraint` e a função `celula`) o Expander (seção colapsável) e
+  abas verticais no Tabs (à esquerda ou à direita). Ao trocar um desses arquivos por uma
   versão nova do projeto original, essas mudanças precisam ser refeitas.
 - Ícones no modo egui: o campo Ícone abre uma galeria com prévia, busca e
   filtro por pacote, e importa SVG do usuário (guardados no projeto, em

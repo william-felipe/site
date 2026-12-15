@@ -546,13 +546,20 @@ def('TableLayout',{cat:'Layout',icon:'grid',w:50,h:12,block:true,bdef:{borders:'
  render:(c,r,p)=>{drawBlock(p,r)},clients:(c,r)=>[{...blockInner(c.p,r),tab:0}],arrange:tableArrange});
 /* "Formulário": cria uma TableLayout já com os pares rótulo + campo */
 def('Formulário',{cat:'Layout',icon:'xtext',preset:true,w:50,h:12,desc:'Cria um formulário pronto: uma TableLayout com um rótulo e um campo por linha, já alinhados. Você digita os nomes dos campos.'});
-def('Tabs',{cat:'Layout',icon:'xtabs',w:60,h:16,block:'',def:{tabs:'Geral\nProcessos\nLogs',sel:0,divider:'│',sepline:false,hlfg:'Yellow',hlbg:'',hlbold:true},desc:'Abas (Tabs) com uma página de conteúdo por aba. Solte widgets na página da aba selecionada; clique numa aba para trocar.',
- props:[P('tabs','Abas','list',{cat:'Dados',help:'Uma aba por linha.'}),P('sel','Aba selecionada (0, 1, 2...)','num',{cat:'Dados'}),P('divider','Divisor','text',{cat:'Aparência'}),P('sepline','Linha abaixo das abas','bool',{cat:'Aparência'}),...HL('Yellow','',true)],
- render:(c,r,p)=>{const inn=drawBlock(p,r);const ts=lines(p.tabs);let x=inn.x;const sel=int(p.sel);
+def('Tabs',{cat:'Layout',icon:'xtabs',w:60,h:16,block:'',def:{tabs:'Geral\nProcessos\nLogs',sel:0,pos:'Topo',tabw:0,divider:'│',sepline:false,hlfg:'Yellow',hlbg:'',hlbold:true},desc:'Abas (Tabs) com uma página de conteúdo por aba, no topo ou numa coluna à esquerda ou à direita. Solte widgets na página da aba selecionada; clique numa aba para trocar.',
+ props:[P('tabs','Abas','list',{cat:'Dados',help:'Uma aba por linha.'}),P('sel','Aba selecionada (0, 1, 2...)','num',{cat:'Dados'}),P('pos','Posição das abas','select',{options:['Topo','Esquerda','Direita'],cat:'Layout',desc:'Esquerda ou Direita = abas verticais, uma por linha, numa coluna ao lado da página.'}),P('tabw','Largura da coluna de abas (0 = automática)','num',{cat:'Layout',desc:'Só para abas à esquerda ou à direita.'}),P('divider','Divisor (abas no topo)','text',{cat:'Aparência'}),P('sepline','Linha separando as abas da página','bool',{cat:'Aparência'}),...HL('Yellow','',true)],
+ render:(c,r,p)=>{const inn=drawBlock(p,r);const ts=lines(p.tabs);let x=inn.x;const sel=int(p.sel);const vg=tabsV(c,inn);
+  if(vg){ts.forEach((t,i)=>{if(i>=vg.col.h)return;const y=vg.col.y+i,on=i===sel;const st=on?hlSt(p):null;if(on&&p.hlbg)hline(vg.col.x,y,vg.col.w,' ',st);text(vg.col.x+1,y,t,st,vg.col.w-1);hot(c,vg.col.x,y,vg.col.w,1,()=>{c.p.sel=i},{design:true})});
+   if(p.sepline)vline(vg.sep,inn.y,inn.h,'│',{fg:p.bc||null});return}
   ts.forEach((t,i)=>{if(i){x+=text(x,inn.y,p.divider||'│',null,inn.x+inn.w-x)}const x0=x;x+=text(x,inn.y,' ',null,inn.x+inn.w-x);const w=text(x,inn.y,t,i===sel?hlSt(p):null,inn.x+inn.w-x);
    x+=w;x+=text(x,inn.y,' ',null,inn.x+inn.w-x);hot(c,x0,inn.y,x-x0,1,()=>{c.p.sel=i},{design:true})});
   if(p.sepline)hline(inn.x,inn.y+1,inn.w,'─',{fg:p.bc||null})},
- clients:(c,r)=>{const inn=blockInner(c.p,r);const k=c.p.sepline?2:1;return [{x:inn.x,y:inn.y+k,w:inn.w,h:Math.max(0,inn.h-k),tab:int(c.p.sel)}]}});
+ clients:(c,r)=>{const inn=blockInner(c.p,r);const vg=tabsV(c,inn);if(vg)return [{...vg.pag,tab:int(c.p.sel)}];const k=c.p.sepline?2:1;return [{x:inn.x,y:inn.y+k,w:inn.w,h:Math.max(0,inn.h-k),tab:int(c.p.sel)}]}});
+/* abas verticais: coluna de largura tabw (ou do maior título + 2), 1 célula de espaço ou linha, e a página */
+function tabsCW(p){return int(p.tabw)>0?int(p.tabw):Math.max(4,...lines(p.tabs).map(t=>strW(t)+2))}
+function tabsV(c,inn){const pos=c.p.pos;if(pos!=='Esquerda'&&pos!=='Direita')return null;const cw=Math.min(tabsCW(c.p),Math.max(0,inn.w-1));
+ if(pos==='Esquerda')return {col:{x:inn.x,y:inn.y,w:cw,h:inn.h},sep:inn.x+cw,pag:{x:inn.x+cw+1,y:inn.y,w:Math.max(0,inn.w-cw-1),h:inn.h}};
+ return {col:{x:inn.x+inn.w-cw,y:inn.y,w:cw,h:inn.h},sep:inn.x+inn.w-cw-1,pag:{x:inn.x,y:inn.y,w:Math.max(0,inn.w-cw-1),h:inn.h}}}
 def('Popup',{cat:'Layout',icon:'xpopup',w:44,h:12,block:' Confirmar ',bdef:{btype:'Double',talign:'Center'},def:{shadow:true,bg:''},desc:'Janela sobreposta (Clear + Block). Use para diálogos e confirmações. Também é contêiner.',
  props:[P('shadow','Sombra','bool',{cat:'Aparência'})],
  render:(c,r,p)=>{if(p.shadow){const sr={x:r.x+2,y:r.y+1,w:r.w,h:r.h};const old=CLIP;CLIP={x:0,y:0,w:BUF.w,h:BUF.h};paint(sr,{bg:T.gray||lum(T.bg)>.5?'#b8b8b8':'Black',m:MD});CLIP=old}clearR(r,null);drawBlock(p,r)},
@@ -1421,6 +1428,17 @@ function genScreenR(s,ctx){const f=s.f,I='    ';
    if(p.divider&&g)out.push(p.dir==='V'?`${ind}frame.render_widget(Block::new().borders(Borders::TOP)${styleCall({fg:p.fg})}, Rect { y: ${n}_a.bottom() + ${g>>1}, height: 1, ..${A} });`:`${ind}frame.render_widget(Block::new().borders(Borders::LEFT)${styleCall({fg:p.fg})}, Rect { x: ${n}_a.right() + ${g>>1}, width: 1, ..${A} });`);
    emitKids(c.id+':0',`${n}_a`,ind,out);emitKids(c.id+':1',`${n}_b`,ind,out);break}
   case 'Tabs':{const v=addId(c);const tabs=lines(p.tabs);fields.push(`${n}: usize,`);inits.push(`${n}: ${clamp(int(p.sel),0,Math.max(0,tabs.length-1))},`);const fv=foc(v);innerOf(null);
+   if(p.pos==='Esquerda'||p.pos==='Direita'){const left=p.pos==='Esquerda',cw=tabsCW(p),L=Math.max(0,tabs.length-1);
+    out.push(`${ind}// abas verticais ${left?'à esquerda':'à direita'}`,left?`${ind}let [${n}_col, ${n}_pag] = Layout::horizontal([Constraint::Length(${cw}), Constraint::Fill(1)]).spacing(1).areas(${n}_inner);`:`${ind}let [${n}_pag, ${n}_col] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(${cw})]).spacing(1).areas(${n}_inner);`);
+    out.push(`${ind}let ${n}_titulos = [${tabs.map(t=>rs(' '+t+' '.repeat(Math.max(0,cw-1-strW(t))))).join(', ')}];`,
+     `${ind}let ${n}_linhas: Vec<Line> = ${n}_titulos`,`${I2}.iter()`,`${I2}.enumerate()`,`${I2}.map(|(i, t)| if i == self.${n} { Line::styled(*t, ${rstyle(hlSt(p))}${''}) } else { Line::raw(*t) })`,`${I2}.collect();`,
+     `${ind}frame.render_widget(Paragraph::new(${n}_linhas), ${n}_col);`);
+    if(p.sepline)out.push(`${ind}frame.render_widget(Block::new().borders(Borders::LEFT)${p.bc?`.border_style(${rstyle({fg:p.bc})})`:''}, Rect { x: ${left?`${n}_col.right()`:`${n}_pag.right()`}, width: 1, ..${n}_col });`);
+    out.push(`${ind}for i in 0..${tabs.length} {`,`${I2}self.alvos.push((em(${n}_col, 0, i as u16, ${cw}, 1), Id::${v}, i));`,`${ind}}`);
+    out.push(`${ind}if ${fv} {`,`${I2}// aba com foco: sublinha a aba atual`,`${I2}frame.render_widget(Block::new().style(Style::new().add_modifier(Modifier::UNDERLINED)), em(${n}_col, 1, self.${n}.min(${L}) as u16, ${Math.max(1,cw-2)}, 1));`,`${ind}}`);
+    out.push(`${ind}match self.${n} {`);tabs.forEach((tt,i)=>{const body=[];emitKids(c.id+':'+i,`${n}_pag`,I2+I,body);out.push(`${I2}${i} => {${body.length?'\n'+body.join('\n')+'\n'+I2:''}}`)});out.push(`${I2}_ => {}`,`${ind}}`);
+    keyArms.push(`Id::${v} => match k.code {\n    KeyCode::Up | KeyCode::Left => { self.${n} = self.${n}.saturating_sub(1); return Acao::Nada; }\n    KeyCode::Down | KeyCode::Right => { self.${n} = (self.${n} + 1).min(${L}); return Acao::Nada; }\n    _ => {}\n},`);
+    clickArms.push(`Id::${v} => self.${n} = i,`);break}
    const k=p.sepline?2:1;out.push(`${ind}let [${n}_cab, ${n}_pag] = Layout::vertical([Constraint::Length(${k}), Constraint::Fill(1)]).areas(${n}_inner);`);
    out.push(`${ind}let ${n}_abas = Tabs::new([${tabs.map(rs).join(', ')}])\n${I2}.select(self.${n})\n${I2}.highlight_style(${rstyle(hlSt(p))})\n${I2}.divider(${rs(p.divider||'│')})${p.sepline?`\n${I2}.block(Block::new().borders(Borders::BOTTOM)${p.bc?`.border_style(${rstyle({fg:p.bc})})`:''})`:''};`,`${ind}frame.render_widget(${n}_abas, ${n}_cab);`);
    let x=0;const pos=tabs.map((tt,i)=>{if(i)x+=strW(p.divider||'│');const r=[x,strW(tt)+2];x+=strW(tt)+2;return r});
