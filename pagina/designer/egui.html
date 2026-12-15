@@ -559,10 +559,10 @@ def('MenuStrip',{cat:'Menus e barras',icon:'xmenu',w:400,h:26,dock:'Top',overflo
    x+=iw});return s}});
 def('ToolStrip',{cat:'Menus e barras',icon:'xtool',w:400,h:32,dock:'Top',def:{items:'@new\n@open\n@save\n|\n@cut\n@copy\n@paste\n|\n@undo\n@redo\n|\n[Pesquisar...]',style:'Pequeno'},
  desc:'Barra de ferramentas.',
- props:[P('items','Items','list',{cat:'Dados',help:'Um item por linha:\n@icone → botão com ícone · @icone Texto → ícone + texto · Texto → botão de texto\n| ou - → separador · [Texto] → caixa de texto · [v Texto] → combo\n* no início = botão pressionado/ativo\n== → começa uma nova linha (barra com 2 ou mais linhas)'}),P('style','Tamanho','select',{options:['Pequeno','Grande'],cat:'Aparência'}),P('rowLines','Linha entre as linhas','bool',{cat:'Aparência',def:true,desc:'Com 2 ou mais linhas (== nos itens), desenha uma linha fina separando as linhas da barra.'})],
+ props:[P('items','Items','list',{cat:'Dados',help:'Um item por linha:\n@icone → botão com ícone · @icone Texto → ícone + texto · Texto → botão de texto\n| ou - → separador · [Texto] → caixa de texto · [v Texto] → combo\n* no início = botão pressionado/ativo\nPara uma barra no estilo do Office (abas e grupos), use a Faixa de opções.'}),P('style','Tamanho','select',{options:['Pequeno','Grande'],cat:'Aparência'})],
  render:(c,w,h,p)=>{let s=rf(0,0,w,h,p.backColor||T.strip);if(T.bevel)s+=bev(0,0,w,h,true);else s+=ln(0,h-1,w,h-1,T.mono?T.border:T.grid);
-  const rowsT=toolRows(p.items);const H=h;const big=p.style==='Grande';
-  rowsT.forEach((row,ri)=>{const h=H/rowsT.length;let r='';if(ri&&p.rowLines!==false)s+=ln(2,ri*h,w-2,ri*h,T.mono?T.border:T.grid);
+  const big=p.style==='Grande';
+  [String(p.items??'').split('\n')].forEach(row=>{let r='';
   for(let i=0;i<3;i++)r+=rf(4,h/2-5+i*4,2,2,T.dim);let x=12;
   for(const raw of row){let t=raw.trim();if(!t)continue;
    if(t==='|'||t==='-'){r+=ln(x+3,5,x+3,h-6,T.border);if(T.bevel)r+=ln(x+4,5,x+4,h-6,T.hi);x+=8;continue}
@@ -570,11 +570,50 @@ def('ToolStrip',{cat:'Menus e barras',icon:'xtool',w:400,h:32,dock:'Top',def:{it
    let on=false;if(t.startsWith('*')){on=true;t=t.slice(1).trim()}let icon='';if(m=t.match(/^@([\w-]+)\s*/)){icon=m[1];t=t.slice(m[0].length)}
    if(big){const bw=Math.max(40,Math.ceil(tw(t,FONT))+14);if(on)r+=rr(x,2,bw,h-4,T.sel,T.bevel?'none':T.sel,T.r);if(icon)r+=ico(icon,x+bw/2-12,5,24,FG);if(t)r+=tx(x+bw/2,h-11,t,{anchor:'middle'});x+=bw+2}
    else{const bw=(icon?20:0)+(t?Math.ceil(tw(t,FONT))+(icon?5:0):0)+10;if(on)r+=T.bevel?rf(x,3,bw,h-6,T.mid)+bev(x,3,bw,h-6,false):rr(x,3,bw,h-6,T.sel,T.mono?T.border:T.sel,T.r);if(icon)r+=ico(icon,x+5,h/2-8,16,FG);if(t)r+=tx(x+5+(icon?21:0),h/2,t);x+=bw+2}}
-  s+=ri?`<g transform="translate(0,${R1(ri*h)})">${r}</g>`:r});
+  s+=r});
   return s}});
-/* linhas da ToolStrip: uma linha "==" nos itens começa uma nova linha */
-function toolRows(items){const rows=[[]];for(const raw of String(items??'').split('\n')){if(raw.trim()==='==')rows.push([]);else rows[rows.length-1].push(raw)}return rows.filter((r,i)=>i===0||r.some(x=>x.trim()))}
-function fitToolRows(c){if(!c||c.type!=='ToolStrip')return;const n=toolRows(c.p.items).length;const min=n*(c.p.style==='Grande'?52:30);if(n>1&&c.h<min)c.h=min}
+/* Faixa de opções (estilo Office): abas no topo; cada aba tem grupos com o nome embaixo.
+   Itens por indentação: Aba / (2 espaços) Grupo / (4 espaços) item.
+   ^ = botão grande (ícone em cima, texto embaixo); botões pequenos se empilham de 3 em 3;
+   "@bold @italic" na mesma linha = fileira de botões só de ícone; | = separador; [Texto] e [v Texto] = campo e combo */
+const RB_TAB=26,RB_LBL=18;
+function ribbonParse(items){const tabs=[];const tab=()=>tabs.length?tabs[tabs.length-1]:(tabs.push({text:'Início',groups:[]}),tabs[0]);
+ for(const raw of String(items??'').split('\n')){if(!raw.trim())continue;const ind=raw.match(/^\s*/)[0].replace(/\t/g,'    ').length;const t=raw.trim();
+  if(ind<2)tabs.push({text:t,groups:[]});else if(ind<4)tab().groups.push({text:t,items:[]});
+  else{const tb=tab();if(!tb.groups.length)tb.groups.push({text:'',items:[]});tb.groups[tb.groups.length-1].items.push(t)}}return tabs}
+function ribbonItem(t){let m;if(t==='|'||t==='-')return{k:'sep'};if(m=t.match(/^\[(v\s+)?(.*)\]$/))return{k:m[1]?'combo':'text',text:m[2]};
+ const toks=t.split(/\s+/);if(toks.length>1&&toks.every(x=>/^\*?@[\w-]+$/.test(x)))return{k:'icons',list:toks.map(x=>({on:x[0]==='*',icon:x.replace(/^\*?@/,'')}))};
+ let big=false,on=false;for(;;){if(t[0]==='^'){big=true;t=t.slice(1).trim()}else if(t[0]==='*'){on=true;t=t.slice(1).trim()}else break}
+ let icon='';if(m=t.match(/^@([\w-]+)\s*/)){icon=m[1];t=t.slice(m[0].length)}return{k:big?'big':'small',icon,text:t,on}}
+/* posições (relativas ao controle) dos grupos e itens de uma aba */
+function ribbonLayout(tab,h){const top=RB_TAB+4,ch=Math.max(36,h-RB_TAB-4-RB_LBL),rh=ch/3,els=[],groups=[];let x=6;
+ for(const g of tab?.groups||[]){const gx=x;x+=4;let col=[],cw=0;
+  const flush=()=>{if(!col.length)return;col.forEach((e,k)=>{e.x=x;e.y=top+k*rh;e.h=rh;if(e.k==='small')e.w=cw;els.push(e)});x+=cw+4;col=[];cw=0};
+  for(const raw of g.items){const it=ribbonItem(raw);
+   if(it.k==='sep'){flush();els.push({k:'sep',x:x+1,y:top,w:1,h:ch});x+=7;continue}
+   if(it.k==='big'){flush();const w=Math.max(44,Math.ceil(tw(it.text,FONT))+12);els.push({...it,x,y:top,w,h:ch});x+=w+4;continue}
+   const w=it.k==='icons'?it.list.length*24:it.k==='text'?140:it.k==='combo'?120:(it.icon?20:0)+(it.text?Math.ceil(tw(it.text,FONT))+(it.icon?4:0):0)+10;
+   col.push({...it,w});cw=Math.max(cw,w);if(col.length===3)flush()}
+  flush();const lw=Math.ceil(tw(g.text,FONT))+16;if(x-gx<lw)x=gx+lw;groups.push({text:g.text,x:gx,w:x-gx+2});x+=6}
+ return{groups,els,top,ch}}
+def('Ribbon',{cat:'Menus e barras',icon:'xtool',w:640,h:128,dock:'Top',
+ def:{items:'Página Inicial\n  Área de Transferência\n    ^@paste Colar\n    @cut Recortar\n    @copy Copiar\n  Fonte\n    [v Segoe UI]\n    @bold @italic @underline\n  Edição\n    ^@new Novo\n    ^@save Salvar\n    @undo Desfazer\n    @redo Refazer\n    @search Localizar\nInserir\n  Ilustrações\n    ^@image Imagem\n    ^@chart Gráfico\nExibir\n  Mostrar\n    *@grid Grade\n    @zoom Zoom',selectedTab:0},
+ desc:'Faixa de opções no estilo do Microsoft Office: abas no topo e, em cada aba, grupos de botões com o nome do grupo embaixo. Clique numa aba (no designer) para ver os grupos dela.',
+ props:[P('items','Abas, grupos e botões','list',{cat:'Dados',help:'Organize por recuo (espaços no início da linha):\nAba (sem recuo)\n  Grupo (2 espaços)\n    item (4 espaços)\nItens: ^@icone Texto → botão grande (ícone em cima) · @icone Texto → botão pequeno (empilham de 3 em 3)\n@bold @italic @underline → fileira de botões só de ícone · * no início = ativo\n| → separador · [Texto] → caixa de texto · [v Texto] → combo'}),P('selectedTab','Aba selecionada (índice)','num',{cat:'Comportamento'})],
+ render:(c,w,h,p)=>{const tabs=ribbonParse(p.items),sel=clamp(num(p.selectedTab),0,Math.max(0,tabs.length-1));const lc=T.mono?T.border:T.grid;
+  let s=rf(0,0,w,h,p.backColor||T.strip);s+=rr(2.5,RB_TAB+.5,w-5,h-RB_TAB-3,T.ctrl,lc,Math.min(T.r,6));
+  let x=6;tabs.forEach((t,i)=>{const tw0=Math.ceil(tw(t.text,FONT))+20;const on=i===sel;
+   s+=tx(x+10,RB_TAB/2+1,t.text,{fill:on?(T.mono?FG:T.accent):FG,font:{...FONT,b:on}});if(on)s+=rf(x+8,RB_TAB-3,tw0-16,3,T.mono?FG:T.accent);
+   X.hot.push({id:c.id,x:X.ox+x,y:X.oy,w:tw0,h:RB_TAB,preview:'both',fn:()=>{c.p.selectedTab=i}});x+=tw0});
+  const L=ribbonLayout(tabs[sel],h);
+  for(const e of L.els){if(e.k==='sep'){s+=ln(e.x,e.y+2,e.x,e.y+e.h-2,lc);continue}
+   if(e.k==='text'||e.k==='combo'){s+=field(e.x,e.y+2,e.w,e.h-4)+tx(e.x+6,e.y+e.h/2,e.text,{fill:e.k==='combo'?FG:T.dim});if(e.k==='combo')s+=chev(e.x+e.w-10,e.y+e.h/2,7,T.dim);continue}
+   if(e.k==='icons'){e.list.forEach((b,k)=>{const bx=e.x+k*24;if(b.on)s+=rr(bx+1,e.y+1,22,e.h-2,T.sel,'none',T.r);s+=ico(b.icon,bx+4,e.y+e.h/2-8,16,b.on?T.selText:FG)});continue}
+   if(e.on)s+=rr(e.x,e.y+1,e.w,e.h-2,T.sel,'none',T.r);const fg=e.on?T.selText:FG;
+   if(e.k==='big'){if(e.icon)s+=ico(e.icon,e.x+e.w/2-16,e.y+4,32,fg);if(e.text)s+=tx(e.x+e.w/2,e.y+e.h-10,e.text,{anchor:'middle',fill:fg})}
+   else{if(e.icon)s+=ico(e.icon,e.x+4,e.y+e.h/2-8,16,fg);if(e.text)s+=tx(e.x+5+(e.icon?20:0),e.y+e.h/2,e.text,{fill:fg})}}
+  for(const g of L.groups){s+=tx(g.x+g.w/2,h-RB_LBL/2-3,g.text,{anchor:'middle',fill:T.dim});s+=ln(g.x+g.w+2,RB_TAB+6,g.x+g.w+2,h-8,lc)}
+  return s}});
 def('StatusStrip',{cat:'Menus e barras',icon:'xstatus',w:400,h:24,dock:'Bottom',def:{items:'Pronto\n|\nLinha 1, Col 1\n>[progress 60]\n>100%'},desc:'Barra de status.',
  props:[P('items','Items','list',{cat:'Dados',help:'Um item por linha. | = separador. > no início alinha à direita.\n[progress 60] = barra de progresso. @icone Texto = item com ícone.'})],
  render:(c,w,h,p)=>{let s=rf(0,0,w,h,p.backColor||T.status);s+=ln(0,0,w,0,T.bevel?T.hi:T.grid);
@@ -1047,7 +1086,7 @@ function hideInline(commit){if(!inlTarget)return;const c=byId(inlTarget);inlTarg
 function autoFit(c){const extra={Label:6,LinkLabel:6,CheckBox:26,RadioButton:26,ToggleSwitch:54,Button:24}[c.type];if(extra===undefined||(c.dock&&c.dock!=='None'))return;T=theme();const f=cfont(c);const need=Math.ceil(Math.max(...String(c.p.text||'').split('\n').map(l=>tw(stripAmp(l),f))))+extra;if(need>c.w)c.w=need;if(c.type==='Label'){const n=String(c.p.text||'').split('\n').length;c.h=Math.max(c.h,Math.ceil(n*f.s*1.38+4))}}
 inl.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){inlTarget=null;inl.style.display='none'}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();hideInline(true)}});
 inl.addEventListener('blur',()=>hideInline(true));
-function openListEditor(c,pdef){const isForm=!c.type;const fitAfter=()=>fitToolRows(c);const cur=pdef.root?c[pdef.key]:c.p[pdef.key];
+function openListEditor(c,pdef){const isForm=!c.type;const fitAfter=()=>{};const cur=pdef.root?c[pdef.key]:c.p[pdef.key];
  modal(`${pdef.label} — ${c.name}`,`<div class="help">${esc(pdef.help||'')}</div><textarea id="lsted" spellcheck="false">${esc(cur??'')}</textarea>
 <details class="icoins"><summary>Inserir ícone na linha (@nome)</summary><div class="icobar"><input id="icq" type="search" placeholder="Buscar ícone…" aria-label="Buscar ícone"><select id="icpk" aria-label="Pacote">${packOptions(lastPack)}</select></div><div class="icogrid small" id="icg"></div></details>`,[['Cancelar'],['OK',()=>{const v=$('#lsted').value;beginChange();c.p[pdef.key]=v;fitAfter();changed()},true]]);
  const ta=$('#lsted');{const draw=()=>{lastPack=$('#icpk').value;$('#icg').innerHTML=iconGridHTML($('#icq').value,lastPack,'',{})};draw();$('#icq').addEventListener('input',draw);$('#icpk').addEventListener('change',draw);$('#icq').addEventListener('keydown',e=>e.stopPropagation());
@@ -1202,7 +1241,6 @@ function applyProp(key,raw,el){const f=form();const cs=selCtrls();const isForm=!
  if(isForm){if(key==='w'||key==='h')v=Math.max(80,num(v,100));if(key==='name'&&!String(v).trim())return;f[key]=v;if(key==='name'||key==='title')renderFormTabs()}
  else{const targets=key==='name'?[cs[0]]:cs;targets.forEach(c=>{const dd=propDefs(c).find(x=>x.key===key);if(!dd)return;
   if(dd.root){if(['x','y','w','h'].includes(key))c[key]=key==='w'||key==='h'?Math.max(1,num(v,1)):num(v,0);else if(key==='span')c.span=Math.max(1,Math.round(num(v,1)));else c[key]=v}else{if(v===''&&(dd.type==='num'||dd.type==='color'))delete c.p[key];else c.p[key]=v}})}
- if(!isForm&&(key==='items'||key==='style'))cs.forEach(fitToolRows);
  renderStage();renderOutline();renderStatus();persist()}
 const pbox=$('#props');
 pbox.addEventListener('focusin',e=>{if(e.target.dataset.k){editPending=e.target;const cs=selCtrls();const d=propDefs(cs[0]).find(x=>x.key===e.target.dataset.k);$('#pdesc').innerHTML=`<b>${esc(d?.label||'')}</b>\n${esc(d?.desc||d?.help||'')}`}});
@@ -1431,7 +1469,7 @@ function genEgui(forms){
  e('    }');e('}');
  parts.forEach(p=>{e('');L.push(p.code)});
  e('');e(HELPERS_BASE);
- if(used.chart)e(HELPER_CHART);if(used.sketch)e(HELPER_SKETCH);if(used.ellipse)e(HELPER_ELLIPSE);
+ if(used.chart)e(HELPER_CHART);if(used.ribbon)e(HELPER_RIBBON);if(used.sketch)e(HELPER_SKETCH);if(used.ellipse)e(HELPER_ELLIPSE);
  lastIconsUsed=!!used.icons;if(used.icons){e('');e('// ---------- ícones SVG (pacotes do Iconógrafo/Desígnio e importados) ----------');for(const n of used.icons){const xi=xicon(n);e(`/// ${String(xi?.nome||n).replace(/\n/g,' ')}`);e(`const ${iconConst(n)}: &[u8] = ${rawStr(xi?(xi.codigo||xi.svg):'<svg xmlns="http://www.w3.org/2000/svg"/>')};`)}}
  return L.join('\n')}
 
@@ -1529,10 +1567,30 @@ function genForm(f,used){
    if(p.border==='Simples'){E(i,`ui.painter().rect_stroke(${c1}, 0.0, stroke(ui), egui::StrokeKind::Inside);`);E(i,`ui.painter().rect_stroke(${c2}, 0.0, stroke(ui), egui::StrokeKind::Inside);`)}
    [[0,c1],[1,c2]].forEach(([k,cv])=>{if(kids.has(c.id+':'+k)){E(i,`clip(ui, ${cv}, |ui| {`);children(c.id+':'+k,cv,i+1);E(i,'});')}});break}
   case 'MenuStrip':E(i,`ui.painter().rect_filled(${r}, 0.0, ui.visuals().faint_bg_color);`);E(i,`at(ui, ${r}, |ui| {`);E(i+1,'egui::menu::bar(ui, |ui| {');parseTree(p.items).forEach((it,k)=>{if(it.sep)return;E(i+2,`ui.menu_button(${rs(emo(it.icon,stripAmp(it.text)))}, |ui| {`);if(it.kids.length)menuItems(it.kids,i+3,id+'_'+k);else E(i+3,`// TODO: menu "${stripAmp(it.text)}" sem itens`);E(i+2,'});')});E(i+1,'});');E(i,'});');break;
-  case 'ToolStrip':case 'StatusStrip':{const st=c.type==='StatusStrip';E(i,`ui.painter().rect_filled(${r}, 0.0, ui.visuals().faint_bg_color);`);const rowsT=st?[String(p.items??'').split('\n')]:toolRows(p.items);const nR=rowsT.length;
-   rowsT.forEach((rowItems,ri)=>{const rowR=nR>1?`egui::Rect::from_min_size(${r}.min + egui::vec2(0.0, ${fl(ri*c.h/nR)}), egui::vec2(${r}.width(), ${fl(c.h/nR)}))`:r;
-   if(nR>1&&ri&&p.rowLines!==false)E(i,`ui.painter().hline(${r}.x_range(), ${r}.top() + ${fl(ri*c.h/nR)}, ui.visuals().widgets.noninteractive.bg_stroke);`);
-   E(i,`at(ui, ${rowR}, |ui| ui.horizontal_centered(|ui| {`);E(i+1,'ui.add_space(4.0);');
+  case 'Ribbon':{used.ribbon=true;const tabs=ribbonParse(p.items);const fv=field(c.name+'_aba','usize',String(clamp(num(p.selectedTab),0,Math.max(0,tabs.length-1))));
+   const R=(x,y,w,h)=>`egui::Rect::from_min_size(${r}.min + egui::vec2(${fl(x)}, ${fl(y)}), egui::vec2(${fl(w)}, ${fl(h)}))`;
+   E(i,`// Faixa de opções (estilo Office): abas em ${fv}; cada aba desenha os seus grupos.`);
+   E(i,`ui.painter().rect_filled(${r}, 0.0, ui.visuals().faint_bg_color);`);
+   E(i,`ui.painter().rect_filled(egui::Rect::from_min_max(${r}.min + egui::vec2(2.0, ${fl(RB_TAB)}), ${r}.max - egui::vec2(2.0, 2.0)), 6.0, ui.visuals().panel_fill);`);
+   E(i,`ui.painter().rect_stroke(egui::Rect::from_min_max(${r}.min + egui::vec2(2.0, ${fl(RB_TAB)}), ${r}.max - egui::vec2(2.0, 2.0)), 6.0, stroke(ui), egui::StrokeKind::Inside);`);
+   E(i,`at(ui, ${R(6,0,c.w-12,RB_TAB)}, |ui| ui.horizontal_centered(|ui| {`);tabs.forEach((t,k)=>E(i+1,`ui.selectable_value(&mut ${fv}, ${k}, ${rs(t.text)});`));E(i,'}));');
+   const btn=(j,e,icon,text,grande,key)=>{const tog=e.on?field(id+'_'+snake(text||icon||'b')+'_'+key,'bool','true'):'';
+    const img=xicon(icon)?`Some(${iconImg(icon,used)})`:'None';const sym=xicon(icon)?'':(icon?(EMO[icon]||''):'');
+    E(j,`if botao_faixa(ui, ${R(e.x,e.y,e.w,e.h)}, ${img}, ${rs(sym)}, ${rs(text)}, ${grande}, ${tog||'false'})${!text&&icon?`.on_hover_text(${rs(xicon(icon)?iconLabel(icon):icon)})`:''}.clicked() {`);
+    E(j+1,tog?`${tog} = !${tog};`:`// TODO: ${text||icon}`);E(j,'}')};
+   const tv=uniq(rnames,'aba_'+id);E(i,`let ${tv} = ${fv};`);E(i,`match ${tv} {`);
+   tabs.forEach((t,k)=>{const L=ribbonLayout(t,c.h);E(i+1,`${k} => {`);E(i+2,`// Aba "${t.text}"`);const j=i+2;
+    L.els.forEach((e,q)=>{const key=k+'_'+q;
+     if(e.k==='sep'){E(j,`ui.painter().vline(${r}.left() + ${fl(e.x)}, (${r}.top() + ${fl(e.y+2)})..=(${r}.top() + ${fl(e.y+e.h-2)}), stroke(ui));`);return}
+     if(e.k==='text'){const f=field(id+'_texto_'+key,'String','String::new()');E(j,`ui.put(${R(e.x,e.y+2,e.w,e.h-4)}, egui::TextEdit::singleline(&mut ${f}).hint_text(${rs(e.text)}));`);return}
+     if(e.k==='combo'){E(j,`at(ui, ${R(e.x,e.y,e.w,e.h)}, |ui| egui::ComboBox::from_id_salt(${rs(id+'_'+key)}).selected_text(${rs(e.text)}).width(${fl(e.w-8)}).show_ui(ui, |ui| {`);E(j+1,'// TODO: opções');E(j,'}));');return}
+     if(e.k==='icons'){e.list.forEach((b,n)=>btn(j,{x:e.x+n*24,y:e.y,w:24,h:e.h,on:b.on},b.icon,'',false,key+'_'+n));return}
+     btn(j,e,e.icon,e.text,e.k==='big',key)});
+    L.groups.forEach(g=>{E(j,`ui.painter().text(egui::pos2(${r}.left() + ${fl(g.x+g.w/2)}, ${r}.bottom() - ${fl(RB_LBL/2+3)}), egui::Align2::CENTER_CENTER, ${rs(g.text)}, egui::FontId::proportional(12.0), ui.visuals().weak_text_color());`);
+     E(j,`ui.painter().vline(${r}.left() + ${fl(g.x+g.w+2)}, (${r}.top() + ${fl(RB_TAB+6)})..=(${r}.bottom() - 8.0), stroke(ui));`)});
+    E(i+1,'}')});E(i+1,'_ => {}');E(i,'}');break}
+  case 'ToolStrip':case 'StatusStrip':{const st=c.type==='StatusStrip';E(i,`ui.painter().rect_filled(${r}, 0.0, ui.visuals().faint_bg_color);`);[String(p.items??'').split('\n')].forEach((rowItems,ri)=>{
+   E(i,`at(ui, ${r}, |ui| ui.horizontal_centered(|ui| {`);E(i+1,'ui.add_space(4.0);');
    const L2=[],R2=[];rowItems.forEach(raw=>{let t=raw.trim();if(!t)return;if(st&&t.startsWith('>'))R2.push(t.slice(1).trim());else L2.push(t)});
    const item=(t,j,k)=>{let m;if(t==='|'||t==='-'){E(j,'ui.separator();');return}
     if(m=t.match(/^\[progress\s+(\d+)\]$/i)){E(j,`ui.add(egui::ProgressBar::new(${fl(clamp(+m[1],0,100)/100)}).desired_width(100.0));`);return}
@@ -1636,6 +1694,41 @@ fn clip<R>(ui: &mut egui::Ui, r: egui::Rect, add: impl FnOnce(&mut egui::Ui) -> 
 }
 fn stroke(ui: &egui::Ui) -> egui::Stroke {
     ui.visuals().widgets.noninteractive.bg_stroke
+}`;
+const HELPER_RIBBON=`
+/// Botão da faixa de opções (estilo Office). Grande: ícone em cima e texto embaixo;
+/// pequeno: ícone à esquerda. \`ativo\` desenha o botão pressionado.
+fn botao_faixa(ui: &mut egui::Ui, r: egui::Rect, imagem: Option<egui::Image<'_>>, simbolo: &str, texto: &str, grande: bool, ativo: bool) -> egui::Response {
+    let resp = ui.interact(r, ui.id().with(("faixa", r.min.x as i32, r.min.y as i32)), egui::Sense::click());
+    let (sel, hover, cor) = {
+        let v = ui.visuals();
+        (v.selection.bg_fill, v.widgets.hovered.weak_bg_fill, v.text_color())
+    };
+    if ativo {
+        ui.painter().rect_filled(r.shrink(1.0), 3.0, sel.gamma_multiply(0.4));
+    } else if resp.hovered() {
+        ui.painter().rect_filled(r.shrink(1.0), 3.0, hover);
+    }
+    let lado = if grande { 32.0 } else { 16.0 };
+    let tem_icone = imagem.is_some() || !simbolo.is_empty();
+    let ir = if grande {
+        egui::Rect::from_center_size(egui::pos2(r.center().x, r.top() + 4.0 + lado / 2.0), egui::vec2(lado, lado))
+    } else {
+        egui::Rect::from_min_size(egui::pos2(r.left() + 4.0, r.center().y - lado / 2.0), egui::vec2(lado, lado))
+    };
+    if let Some(img) = imagem {
+        img.paint_at(ui, ir);
+    } else if !simbolo.is_empty() {
+        ui.painter().text(ir.center(), egui::Align2::CENTER_CENTER, simbolo, egui::FontId::proportional(lado * 0.85), cor);
+    }
+    let fonte = egui::TextStyle::Button.resolve(ui.style());
+    if grande {
+        ui.painter().text(egui::pos2(r.center().x, r.bottom() - 4.0), egui::Align2::CENTER_BOTTOM, texto, fonte, cor);
+    } else if !texto.is_empty() {
+        let x = if tem_icone { ir.right() + 4.0 } else { r.left() + 5.0 };
+        ui.painter().text(egui::pos2(x, r.center().y), egui::Align2::LEFT_CENTER, texto, fonte, cor);
+    }
+    resp
 }`;
 const HELPER_CHART=`
 /// Gráfico simples desenhado com o Painter (0 barras, 1 linhas, 2 área, 3 pizza).
