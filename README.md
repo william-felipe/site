@@ -64,6 +64,14 @@ protegida pelo Cloudflare Access (só eu entro).
   `python3 ferramentas/icones_iconografo.py /caminho/do/iconografo`. No código
   egui gerado, esses ícones vão embutidos como constantes e usam
   `egui_extras` com a feature `svg`.
+- Ícones no modo ratatui: no terminal o ícone é um caractere, então a galeria
+  (botão ☺ nos campos de texto das propriedades e "Inserir ícone" no editor de
+  itens) insere símbolos Unicode, emoji, ícones Nerd Font ou caracteres do
+  usuário (guardados no projeto, em `glyphs`). A fonte
+  `pagina/designer/fontes/simbolos-nerd-font.woff2` (subconjunto da Symbols
+  Nerd Font Mono, licença em `LICENSE-nerd-fonts.txt`) e a lista
+  `pagina/designer/icones/nerd-font.json` são geradas por
+  `python3 ferramentas/nerd_font.py SymbolsNerdFontMono-Regular.ttf glyphnames.json`.
 - A API fica em `/api/designer/*` (`src/interfaces.js`): é a mesma API do
   `lib/files.js` original, que usava D1, reescrita para o bucket R2
   `forms-designer` (binding `PROJETOS`). Arquivos em
