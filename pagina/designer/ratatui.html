@@ -493,6 +493,21 @@ const CATS=['Layout','Texto','Entrada','Listas e dados','Gráficos','Menus e bar
 
 def('Block',{cat:'Layout',icon:'xpanel',w:30,h:10,block:' Bloco ',desc:'Moldura com bordas e título (Block). Também é contêiner: solte widgets dentro dele.',
  render:(c,r,p)=>{drawBlock(p,r)},clients:(c,r)=>[{...blockInner(c.p,r),tab:0}]});
+/* Expander: seção recolhível. Fechada ocupa só a linha do cabeçalho; com Dock Top as seções se empilham como um acordeão */
+const effH=c=>c.type==='Expander'&&c.p.open===false?Math.min(c.h,1):c.h;
+const EXP_SYM={'▼ ▶':['▼','▶'],'▾ ▸':['▾','▸'],'- +':['-','+'],'[-] [+]':['[-]','[+]']};
+def('Expander',{cat:'Layout',icon:'xtree',w:40,h:8,def:{text:'Seção',open:true,border:true,btype:'Rounded',bc:'DarkGray',hfg:'LightCyan',hbg:'',sym:'▼ ▶'},
+ desc:'Seção recolhível: Enter, espaço ou um clique no cabeçalho abrem e fecham. Fechada, ocupa só a linha do cabeçalho. Para um acordeão, empilhe várias com Dock Top: as de baixo sobem quando uma fecha. Também é contêiner.',
+ props:[P('text','Título','text',{cat:'Aparência'}),P('open','Aberta','bool',{cat:'Comportamento',desc:'Estado inicial. Também dá para abrir e fechar clicando no cabeçalho, no designer e no teste.'}),
+  P('sym','Símbolos (aberta / fechada)','select',{options:Object.keys(EXP_SYM),cat:'Aparência'}),P('border','Moldura','bool',{cat:'Aparência'}),
+  P('btype','Tipo de borda','select',{options:Object.keys(BT),cat:'Aparência'}),P('bc','Cor da borda','color',{cat:'Aparência'}),
+  P('hfg','Cabeçalho: cor do texto','color',{cat:'Aparência'}),P('hbg','Cabeçalho: fundo','color',{cat:'Aparência'})],
+ render:(c,r,p)=>{const open=p.open!==false;const H=open?r.h:Math.min(1,r.h);if(H<=0)return;const rr={...r,h:H};paint(rr,pst(p));
+  const sy=(EXP_SYM[p.sym]||EXP_SYM['▼ ▶'])[open?0:1];const hs={fg:p.hfg||null,bg:p.hbg||null,m:MB};const bs={fg:p.bc||null};const t=' '+sy+' '+(p.text||'')+' ';
+  if(p.border!==false){if(open)drawBlock({borders:'all',btype:p.btype,bc:p.bc},rr);else hline(r.x,r.y,r.w,(BT[p.btype]||BT.Plain)[0],bs);text(r.x+1,r.y,t,hs,Math.max(0,r.w-2))}
+  else{paint({...r,h:1},{fg:null,bg:p.hbg||null,m:0});text(r.x,r.y,t.slice(1),hs,r.w)}
+  hot(c,r.x,r.y,r.w,1,()=>{c.p.open=!open},{design:true})},
+ clients:(c,r)=>c.p.open===false?[]:[c.p.border!==false?{x:r.x+1,y:r.y+1,w:Math.max(0,r.w-2),h:Math.max(0,r.h-2),tab:0}:{x:r.x,y:r.y+1,w:r.w,h:Math.max(0,r.h-1),tab:0}],focus:true});
 def('Split',{cat:'Layout',icon:'xsplit',w:60,h:16,def:{dir:'H',ratio:30,gap:0,divider:false},desc:'Divide a área em duas partes (Layout::horizontal / vertical). Solte widgets em cada lado.',
  props:[P('dir','Direção','select',{options:['H','V'],labels:{H:'Lado a lado (horizontal)',V:'Em cima e embaixo (vertical)'},cat:'Layout'}),P('ratio','Primeira parte (%)','num',{cat:'Layout'}),P('gap','Espaço entre as partes','num',{cat:'Layout'}),P('divider','Linha divisória no espaço','bool',{cat:'Aparência'})],
  render:(c,r,p)=>{paint(r,pst(p));const g=int(p.gap);if(p.divider&&g>0){const [a]=splitRects(p,r);if(p.dir==='V')hline(r.x,a.y+a.h+(g>>1),r.w,'─',{fg:p.fg||null});else vline(a.x+a.w+(g>>1),r.y,r.h,'│',{fg:p.fg||null})}},
@@ -823,12 +838,12 @@ function layout(f,o){
  const DP={MenuBar:0,StatusBar:1,KeyHints:1};const tcells=new Map();
  function lay(key,cl,clip,owner){const list=kids.get(key)||[];const a={...cl};const rect={};const arr=new Set();
   const dk=list.filter(c=>c.dock&&c.dock!=='None');dk.sort((p,q)=>(DP[p.type]??2)-(DP[q.type]??2)||list.indexOf(p)-list.indexOf(q));
-  for(const c of dk.filter(c=>c.dock!=='Fill')){let r;const hh=Math.min(c.h,Math.max(0,a.h)),ww=Math.min(c.w,Math.max(0,a.w));
+  for(const c of dk.filter(c=>c.dock!=='Fill')){let r;const hh=Math.min(effH(c),Math.max(0,a.h)),ww=Math.min(c.w,Math.max(0,a.w));
    if(c.dock==='Top'){r={x:a.x,y:a.y,w:a.w,h:hh};a.y+=hh;a.h-=hh}else if(c.dock==='Bottom'){r={x:a.x,y:a.y+a.h-hh,w:a.w,h:hh};a.h-=hh}
    else if(c.dock==='Left'){r={x:a.x,y:a.y,w:ww,h:a.h};a.x+=ww;a.w-=ww}else{r={x:a.x+a.w-ww,y:a.y,w:ww,h:a.h};a.w-=ww}rect[c.id]=r}
   for(const c of dk.filter(c=>c.dock==='Fill'))rect[c.id]={x:a.x,y:a.y,w:Math.max(0,a.w),h:Math.max(0,a.h)};
   if(owner&&C[owner.type]?.arrange){const dragging=D&&D.mode==='move'&&D.moved?new Set(D.items.map(i=>i.c.id)):new Set();const ar=C[owner.type].arrange(owner,tableKids(list),cl);tcells.set(owner.id,ar.grid);for(const id in ar.rects){arr.add(id);if(!dragging.has(id))rect[id]=ar.rects[id]}}
-  for(const c of list){const r=rect[c.id]||{x:cl.x+c.x,y:cl.y+c.y,w:c.w,h:c.h};L.set(c.id,{...r,pc:cl,clip,key,arr:arr.has(c.id)});order.push(c.id);
+  for(const c of list){const r=rect[c.id]||{x:cl.x+c.x,y:cl.y+c.y,w:c.w,h:effH(c)};L.set(c.id,{...r,pc:cl,clip,key,arr:arr.has(c.id)});order.push(c.id);
    const cd=C[c.type];if(cd.clients){const cls=cd.clients(c,r);clients.set(c.id,cls);for(const q of cls)lay(c.id+':'+q.tab,q,isect(clip,q),c)}}}
  lay('root',root,root,null);return {L,clients,order,kids,root,cm,tcells}}
 
@@ -1382,7 +1397,7 @@ function genScreenR(s,ctx){const f=s.f,I='    ';
  function emitKids(key,client,ind,out){const list=kids.get(key)||[];if(!list.length)return;const tb=tables.get(key);const DP={MenuBar:0,StatusBar:1,KeyHints:1};
   const dk=list.filter(c=>c.dock&&c.dock!=='None').sort((p,q)=>(DP[p.type]??2)-(DP[q.type]??2)||list.indexOf(p)-list.indexOf(q));
   if(dk.length){const rv=restN++?`resto${restN}`:'resto';const mut=dk.some(c=>c.dock!=='Fill');out.push(`${ind}let ${mut?'mut ':''}${rv} = ${client};`);
-   for(const c of dk.filter(c=>c.dock!=='Fill')){const n=nm(c);const fn={Top:'topo',Bottom:'base',Left:'esquerda',Right:'direita'}[c.dock];out.push(`${ind}let ${n}_area = ${fn}(&mut ${rv}, ${['Top','Bottom'].includes(c.dock)?u16(c.h):u16(c.w)});`)}
+   for(const c of dk.filter(c=>c.dock!=='Fill')){const n=nm(c);const fn={Top:'topo',Bottom:'base',Left:'esquerda',Right:'direita'}[c.dock];out.push(`${ind}let ${n}_area = ${fn}(&mut ${rv}, ${['Top','Bottom'].includes(c.dock)?(c.type==='Expander'?`if self.${n}_aberta { ${u16(c.h)} } else { 1 }`:u16(c.h)):u16(c.w)});`)}
    for(const c of dk.filter(c=>c.dock==='Fill'))out.push(`${ind}let ${nm(c)}_area = ${rv};`)}
   for(const c of list){const n=nm(c);const cel=tb&&tb.cells[c.id];
    if(cel){const g=tb.grid,p=tb.p;out.push(`${ind}let ${n}_area = celula(&${tb.n}_colunas, &${tb.n}_linhas, ${cel.col}, ${cel.span}, ${cel.row}, ${p.stretch===false?u16(c.w):0}, ${u16(Math.min(c.h,g.rh[cel.row]))}, ${p.valign==='Top'?0:p.valign==='Bottom'?2:1});`)}
@@ -1439,6 +1454,19 @@ function genScreenR(s,ctx){const f=s.f,I='    ';
    out.push(`${ind}self.alvos.push((${A}, Id::${v}, 0));`);const act=actionExpr(p);
    const body=act?`return ${act};`:`// TODO: ação do botão "${String(p.text).replace(/"/g,"'")}"${p.notes?' — '+String(p.notes).replace(/\s+/g,' ').slice(0,120):''}`;
    clickArms.push(`Id::${v} => {\n    ${body}\n}`);keyArms.push(`Id::${v} => {\n    if matches!(k.code, KeyCode::Enter | KeyCode::Char(' ')) {\n        return self.acionar(Id::${v}, 0, Rect::default(), 0);\n    }\n}`);break}
+  case 'Expander':{const v=addId(c);fields.push(`${n}_aberta: bool,`);inits.push(`${n}_aberta: ${p.open!==false},`);const fv=foc(v);const sy=EXP_SYM[p.sym]||EXP_SYM['▼ ▶'];
+   const hs={fg:p.hfg,bg:p.hbg,m:MB};const bt=p.btype&&p.btype!=='Plain'?`.border_type(BorderType::${p.btype})`:'';const bs=rstyle({fg:p.bc});
+   out.push(`${ind}// seção recolhível: Enter, espaço ou clique no cabeçalho abrem e fecham (self.${n}_aberta)`,
+    `${ind}let ${n}_cab = Rect { height: ${A}.height.min(1), ..${A} };`,
+    `${ind}let ${n}_titulo = format!("${p.border!==false?' ':''}{} {} ", if self.${n}_aberta { ${rs(sy[0])} } else { ${rs(sy[1])} }, ${rs(p.text||'')});`,
+    `${ind}let ${n}_estilo = if ${fv} { ${rstyle({...hs,m:MB|MR})} } else { ${rstyle(hs)} };`);
+   if(p.border!==false){out.push(`${ind}let ${n}_bloco = if self.${n}_aberta {`,`${I2}Block::bordered()${bt}.border_style(${bs})`,`${ind}} else {`,`${I2}Block::new().borders(Borders::TOP)${bt}.border_style(${bs})`,`${ind}};`,
+     `${ind}let ${n}_bloco = ${n}_bloco.title(Span::styled(${n}_titulo, ${n}_estilo))${styleCall(st)};`,
+     `${ind}let ${n}_inner = ${n}_bloco.inner(${A});`,`${ind}frame.render_widget(${n}_bloco, if self.${n}_aberta { ${A} } else { ${n}_cab });`)}
+   else out.push(`${ind}frame.render_widget(Paragraph::new(Span::styled(${n}_titulo, ${n}_estilo)).style(${rstyle({bg:p.hbg})}), ${n}_cab);`,`${ind}let ${n}_inner = Rect { y: ${A}.y + ${n}_cab.height, height: ${A}.height - ${n}_cab.height, ..${A} };`);
+   out.push(`${ind}self.alvos.push((${n}_cab, Id::${v}, 0));`);
+   clickArms.push(`Id::${v} => self.${n}_aberta = !self.${n}_aberta,`);keyArms.push(`Id::${v} => {\n    if matches!(k.code, KeyCode::Enter | KeyCode::Char(' ')) {\n        self.${n}_aberta = !self.${n}_aberta;\n        return Acao::Nada;\n    }\n}`);
+   if((kids.get(c.id+':0')||[]).length){out.push(`${ind}if self.${n}_aberta {`);emitKids(c.id+':0',`${n}_inner`,I2,out);out.push(`${ind}}`)}break}
   case 'Checkbox':{const v=addId(c);fields.push(`${n}: bool,`);inits.push(`${n}: ${!!p.checked},`);const fv=foc(v);const pr=CHK[p.sym]||CHK['[x]'];
    out.push(`${ind}let ${n}_marca = if self.${n} { ${rs(pr[0])} } else { ${rs(pr[1])} };`,`${ind}let ${n}_estilo = if ${fv} { ${rstyle({...st,m:(st.m|MR)})} } else { ${rstyle(st)} };`,
     `${ind}frame.render_widget(Line::from(vec![Span::styled(${n}_marca, ${rstyle({fg:p.mfg})}), Span::raw(" "), Span::styled(${rs(p.text)}, ${n}_estilo)]), ${A});`,`${ind}self.alvos.push((${A}, Id::${v}, 0));`);
