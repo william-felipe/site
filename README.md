@@ -52,7 +52,9 @@ protegida pelo Cloudflare Access (só eu entro).
   Os três arquivos vêm do projeto original, com o meta `robots` a mais. O
   `egui.html` tem também mudanças feitas aqui: TableLayout e "Formulário"
   (rótulos e campos alinhados em tabela), TextAlign nos campos e Font Size do
-  formulário herdado pelos controles. O `ratatui.html` também ganhou aqui a
+  formulário herdado pelos controles, ToolStrip com mais de uma linha (uma
+  linha `==` nos itens começa outra) e o contêiner Expander (seção
+  colapsável, que vira acordeão quando empilhada com Dock Top). O `ratatui.html` também ganhou aqui a
   TableLayout e o "Formulário" (no código gerado viram `Layout` com
   `Constraint` e a função `celula`). Ao trocar um desses arquivos por uma
   versão nova do projeto original, essas mudanças precisam ser refeitas.
@@ -64,6 +66,14 @@ protegida pelo Cloudflare Access (só eu entro).
   `python3 ferramentas/icones_iconografo.py /caminho/do/iconografo`. No código
   egui gerado, esses ícones vão embutidos como constantes e usam
   `egui_extras` com a feature `svg`.
+- Ícones no modo ratatui: no terminal o ícone é um caractere, então a galeria
+  (botão ☺ nos campos de texto das propriedades e "Inserir ícone" no editor de
+  itens) insere símbolos Unicode, emoji, ícones Nerd Font ou caracteres do
+  usuário (guardados no projeto, em `glyphs`). A fonte
+  `pagina/designer/fontes/simbolos-nerd-font.woff2` (subconjunto da Symbols
+  Nerd Font Mono, licença em `LICENSE-nerd-fonts.txt`) e a lista
+  `pagina/designer/icones/nerd-font.json` são geradas por
+  `python3 ferramentas/nerd_font.py SymbolsNerdFontMono-Regular.ttf glyphnames.json`.
 - A API fica em `/api/designer/*` (`src/interfaces.js`): é a mesma API do
   `lib/files.js` original, que usava D1, reescrita para o bucket R2
   `forms-designer` (binding `PROJETOS`). Arquivos em

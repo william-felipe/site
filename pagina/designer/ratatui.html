@@ -7,6 +7,7 @@
 <title>Designer de Interfaces — ratatui</title>
 <meta name="claude:search" content="Editor visual de interfaces de terminal (TUI) para ratatui, a biblioteca de TUI do Rust, no estilo do designer do Windows Forms: caixa de ferramentas com dezenas de widgets (blocos, menus, barras de status, abas, listas, tabelas, árvores, campos, botões, gráficos, canvas), grade de caracteres, propriedades, várias telas por projeto, temas de terminal, exportação para PNG, JPEG, SVG e texto, especificação em Markdown e geração de código Rust/ratatui. Salva as telas na nuvem do seu site.">
 <style>
+@font-face{font-family:"Simbolos Nerd Font";src:url(fontes/simbolos-nerd-font.woff2) format("woff2");unicode-range:U+E000-F8FF;font-display:block}
 :root{color-scheme:light dark;
 --bg:light-dark(#eeeef2,#1e1e1e);--panel:light-dark(#f5f5f7,#252526);--panel2:light-dark(#ffffff,#2d2d30);
 --line:light-dark(#cfd0d8,#3f3f46);--ink:light-dark(#1e1e1e,#e8e8e8);--dim:light-dark(#686874,#a0a0a8);
@@ -105,6 +106,19 @@ button,input,select,textarea{font:inherit;color:inherit}
 .modal .mb{padding:12px 14px;overflow:auto;user-select:text}
 .modal .mf{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
 .modal textarea{width:100%;min-height:300px;font:13px/1.45 Consolas,"Cascadia Mono",monospace;border:1px solid var(--line);border-radius:3px;padding:8px;background:var(--panel2);tab-size:4}
+.prow .ed .glb{margin-left:4px;font-size:13px}.prow label .glb{margin-left:4px}
+.icobar{display:flex;gap:8px;margin-bottom:8px}.icobar input{flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:3px;background:var(--panel2);color:inherit}.icobar select{height:28px;max-width:45%}
+.icogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;max-height:46vh;overflow:auto;padding:2px}
+.icogrid.small{grid-template-columns:repeat(auto-fill,minmax(70px,1fr));max-height:30vh}
+.icotile{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel);cursor:pointer;color:inherit;font:inherit}
+.icotile:hover{border-color:var(--accent,#0a64c8)}
+.icotile .ip{display:grid;place-items:center;width:34px;height:34px;font:22px/1 "Cascadia Mono","DejaVu Sans Mono","Simbolos Nerd Font",monospace}.icotile .in{font-size:11px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icotile .idel{position:absolute;top:1px;right:4px;color:var(--dim);font-size:14px}.icotile .idel:hover{color:#c42b1c}
+.icogrp{grid-column:1/-1;font-size:11px;font-weight:600;color:var(--dim);margin-top:6px}
+.icoprev{display:flex;gap:12px;align-items:center;min-height:72px;margin-top:8px;font-size:12px}.icoprev code{color:var(--dim)}
+.icoprev .gbig{display:grid;place-items:center;width:64px;height:64px;border-radius:4px;font:40px/1 "Cascadia Mono","DejaVu Sans Mono","Simbolos Nerd Font",monospace;flex:none}
+.icoadd{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;flex-wrap:wrap}.icoadd input{height:26px;padding:0 6px;border:1px solid var(--line);border-radius:3px;background:var(--panel2);color:inherit}#gladd{width:110px;font-family:"Simbolos Nerd Font",monospace}
+.icoins{margin-top:8px}.icoins summary{cursor:pointer;font-size:12px;margin-bottom:6px}
 .modal .help{color:var(--dim);font-size:12px;white-space:pre-wrap;margin-bottom:8px}
 .modal .grid2{display:grid;grid-template-columns:150px 1fr;gap:8px 12px;align-items:center}
 .modal input[type=text]{height:30px;padding:0 8px;border:1px solid var(--line);border-radius:3px;background:var(--panel2);width:100%}
@@ -292,7 +306,7 @@ function splitRow(r){return String(r).split(',').map(x=>x.trim())}
 function fitCols(cols,avail){const fixed=cols.reduce((a,c)=>a+(c.w||0),0);const nf=cols.filter(c=>!c.w).length;const rest=Math.max(40,(avail-fixed)/(nf||1));return cols.map(c=>c.w||rest)}
 /* ================= terminal: métricas, cores e temas ================= */
 const CW=9,CH=18,FS=15;
-const MONO='"Cascadia Mono","JetBrains Mono","Fira Code",Consolas,"DejaVu Sans Mono","Liberation Mono",Menlo,monospace';
+const MONO='"Cascadia Mono","JetBrains Mono","Fira Code",Consolas,"DejaVu Sans Mono","Liberation Mono",Menlo,"Simbolos Nerd Font",monospace';
 const UIF='"Segoe UI",system-ui,-apple-system,Roboto,sans-serif';
 const ANSI=['Black','Red','Green','Yellow','Blue','Magenta','Cyan','Gray','DarkGray','LightRed','LightGreen','LightYellow','LightBlue','LightMagenta','LightCyan','White'];
 const ANSI_PT={Black:'Preto',Red:'Vermelho',Green:'Verde',Yellow:'Amarelo',Blue:'Azul',Magenta:'Magenta',Cyan:'Ciano',Gray:'Cinza',DarkGray:'Cinza escuro',LightRed:'Vermelho claro',LightGreen:'Verde claro',LightYellow:'Amarelo claro',LightBlue:'Azul claro',LightMagenta:'Magenta claro',LightCyan:'Ciano claro',White:'Branco'};
@@ -407,6 +421,7 @@ function termSVG(B,ox,oy,o={}){const out=[];const defBg=T.bg,defFg=T.fg;
    const cp=ch.codePointAt(0);if(cp>0x2800&&cp<=0x28ff){const b=cp-0x2800;const dots=[[0,0,1],[0,1,2],[0,2,4],[1,0,8],[1,1,16],[1,2,32],[0,3,64],[1,3,128]];
     dots.forEach(([dx,dy,bit])=>{if(b&bit)out.push(`<rect x="${R1(X+CW*(dx?.58:.16))}" y="${R1(Y+CH*(.06+dy*.24))}" width="${R1(CW*.26)}" height="${R1(CH*.16)}" rx="1" fill="${fg}"${op}/>`)});continue}
    if(cp===0x2800)continue;
+   if(cp>=0xE000&&cp<=0xF8FF){flush();run=null;out.push(`<text x="${R1(X)}" y="${R1(Y+CH/2)}" dominant-baseline="central" font-family="Simbolos Nerd Font" font-size="${CW}" fill="${fg}"${op}>${esc(ch)}</text>`);continue}
    if(run&&run.fg===fg&&run.m===(c.m&~MR)&&run.last===x-1){run.s+=ch;run.xs.push(X);run.last=x+(chW(ch)-1)}else{flush();run={fg,m:c.m&~MR,s:ch,xs:[X],last:x+(chW(ch)-1)}}}
   flush()}
  return `<g font-family='${MONO}' font-size="${FS}" xml:space="preserve">${out.join('')}</g>`}
@@ -837,7 +852,7 @@ function renderScreen(f,o={}){const exporting=!!o.exporting;T=theme(f);
 const stage=$('#stage'),formsvg=$('#formsvg'),overlay=$('#overlay');
 let D=null;
 const PX=r=>({x:LAY.cm.l+r.x*CW,y:LAY.cm.t+r.y*CH,w:r.w*CW,h:r.h*CH});
-function renderStage(){const f=form();const r=renderScreen(f);LAY=r.lay;LAY.hot=r.hot;LAY.W=r.W;LAY.H=r.H;
+function renderStage(){const f=form();const r=renderScreen(f);if(!NF_B64&&/[\uE000-\uF8FF]/.test(JSON.stringify(f.controls)))nfFontData();LAY=r.lay;LAY.hot=r.hot;LAY.W=r.W;LAY.H=r.H;
  formsvg.innerHTML=r.svg.replace('<svg ',`<svg style="width:${r.W*S.zoom}px;height:${r.H*S.zoom}px" `);
  overlay.setAttribute('viewBox',`0 0 ${r.W} ${r.H}`);overlay.style.width=r.W*S.zoom+'px';overlay.style.height=r.H*S.zoom+'px';renderOverlay()}
 const HS=()=>6/S.zoom;
@@ -977,9 +992,51 @@ function hideInline(commit){if(!inlTarget)return;const c=byId(inlTarget);inlTarg
 function autoFit(c){if(c.dock&&c.dock!=='None')return;const t=String(c.p.text||'');const need={Label:plainMk(t.split('\n').sort((a,b)=>strW(plainMk(b))-strW(plainMk(a)))[0]||'').length,Checkbox:strW(t)+4,Button:c.h<3?strW(t)+4:strW(t)+4,Spinner:strW(t)+4}[c.type];if(need&&need>c.w)c.w=need;if(c.type==='Label')c.h=Math.max(c.h,t.split('\n').length)}
 inl.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){inlTarget=null;inl.style.display='none'}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();hideInline(true)}});
 inl.addEventListener('blur',()=>hideInline(true));
+/* ================= galeria de ícones (caracteres do terminal) ================= */
+const GLYPH_KEYS=d=>['text','area','list'].includes(d.type||'text')&&!['name','notes','columns','rows','data','series','month','action','strokes'].includes(d.key);
+const GL_UNI=[
+ ['Setas','←↑→↓↔↕↖↗↘↙⇐⇑⇒⇓⇔⇕↩↪↺↻⟲⟳➜➔➤⮕⬅⬆⬇◀▶▲▼◁▷△▽‹›«»⏎↵⇥⇤⇧⏏','esquerda cima direita baixo horizontal vertical noroeste nordeste sudeste sudoeste esquerda-dupla cima-dupla direita-dupla baixo-dupla horizontal-dupla vertical-dupla voltar avançar anti-horário horário desfazer refazer seta seta seta-cheia direita esquerda cima baixo triângulo-esquerda triângulo-direita triângulo-cima triângulo-baixo esquerda-vazado direita-vazado cima-vazado baixo-vazado aspas-esquerda aspas-direita aspas-duplas-esquerda aspas-duplas-direita enter enter tab tab-reverso shift ejetar'],
+ ['Marcas e estados','✓✔✗✘☐☑☒■□▪▫●○◉◎◌◐◑◒◓◆◇◈★☆✦✧✱✳⚑⚐⚠⚡⛔⊕⊖⊗⊘⊙','ok ok-cheio erro erro-cheio caixa caixa-marcada caixa-x quadrado quadrado-vazado quadradinho quadradinho-vazado círculo círculo-vazado alvo duplo-círculo pontilhado meia-esquerda meia-direita meia-baixo meia-cima losango losango-vazado losango-ponto estrela estrela-vazada brilho brilho-vazado asterisco asterisco-8 bandeira bandeira-vazada aviso raio proibido mais-círculo menos-círculo x-círculo barra-círculo ponto-círculo'],
+ ['Interface','☰⋮⋯…⌂⚙✎✏✉⌘⌥⌫⌦⎋⏻⏸⏹⏵⏴⏭⏮⏩⏪⌛⏳⏰⌚☎✂⎘⎙⌕⚲♪♫☀☁☂☃☾♥♦♣♠⚓⚖⚗⚛','menu mais-vertical mais-horizontal reticências casa engrenagem lápis lápis2 envelope comando opção apagar apagar-frente esc liga-desliga pausa parar play play-esquerda próximo anterior avançar retroceder ampulheta ampulheta-ativa despertador relógio telefone tesoura copiar imprimir buscar buscar2 nota-musical notas sol nuvem guarda-chuva boneco-de-neve lua coração ouros paus espadas âncora balança frasco átomo'],
+ ['Matemática e moeda','±×÷≈≠≤≥∞√∑∏∫∂∆∇∈∉∩∪⊂⊃∀∃¬∧∨°%‰$€£¥¢₿§¶©®™','mais-menos vezes dividir aproximado diferente menor-igual maior-igual infinito raiz soma produto integral derivada delta nabla pertence não-pertence interseção união subconjunto superconjunto para-todo existe não e ou grau porcento por-mil dólar euro libra iene centavo bitcoin seção parágrafo copyright registrado marca'],
+ ['Blocos e barras','█▓▒░▀▄▌▐▁▂▃▄▅▆▇▏▎▍▋▊▉⣿⠿⡇','cheio escuro médio claro metade-cima metade-baixo metade-esquerda metade-direita barra-1 barra-2 barra-3 barra-4 barra-5 barra-6 barra-7 fino-1 fino-2 fino-3 fino-5 fino-6 fino-7 braille-cheio braille-6 braille-coluna'],
+];
+const GL_EMOJI=['📁📂📄📝📋📌📎📊📈📉📅📆🗂💾💿📦📤📥📧💬🔔🔕🔍🔎🔒🔓🔑🔗🔧🔨⚙🧰🧪🐛🚀🔥⚡💡⭐🌟✅❌❗❓⏰⏳🕐🏠👤👥🌐💻🖥📱⌨🖱🎮🎵🎨📷🎬🛒💰💳📍🗑✏🔄🔃➕➖✖➗🟢🟡🔴🔵🟣🟠⚪⚫🟩🟥🟦🟨','pasta pasta-aberta arquivo nota prancheta alfinete clipe gráfico alta queda calendário calendário2 divisórias disquete cd pacote enviar receber email conversa sino sino-mudo lupa lupa-direita cadeado aberto chave link chave-inglesa martelo engrenagem caixa-de-ferramentas tubo-de-ensaio bug foguete fogo raio lâmpada estrela brilho ok erro exclamação interrogação despertador ampulheta relógio casa usuário usuários globo notebook monitor celular teclado mouse controle música paleta câmera filme carrinho dinheiro cartão local lixeira lápis atualizar sincronizar mais menos vezes dividir verde amarelo vermelho azul roxo laranja branco preto quadrado-verde quadrado-vermelho quadrado-azul quadrado-amarelo'];
+let NF=null,NFload=null,lastGlPack='todos';
+function loadNF(){if(!NFload)NFload=fetch('icones/nerd-font.json').then(r=>r.ok?r.json():null).then(d=>{NF=d;return d}).catch(()=>null);return NFload}
+function allGlyphs(){const out=[];for(const [g,chars,names] of GL_UNI){const ch=[...chars],nm=names.split(' ');ch.forEach((c,i)=>out.push({c,n:nm[i]||'',p:'uni',g}))}
+ {const ch=[...GL_EMOJI[0]],nm=GL_EMOJI[1].split(' ');ch.forEach((c,i)=>out.push({c,n:nm[i]||'',p:'emoji',g:''}))}
+ if(NF)for(const [cj,n,hex] of NF.glifos)out.push({c:String.fromCodePoint(parseInt(hex,16)),n:n.replace(/_/g,' '),p:'nf-'+cj,g:NF.conjuntos[cj],code:cj+'-'+n});
+ for(const m of PJ.glyphs||[])out.push({c:m.c,n:m.nome||'',p:'meus',g:''});return out}
+function glyphPackOptions(sel){const ps=[['todos','Todos'],['uni','Símbolos Unicode (qualquer terminal)'],['emoji','Emoji (2 colunas)']];if(NF)for(const [k,v] of Object.entries(NF.conjuntos))ps.push(['nf-'+k,'Nerd Font · '+v]);ps.push(['meus','Meus ícones (deste projeto)']);
+ return ps.map(([v,t])=>`<option value="${v}"${v===sel?' selected':''}>${esc(t)}</option>`).join('')}
+const glyphBarHTML=()=>`<div class="icobar"><input id="icq" type="search" placeholder="Buscar ícone (nome em português ou, na Nerd Font, em inglês)…" aria-label="Buscar ícone"><select id="icpk" aria-label="Pacote">${glyphPackOptions(lastGlPack)}</select></div>`;
+const cpHex=c=>[...c].map(x=>'U+'+x.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')).join(' ');
+function glyphGridHTML(q,pack,opt){const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();const t=norm(q.trim());
+ const list=allGlyphs().filter(i=>(pack==='todos'||i.p===pack)&&(!t||norm(i.n+' '+(i.code||'')+' '+i.g).includes(t)||i.c===q.trim()));let h='',g=null;
+ for(const i of list.slice(0,800)){if(pack!=='todos'&&i.g&&i.g!==g&&i.p==='uni')h+=`<div class="icogrp">${esc(i.g)}</div>`;g=i.g;
+  h+=`<button class="icotile gl" data-g="${esc(i.c)}" data-n="${esc(i.n)}" data-p="${i.p}" title="${esc(i.n)} · ${cpHex(i.c)}"><span class="ip">${esc(i.c)}</span><span class="in">${esc(i.n||cpHex(i.c))}</span>${i.p==='meus'&&opt.del?`<span class="idel" data-del="${esc(i.c)}" title="Remover do projeto">×</span>`:''}</button>`}
+ if(!list.length)h+=`<div class="help" style="grid-column:1/-1">Nenhum ícone encontrado.</div>`;else if(list.length>800)h+=`<div class="help" style="grid-column:1/-1">Mostrando 800 de ${list.length}; refine a busca ou escolha um pacote.</div>`;return h}
+function glyphGridWire(onPick,opt){const draw=()=>{lastGlPack=$('#icpk').value;$('#icg').innerHTML=glyphGridHTML($('#icq').value,lastGlPack,opt)};draw();
+ if(!NF)loadNF().then(()=>{if(!$('#icpk'))return;$('#icpk').innerHTML=glyphPackOptions(lastGlPack);draw()});
+ $('#icq').addEventListener('input',draw);$('#icpk').addEventListener('change',draw);$('#icq').addEventListener('keydown',e=>e.stopPropagation());
+ $('#icg').addEventListener('mouseover',e=>{const b=e.target.closest('[data-g]');const pv=$('#icpv');if(!b||!pv)return;const c=b.dataset.g,p=b.dataset.p;
+  pv.innerHTML=`<span class="gbig" style="background:${T.bg};color:${T.fg}">${esc(c)}</span><div><b>${esc(b.dataset.n||'')}</b><br><code>${cpHex(c)}</code> · ${strW(c)} coluna(s)<br>${p.startsWith('nf-')?'Nerd Font: o terminal precisa usar uma Nerd Font (nerdfonts.com).':p==='emoji'?'Emoji: ocupa 2 colunas; a aparência depende do terminal.':p==='meus'?'Meu ícone':'Unicode: aparece em praticamente qualquer terminal.'}</div>`});
+ $('#icg').addEventListener('click',e=>{const del=e.target.closest('[data-del]');if(del){e.stopPropagation();beginChange();PJ.glyphs=(PJ.glyphs||[]).filter(m=>m.c!==del.dataset.del);persist();draw();return}
+  const b=e.target.closest('[data-g]');if(!b)return;onPick(b.dataset.g)});
+ return draw}
+function glyphPicker(onPick){
+ modal('Inserir ícone',`${glyphBarHTML()}<div class="help">No terminal, ícone é um caractere: clique para inserir no texto (na posição do cursor). Os pacotes SVG do Iconógrafo e do Desígnio não cabem numa célula de terminal; eles ficam no modo egui.</div><div class="icogrid" id="icg"></div><div class="icoprev" id="icpv"></div>
+<div class="icoadd"><b>Meus ícones:</b> <input id="gladd" maxlength="8" placeholder="cole o caractere" aria-label="Caractere"> <input id="glnome" maxlength="40" placeholder="nome" aria-label="Nome"> <button class="btn" id="gladdb">Adicionar</button></div>`,[['Cancelar']]);
+ const draw=glyphGridWire(g=>{closeModal();onPick(g)},{del:true});
+ ['gladd','glnome'].forEach(id=>$('#'+id).addEventListener('keydown',e=>e.stopPropagation()));
+ $('#gladdb').onclick=()=>{const c=$('#gladd').value.trim();if(!c)return toast('Cole um caractere (ex.: um ícone copiado de nerdfonts.com/cheat-sheet)');if((PJ.glyphs||[]).some(m=>m.c===c))return toast('Esse ícone já está em Meus ícones');
+  beginChange();PJ.glyphs=[...(PJ.glyphs||[]),{c,nome:$('#glnome').value.trim()}];persist();$('#gladd').value='';$('#glnome').value='';$('#icpk').value='meus';draw();toast('Ícone adicionado')};
+ setTimeout(()=>$('#icq').focus(),40)}
 function openListEditor(c,pdef){const cur=c.p[pdef.key];
- modal(`${pdef.label} — ${c.name}`,`<div class="help">${esc(pdef.help||pdef.desc||'')}</div><textarea id="lsted" spellcheck="false">${esc(cur??'')}</textarea>`,[['Cancelar'],['OK',()=>{const v=$('#lsted').value;beginChange();c.p[pdef.key]=v;changed()},true]]);
- const ta=$('#lsted');ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=ta.selectionStart,en=ta.selectionEnd;if(e.shiftKey){const ls=ta.value.lastIndexOf('\n',s-1)+1;if(ta.value.slice(ls,ls+2)==='  '){ta.value=ta.value.slice(0,ls)+ta.value.slice(ls+2);ta.selectionStart=ta.selectionEnd=Math.max(ls,s-2)}}else{ta.value=ta.value.slice(0,s)+'  '+ta.value.slice(en);ta.selectionStart=ta.selectionEnd=s+2}}});setTimeout(()=>ta.focus(),30)}
+ modal(`${pdef.label} — ${c.name}`,`<div class="help">${esc(pdef.help||pdef.desc||'')}</div><textarea id="lsted" spellcheck="false">${esc(cur??'')}</textarea>
+<details class="icoins"><summary>Inserir ícone no cursor</summary>${glyphBarHTML()}<div class="icogrid small" id="icg"></div></details>`,[['Cancelar'],['OK',()=>{const v=$('#lsted').value;beginChange();c.p[pdef.key]=v;changed()},true]]);
+ const ta=$('#lsted');glyphGridWire(g=>{const s0=ta.selectionStart,e0=ta.selectionEnd;ta.value=ta.value.slice(0,s0)+g+ta.value.slice(e0);ta.focus();ta.selectionStart=ta.selectionEnd=s0+g.length},{});ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=ta.selectionStart,en=ta.selectionEnd;if(e.shiftKey){const ls=ta.value.lastIndexOf('\n',s-1)+1;if(ta.value.slice(ls,ls+2)==='  '){ta.value=ta.value.slice(0,ls)+ta.value.slice(ls+2);ta.selectionStart=ta.selectionEnd=Math.max(ls,s-2)}}else{ta.value=ta.value.slice(0,s)+'  '+ta.value.slice(en);ta.selectionStart=ta.selectionEnd=s+2}}});setTimeout(()=>ta.focus(),30)}
 
 /* ================= desenho livre no Canvas ================= */
 $('#pencolor').innerHTML=ANSI.map(n=>`<option value="${n}">${ANSI_PT[n]}</option>`).join('');$('#pencolor').value=S.pen;
@@ -1122,8 +1179,8 @@ function renderProps(){const f=form();T=theme(f);const cs=selCtrls();const c=cs[
     case 'screen':ed=`<select id="${id}" data-k="${d.key}"><option value="">(nada — TODO no código)</option>${PJ.forms.map(o=>`<option value="${o.id}"${v===o.id?' selected':''}>Ir para a tela ${esc(o.name)}</option>`).join('')}<option value="__quit"${v==='__quit'?' selected':''}>Sair do programa</option></select>`;break;
     case 'menuopen':{const its=parseTree(c.p.items);const top=String(v??'').split('/')[0];ed=`<select id="${id}" data-k="${d.key}"><option value="">(fechado)</option>${its.map((it,i)=>`<option value="${i}"${top===String(i)?' selected':''}>${esc(stripAmp(it.text))}</option>`).join('')}</select>`;break}
     case 'strokes':ed=`<span class="cv">${(v||[]).length} traço(s)</span><button class="mini" data-draw="1">Desenhar</button>`;break;
-    case 'area':case 'list':h+=`<div class="prow tall"><label for="${id}" title="${esc(d.label)}">${esc(d.label)}${d.type==='list'?` <button class="mini" data-list="${d.key}">Editar...</button>`:''}</label><div class="ed"><textarea id="${id}" data-k="${d.key}" rows="${d.type==='list'?5:3}" spellcheck="false">${esc(v??'')}</textarea></div></div>`;return;
-    default:ed=`<input type="text" id="${id}" data-k="${d.key}" value="${esc(v??'')}">`}
+    case 'area':case 'list':h+=`<div class="prow tall"><label for="${id}" title="${esc(d.label)}">${esc(d.label)}${d.type==='list'?` <button class="mini" data-list="${d.key}">Editar...</button>`:''}${GLYPH_KEYS(d)?` <button class="mini glb" data-glyph="${d.key}" title="Inserir ícone (galeria)" aria-label="Inserir ícone">☺</button>`:''}</label><div class="ed"><textarea id="${id}" data-k="${d.key}" rows="${d.type==='list'?5:3}" spellcheck="false">${esc(v??'')}</textarea></div></div>`;return;
+    default:ed=`<input type="text" id="${id}" data-k="${d.key}" value="${esc(v??'')}">${GLYPH_KEYS(d)?`<button class="mini glb" data-glyph="${d.key}" title="Inserir ícone (galeria)" aria-label="Inserir ícone">☺</button>`:''}`}
    h+=`<div class="prow"><label for="${id}" title="${esc(d.label)}">${esc(d.label)}</label><div class="ed">${ed}</div></div>`})});
  const box=$('#props');const st=box.scrollTop;box.innerHTML=h;box.scrollTop=st;
  $('#pdesc').innerHTML=isForm?`<b>Tela</b>\nUm terminal de ${f.cols}×${f.rows} caracteres. Arraste a alça do canto para mudar o tamanho.`:`<b>${c.type}</b>\n${esc(C[c.type].desc||'')}`}
@@ -1141,7 +1198,11 @@ pbox.addEventListener('change',e=>{const el=e.target;if(!el.dataset.k)return;if(
 pbox.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.key==='S'))return;if(e.key==='Enter'&&e.target.tagName==='INPUT')e.target.blur();e.stopPropagation()});
 pbox.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const cs=selCtrls();
  if(b.dataset.list){const c=cs[0];openListEditor(c,propDefs(c).find(x=>x.key===b.dataset.list))}
- if(b.dataset.draw&&cs[0])startDraw(cs[0].id)});
+ if(b.dataset.draw&&cs[0])startDraw(cs[0].id);
+ if(b.dataset.glyph){const key=b.dataset.glyph;const el=pbox.querySelector(`[data-k="${key}"]`);if(!el)return;const sel=lastCaret.key===key?lastCaret:{s:el.value.length,e:el.value.length};
+  glyphPicker(g=>{const v=el.value;const nv=v.slice(0,sel.s)+g+v.slice(sel.e);beginChange();applyProp(key,nv);renderProps();lastCaret={key,s:sel.s+g.length,e:sel.s+g.length};const el2=pbox.querySelector(`[data-k="${key}"]`);if(el2){el2.focus();try{el2.setSelectionRange(lastCaret.s,lastCaret.e)}catch(_){}}})}});
+let lastCaret={key:null,s:0,e:0};
+['keyup','mouseup','select','input','focusout'].forEach(t=>pbox.addEventListener(t,e=>{const el=e.target;if(el.dataset?.k&&(el.tagName==='TEXTAREA'||el.type==='text'))lastCaret={key:el.dataset.k,s:el.selectionStart??el.value.length,e:el.selectionEnd??el.value.length}}));
 
 /* ================= status ================= */
 function renderStatus(){const cs=selCtrls(),f=form();$('#st1').textContent=S.draw?'Desenhando no Canvas':S.tool?`Ferramenta: ${S.tool} — clique e arraste na tela`:S.preview?'Modo teste':'Pronto';
@@ -1207,7 +1268,10 @@ async function saveFile(name,data){
  catch(err){if(err&&err.code==='declined'){toast('Download cancelado');return false}if(err&&err.code==='rate_limited'){toast('Aguarde um instante e tente de novo');return false}}
  try{const blob=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Download iniciado: '+name);return true}
  catch(e){toast('Não foi possível baixar aqui. Use os botões de copiar.');return false}}
+let NF_B64=null;
+async function nfFontData(){if(NF_B64)return NF_B64;try{const b=await (await fetch('fontes/simbolos-nerd-font.woff2')).arrayBuffer();let s='';const u=new Uint8Array(b);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));NF_B64=btoa(s)}catch(e){}return NF_B64}
 function exportSVG(f,o){const keep=S.preview;const r=renderScreen(f,{exporting:true,noAnnot:!o.annot});let svg=r.svg,W=r.W,H=r.H;const cm=r.lay.cm;
+ if(/[\uE000-\uF8FF]/.test(svg)){if(NF_B64)svg=svg.replace(/(<svg\b[^>]*>)/,`$1<style>@font-face{font-family:"Simbolos Nerd Font";src:url(data:font/woff2;base64,${NF_B64}) format("woff2")}</style>`);else nfFontData()}
  if(!o.chrome){const w=f.cols*CW,h=f.rows*CH;svg=svg.replace(/viewBox="0 0 [\d.]+ [\d.]+"/,`viewBox="${cm.l} ${cm.t} ${w} ${h}"`).replace(/width="[\d.]+" height="[\d.]+" viewBox/,`width="${w}" height="${h}" viewBox`);W=w;H=h}
  if(o.pad){const p=o.pad;svg=svg.replace(/viewBox="([\d.-]+) ([\d.-]+) ([\d.]+) ([\d.]+)"/,(m,a,b,c,d)=>`viewBox="${+a-p} ${+b-p} ${+c+2*p} ${+d+2*p}"`).replace(/width="[\d.]+" height="[\d.]+" viewBox/,`width="${W+2*p}" height="${H+2*p}" viewBox`);W+=2*p;H+=2*p}
  const buf=r.buf;renderStage();return {svg,W,H,buf}}
@@ -1258,7 +1322,7 @@ function specDialog(){const md=specMD();modal('Especificação (Markdown)',`<div
 const RUST_KW=new Set('as break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while async await dyn abstract become box do final macro override priv typeof unsized virtual yield try gen area frame resto app'.split(' '));
 function snake(s){let t=String(s??'').replace(/([a-z0-9])([A-Z])/g,'$1_$2').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'').toLowerCase();if(!t)t='w';if(/^\d/.test(t))t='w_'+t;if(RUST_KW.has(t))t+='_';return t}
 function pascal(s){const t=snake(s).split('_').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join('');return !t||/^\d/.test(t)?'W'+t:t}
-const rs=s=>'"'+String(s??'').replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\r/g,'').replace(/\n/g,'\\n').replace(/\t/g,'\\t')+'"';
+const rs=s=>'"'+String(s??'').replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\r/g,'').replace(/\n/g,'\\n').replace(/\t/g,'\\t').replace(/[\uE000-\uF8FF]/g,c=>`\\u{${c.codePointAt(0).toString(16)}}`)+'"';
 const f64=v=>{const n=Math.round(num(v)*100)/100;return Number.isInteger(n)?n+'.0':String(n)};
 const u16=v=>clamp(int(v),0,65535);
 function rcol(t){if(!t||t==='Reset')return null;if(t[0]==='#'){const c=hex2rgb(t);return c?`Color::Rgb(${c.join(', ')})`:null}return ANSI.includes(t)?`Color::${t}`:null}
@@ -1289,7 +1353,7 @@ function genRatatui(forms){
  const ctx={scr,need:{campo:false,arvore:false,tabela:false}};
  const bodies=scr.map(s=>genScreenR(s,ctx));
  const I='    ',multi=scr.length>1;const first=scr[0];
- let o=`//! Gerado pelo Ratatui Designer — projeto "${(PJ.name||'').replace(/[\r\n]/g,' ')}"\n//! ratatui 0.30 (crossterm incluído no ratatui)\n//!\n//! Rodar:  cargo run\n//! Teclas: Tab / Shift+Tab mudam o foco · setas e Enter usam o widget em foco\n//!         q ou Esc saem (fora de campos de texto) · Ctrl+C sai sempre${multi?'\n//!         F12 passa para a próxima tela (para testar a navegação)':''}\n//! O mouse funciona: clique em botões, listas, abas, caixas e menus.\n//! Procure "TODO" para ligar as ações à lógica do seu programa.\n`;
+ let o=`//! Gerado pelo Ratatui Designer — projeto "${(PJ.name||'').replace(/[\r\n]/g,' ')}"\n//! ratatui 0.30 (crossterm incluído no ratatui)\n//!\n//! Rodar:  cargo run\n//! Teclas: Tab / Shift+Tab mudam o foco · setas e Enter usam o widget em foco\n//!         q ou Esc saem (fora de campos de texto) · Ctrl+C sai sempre${multi?'\n//!         F12 passa para a próxima tela (para testar a navegação)':''}\n//! O mouse funciona: clique em botões, listas, abas, caixas e menus.\n${/[\uE000-\uF8FF]/.test(JSON.stringify(forms))?'//! Ícones Nerd Font (\\u{e000}…\\u{f8ff}): o terminal precisa usar uma Nerd Font (https://www.nerdfonts.com).\n':''}//! Procure "TODO" para ligar as ações à lógica do seu programa.\n`;
  o+=`#![allow(dead_code, unused_imports, unused_variables, unused_mut)]\n\nuse std::io;\n\nuse ratatui::{\n${I}DefaultTerminal, Frame,\n${I}crossterm::{\n${I}${I}event::{\n${I}${I}${I}self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind,\n${I}${I}${I}KeyModifiers, MouseButton, MouseEventKind,\n${I}${I}},\n${I}${I}execute,\n${I}},\n${I}layout::{Alignment, Constraint, Direction, Flex, Layout, Margin, Position, Rect},\n${I}style::{Color, Modifier, Style},\n${I}symbols,\n${I}text::{Line, Span, Text},\n${I}widgets::{\n${I}${I}canvas::{self, Canvas}, Axis, BarChart, Block, BorderType, Borders, Chart, Clear, Dataset, Gauge,\n${I}${I}GraphType, LegendPosition, LineGauge, List, ListItem, ListState, Padding, Paragraph, Row,\n${I}${I}Scrollbar, ScrollbarOrientation, ScrollbarState, Sparkline, Table, TableState, Tabs, Wrap,\n${I}${I}},\n};\n\n`;
  o+=`fn main() -> io::Result<()> {\n${I}let mut terminal = ratatui::init();\n${I}execute!(io::stdout(), EnableMouseCapture)?;\n${I}let resultado = App::default().rodar(&mut terminal);\n${I}execute!(io::stdout(), DisableMouseCapture)?;\n${I}ratatui::restore();\n${I}resultado\n}\n\n`;
  o+=`/// Telas do aplicativo.\n#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub enum Tela {\n${scr.map(s=>`${I}${s.variant},`).join('\n')}\n}\n\n/// O que uma tecla ou um clique pede para o aplicativo fazer.\npub enum Acao {\n${I}Nada,\n${I}Sair,\n${I}IrPara(Tela),\n}\n\n`;
