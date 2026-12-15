@@ -53,7 +53,9 @@ protegida pelo Cloudflare Access (só eu entro).
   `egui.html` tem também mudanças feitas aqui: TableLayout e "Formulário"
   (rótulos e campos alinhados em tabela), TextAlign nos campos e Font Size do
   formulário herdado pelos controles, a Faixa de opções (Ribbon, no estilo do
-  Office: abas no topo e grupos de botões com o nome embaixo) e o contêiner Expander (seção
+  Office: abas no topo e grupos de botões com o nome embaixo), abas da
+  TabControl à esquerda ou à direita, com ícones (`@icone Texto`) e a opção
+  de mostrar só os ícones e o contêiner Expander (seção
   colapsável, que vira acordeão quando empilhada com Dock Top). O `ratatui.html` também ganhou aqui a
   TableLayout e o "Formulário" (no código gerado viram `Layout` com
   `Constraint` e a função `celula`) e o Expander (seção colapsável). Ao trocar um desses arquivos por uma

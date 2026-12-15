@@ -527,15 +527,40 @@ def('GroupBox',{cat:'Contêineres',icon:'xgroup',w:200,h:120,def:{text:'GroupBox
  render:(c,w,h,p)=>{const ty=Math.round(FONT.s/2+1),t=stripAmp(p.text),tw0=t?tw(t,FONT)+8:0;let s=p.backColor?rf(0,ty,w,h-ty,p.backColor):'';
   const path=(o,col)=>`<path d="M${8+o} ${ty+.5+o}H${.5+o}V${h-1.5+o}H${w-1.5+o}V${ty+.5+o}H${8+tw0+o}" fill="none" stroke="${col}"/>`;
   s+=T.bevel?path(0,T.lo)+path(1,T.hi):path(0,T.border).replace('fill="none"',`fill="none" ${T.r?'stroke-linejoin="round"':''}`);return s+tx(12,ty,t,{fill:p.foreColor||(T.mono||T.bevel?FG:T.accent)})}});
-def('TabControl',{cat:'Contêineres',icon:'xtabs',w:300,h:200,def:{tabs:'Geral\nDetalhes\nAvançado',selectedTab:0},desc:'Abas. Clique numa aba (no designer) para editar sua página.',
- props:[P('tabs','TabPages','list',{cat:'Dados',help:'Um título de aba por linha.'}),P('selectedTab','Aba selecionada (índice)','num',{cat:'Comportamento'})],
- clients:(c,r)=>[{tab:clamp(num(c.p.selectedTab),0,Math.max(0,lines(c.p.tabs).length-1)),x:r.x+3,y:r.y+29,w:r.w-6,h:r.h-32}],
- render:(c,w,h,p)=>{const tabs=lines(p.tabs),sel=clamp(num(p.selectedTab),0,tabs.length-1),pg=p.backColor||(T.bevel?T.win:T.ctrl);let s='';
-  if(T.bevel)s+=rf(0,26,w,h-26,pg)+bev(0,26,w,h-26,true);else s+=rr(0,26,w,h-26,pg,T.border,Math.min(T.r,3));
-  let x=2;const rects=tabs.map(t=>{const r={x,w:Math.ceil(tw(t,FONT))+22,t};x+=r.w;return r});
-  rects.forEach((r,i)=>{if(i===sel)return;s+=T.bevel?rf(r.x,4,r.w,22,T.btn)+pl(T.hi,r.x,25,r.x,5,r.x+r.w-2,5)+pl(T.dk,r.x+r.w-1,6,r.x+r.w-1,25):rr(r.x,4,r.w,23,T.ctrl2,T.border,Math.min(T.r,3));s+=tx(r.x+11,15,r.t,{fill:T.mono||T.bevel?FG:T.dim})});
-  const r=rects[sel];if(r){s+=T.bevel?rf(r.x-2,1,r.w+4,27,pg)+pl(T.hi,r.x-2,27,r.x-2,2,r.x+r.w+1,2)+pl(T.dk,r.x+r.w+2,3,r.x+r.w+2,26):rr(r.x,1,r.w,27,pg,T.border,Math.min(T.r,3))+rf(r.x+1,26,r.w-2,3,pg)+(T.mono?'':rf(r.x+1,1,r.w-2,2,T.accent));s+=tx(r.x+11,14,r.t,{font:{...FONT,b:T.mono||FONT.b}})}
-  rects.forEach((r,i)=>X.hot.push({id:c.id,x:X.ox+r.x,y:X.oy,w:r.w,h:27,fn:()=>c.p.selectedTab=i,preview:'both'}));return s}});
+/* TabControl: abas no topo, à esquerda ou à direita; "@icone Texto" põe ícone na aba; "Só ícones" esconde o texto */
+const tabParse=t=>{const m=String(t).match(/^@([\w-]+)\s*/);return m?{icon:m[1],text:t.slice(m[0].length)}:{icon:'',text:String(t)}};
+const tabText=t=>tabParse(t).text;
+function tabGeom(c){const p=c.p,tabs=lines(p.tabs).map(tabParse),pos=p.tabPos||'Topo',only=!!p.iconsOnly&&tabs.some(t=>t.icon);
+ const hasIco=tabs.some(t=>t.icon);const side=pos==='Esquerda'||pos==='Direita';
+ const sw=side?(num(p.tabW)>0?num(p.tabW):only?40:Math.max(...tabs.map(t=>Math.ceil(tw(t.text,FONT))),20)+(hasIco?24:0)+26):0;
+ return {tabs,pos,only,side,sw}}
+def('TabControl',{cat:'Contêineres',icon:'xtabs',w:300,h:200,def:{tabs:'Geral\nDetalhes\nAvançado',selectedTab:0,tabPos:'Topo',iconsOnly:false,tabW:0},desc:'Abas no topo, à esquerda ou à direita, com ícones opcionais. Clique numa aba (no designer) para editar sua página.',
+ props:[P('tabs','TabPages','list',{cat:'Dados',help:'Um título de aba por linha.\n@icone Texto → aba com ícone (ex.: @folder Arquivos).'}),P('selectedTab','Aba selecionada (índice)','num',{cat:'Comportamento'}),
+  P('tabPos','Posição das abas','select',{options:['Topo','Esquerda','Direita'],cat:'Aparência',desc:'Esquerda ou Direita = abas verticais numa coluna ao lado das páginas.'}),
+  P('iconsOnly','Só ícones','bool',{cat:'Aparência',desc:'Mostra só o ícone das abas (o texto vira dica ao passar o mouse). Vale para as abas que têm @icone.'}),
+  P('tabW','Largura da coluna de abas (0 = automática)','num',{cat:'Aparência',desc:'Só para abas à esquerda ou à direita.'})],
+ clients:(c,r)=>{const g=tabGeom(c);const tab=clamp(num(c.p.selectedTab),0,Math.max(0,g.tabs.length-1));
+  if(!g.side)return [{tab,x:r.x+3,y:r.y+29,w:r.w-6,h:r.h-32}];
+  return [{tab,x:r.x+(g.pos==='Esquerda'?g.sw:0)+3,y:r.y+3,w:r.w-g.sw-6,h:r.h-6}]},
+ render:(c,w,h,p)=>{const g=tabGeom(c),tabs=g.tabs,sel=clamp(num(p.selectedTab),0,tabs.length-1),pg=p.backColor||(T.bevel?T.win:T.ctrl);let s='';
+  const label=(t,x,y,on,anchor)=>{let r='';const fg=T.mono||T.bevel?FG:on?FG:T.dim;const f=on?{...FONT,b:T.mono||FONT.b}:FONT;
+   if(g.only&&t.icon)return ico(t.icon,x-8,y-8,16,on&&!T.mono&&!T.bevel?T.accent:fg);
+   if(t.icon){r+=ico(t.icon,anchor==='middle'?x-(tw(t.text,FONT)+20)/2:x,y-8,16,on&&!T.mono&&!T.bevel?T.accent:fg);x=anchor==='middle'?x+10:x+21}
+   return r+tx(x,y,t.text,{fill:fg,font:f,anchor:anchor==='middle'?'middle':undefined})};
+  if(!g.side){
+   if(T.bevel)s+=rf(0,26,w,h-26,pg)+bev(0,26,w,h-26,true);else s+=rr(0,26,w,h-26,pg,T.border,Math.min(T.r,3));
+   let x=2;const rects=tabs.map(t=>{const r={x,w:g.only&&t.icon?36:Math.ceil(tw(t.text,FONT))+22+(t.icon?21:0),t};x+=r.w;return r});
+   rects.forEach((r,i)=>{if(i===sel)return;s+=T.bevel?rf(r.x,4,r.w,22,T.btn)+pl(T.hi,r.x,25,r.x,5,r.x+r.w-2,5)+pl(T.dk,r.x+r.w-1,6,r.x+r.w-1,25):rr(r.x,4,r.w,23,T.ctrl2,T.border,Math.min(T.r,3));s+=g.only&&r.t.icon?label(r.t,r.x+r.w/2,15,false):label(r.t,r.x+11,15,false)});
+   const r=rects[sel];if(r){s+=T.bevel?rf(r.x-2,1,r.w+4,27,pg)+pl(T.hi,r.x-2,27,r.x-2,2,r.x+r.w+1,2)+pl(T.dk,r.x+r.w+2,3,r.x+r.w+2,26):rr(r.x,1,r.w,27,pg,T.border,Math.min(T.r,3))+rf(r.x+1,26,r.w-2,3,pg)+(T.mono?'':rf(r.x+1,1,r.w-2,2,T.accent));s+=g.only&&r.t.icon?label(r.t,r.x+r.w/2,14,true):label(r.t,r.x+11,14,true)}
+   rects.forEach((r,i)=>X.hot.push({id:c.id,x:X.ox+r.x,y:X.oy,w:r.w,h:27,fn:()=>c.p.selectedTab=i,preview:'both'}));return s}
+  const left=g.pos==='Esquerda',sw=g.sw,px=left?sw:0,TH=30;
+  s+=rf(left?0:w-sw,0,sw,h,T.strip);
+  if(T.bevel)s+=rf(px,0,w-sw,h,pg)+bev(px,0,w-sw,h,true);else s+=rr(px,0,w-sw,h,pg,T.border,Math.min(T.r,3));
+  tabs.forEach((t,i)=>{const on=i===sel,y=2+i*(TH+2),x0=left?2:w-sw+2,bw=sw-4;
+   if(on)s+=T.bevel?rf(x0,y,bw,TH,pg)+bev(x0,y,bw,TH,false):rr(x0,y,bw,TH,pg,T.mono?T.border:'none',Math.min(T.r,4))+(T.mono?'':rf(left?x0:x0+bw-3,y+6,3,TH-12,T.accent));
+   s+=g.only&&t.icon?label(t,x0+bw/2,y+TH/2,on):label(t,x0+10,y+TH/2,on);
+   X.hot.push({id:c.id,x:X.ox+x0,y:X.oy+y,w:bw,h:TH,fn:()=>c.p.selectedTab=i,preview:'both'})});
+  return s}});
 def('SplitContainer',{cat:'Contêineres',icon:'xsplit',w:320,h:200,def:{orientation:'Vertical',split:120,border:'Simples'},desc:'Dois painéis separados por um divisor.',
  props:[P('orientation','Orientation','select',{options:['Vertical','Horizontal'],cat:'Layout',desc:'Vertical = painéis lado a lado. Horizontal = um acima do outro.'}),P('split','SplitterDistance','num',{cat:'Layout'}),P('border','BorderStyle','select',{options:['Nenhuma','Simples'],cat:'Aparência'})],
  clients:(c,r)=>{const d=num(c.p.split,100),v=c.p.orientation!=='Horizontal';return v?[{tab:0,x:r.x,y:r.y,w:d,h:r.h},{tab:1,x:r.x+d+5,y:r.y,w:r.w-d-5,h:r.h}]:[{tab:0,x:r.x,y:r.y,w:r.w,h:d},{tab:1,x:r.x,y:r.y+d+5,w:r.w,h:r.h-d-5}]},
@@ -1206,7 +1231,7 @@ function renderFormTabs(){const ft=$('#ftabs');ft.innerHTML=PJ.forms.map(f=>`<di
 function renderOutline(){const f=form();const kids=new Map();f.controls.forEach(c=>{const k=pkey(c);if(!kids.has(k))kids.set(k,[]);kids.get(k).push(c)});
  let h=`<div class="orow${!S.sel.length?' on':''}" data-id="">${uiIcon('xpanel')}<b>${esc(f.name)}</b> <span class="ty">Form</span></div>`;
  const walk=(key,d)=>{for(const c of [...(kids.get(key)||[])].reverse()){h+=`<div class="orow${S.sel.includes(c.id)?' on':''}${c.p.visible===false?' hid':''}" data-id="${c.id}" style="padding-left:${8+d*14}px">${uiIcon(C[c.type]?.icon||'xpanel')}${esc(c.name)} <span class="ty">${c.type}${c.locked?' 🔒':''}</span></div>`;
-  const cd=C[c.type];if(cd?.clients){if(c.type==='TabControl'){lines(c.p.tabs).forEach((t,i)=>{if(kids.has(c.id+':'+i)||i===num(c.p.selectedTab)){h+=`<div class="orow page" style="padding-left:${22+d*14}px">Página: ${esc(t)}</div>`;walk(c.id+':'+i,d+2)}})}
+  const cd=C[c.type];if(cd?.clients){if(c.type==='TabControl'){lines(c.p.tabs).map(tabText).forEach((t,i)=>{if(kids.has(c.id+':'+i)||i===num(c.p.selectedTab)){h+=`<div class="orow page" style="padding-left:${22+d*14}px">Página: ${esc(t)}</div>`;walk(c.id+':'+i,d+2)}})}
    else if(c.type==='SplitContainer'){[0,1].forEach(i=>{h+=`<div class="orow page" style="padding-left:${22+d*14}px">Panel${i+1}</div>`;walk(c.id+':'+i,d+2)})}else walk(c.id+':0',d+1)}}};
  walk('root',1);const o=$('#outline');o.innerHTML=h;$('#ocount').textContent=f.controls.length+' controles';
  o.querySelectorAll('.orow[data-id]').forEach(el=>el.onclick=e=>{const id=el.dataset.id;if(!id)S.sel=[];else if(e.ctrlKey||e.shiftKey)S.sel=S.sel.includes(id)?S.sel.filter(x=>x!==id):[...S.sel,id];else{S.sel=[id];const c=byId(id);let p=c;while(p&&p.parent){const par=byId(p.parent);if(par?.type==='TabControl'&&num(par.p.selectedTab)!==p.tab){par.p.selectedTab=p.tab}p=par}}renderAll()})}
@@ -1390,7 +1415,7 @@ function specMD(){const out=[`# ${PJ.name||'Projeto'} — especificação de int
    cd.props.filter(pd=>pd.type==='list'&&p[pd.key]).forEach(pd=>{out.push(`${ind}  - ${pd.label}:`,`${ind}    \`\`\``,...String(p[pd.key]).split('\n').filter(l=>l.trim()).map(l=>`${ind}    ${l}`),`${ind}    \`\`\``)});
    if(p.tooltip)out.push(`${ind}  - ToolTip: ${p.tooltip}`);if(p.notes){out.push(`${ind}  - **Interação:** ${p.notes}`);notes.push(`- \`${c.name}\` (${c.type}): ${p.notes}`)}
    if(c.type==='Note')notes.push(`- Nota no layout: ${p.text}`);
-   if(cd.clients){if(c.type==='TabControl')lines(p.tabs).forEach((t,i)=>{if(kids.has(c.id+':'+i)){out.push(`${ind}  - Aba "${t}":`);walk(c.id+':'+i,d+2)}});else if(c.type==='SplitContainer')[0,1].forEach(i=>{if(kids.has(c.id+':'+i)){out.push(`${ind}  - Panel${i+1}:`);walk(c.id+':'+i,d+2)}});else walk(c.id+':0',d+1)}})};
+   if(cd.clients){if(c.type==='TabControl')lines(p.tabs).map(tabText).forEach((t,i)=>{if(kids.has(c.id+':'+i)){out.push(`${ind}  - Aba "${t}":`);walk(c.id+':'+i,d+2)}});else if(c.type==='SplitContainer')[0,1].forEach(i=>{if(kids.has(c.id+':'+i)){out.push(`${ind}  - Panel${i+1}:`);walk(c.id+':'+i,d+2)}});else walk(c.id+':0',d+1)}})};
   walk('root',0);if(notes.length)out.push('','### Comportamento e interações','',...notes);out.push('')});
  out.push('---','Gerado pelo Forms Designer. A imagem PNG exportada de cada formulário complementa esta especificação.');return out.join('\n')}
 function specDialog(){const md=specMD();modal('Especificação (Markdown)',`<div class="help">Hierarquia de controles, itens de menu e notas de interação. Cole junto com a imagem PNG ao pedir a implementação.</div><textarea id="specta" spellcheck="false" readonly>${esc(md)}</textarea>`,
@@ -1556,11 +1581,23 @@ function genForm(f,used){
   case 'GroupBox':{const t=stripAmp(p.text||'');E(i,`ui.painter().rect_stroke(${r}.with_min_y(${r}.min.y + 8.0), 4.0, stroke(ui), egui::StrokeKind::Inside);`);
    if(t)E(i,`ui.put(egui::Rect::from_min_size(${r}.min + egui::vec2(8.0, 0.0), egui::vec2(${fl(tw(t,FONT)+12)}, 16.0)), egui::Label::new(${rtx(c,t)}.background_color(ui.visuals().panel_fill)));`);
    const cv=uniq(rnames,'c_'+id);E(i,`let ${cv} = egui::Rect::from_min_max(${r}.min + egui::vec2(6.0, 20.0), ${r}.max - egui::vec2(6.0, 6.0));`);if(kids.has(c.id+':0')){E(i,`clip(ui, ${cv}, |ui| {`);children(c.id+':0',cv,i+1);E(i,'});')}break}
-  case 'TabControl':{const tabs=lines(p.tabs);const fv=field(c.name+'_aba','usize',String(clamp(num(p.selectedTab),0,Math.max(0,tabs.length-1))));
-   E(i,`at(ui, egui::Rect::from_min_size(${r}.min, egui::vec2(${r}.width(), 26.0)), |ui| ui.horizontal(|ui| {`);tabs.forEach((t,k)=>E(i+1,`ui.selectable_value(&mut ${fv}, ${k}, ${rs(t)});`));E(i,'}));');
-   E(i,`ui.painter().rect_stroke(egui::Rect::from_min_max(${r}.min + egui::vec2(0.0, 26.0), ${r}.max), 2.0, stroke(ui), egui::StrokeKind::Inside);`);
-   const cv=uniq(rnames,'c_'+id);E(i,`let ${cv} = egui::Rect::from_min_max(${r}.min + egui::vec2(3.0, 29.0), ${r}.max - egui::vec2(3.0, 3.0));`);
-   const withKids=tabs.map((t,k)=>k).filter(k=>kids.has(c.id+':'+k));if(withKids.length){const tv=uniq(rnames,'aba_'+id);E(i,`let ${tv} = ${fv};`);E(i,`match ${tv} {`);withKids.forEach(k=>{E(i+1,`${k} => {`);E(i+2,`// Aba "${tabs[k]}"`);E(i+2,`clip(ui, ${cv}, |ui| {`);children(c.id+':'+k,cv,i+3);E(i+2,'});');E(i+1,'}')});E(i+1,'_ => {}');E(i,'}')}break}
+  case 'TabControl':{const g=tabGeom(c),tabs=g.tabs;const fv=field(c.name+'_aba','usize',String(clamp(num(p.selectedTab),0,Math.max(0,tabs.length-1))));
+   const tabW=(t,k,j,size)=>{const img=t.icon&&xicon(t.icon)?`${iconImg(t.icon,used)}.fit_to_exact_size(egui::vec2(16.0, 16.0))`:'';const txt=g.only&&t.icon?'':t.text;
+    let w;if(img)w=txt?`egui::Button::image_and_text(${img}, ${rs(txt)}).selected(${fv} == ${k})`:`egui::Button::image(${img}).selected(${fv} == ${k})`;
+    else w=`egui::SelectableLabel::new(${fv} == ${k}, ${rs(g.only&&t.icon?(EMO[t.icon]||t.text):emo(t.icon,t.text))})`;
+    E(j,`if ui.${size?`add_sized(${size}, ${w})`:`add(${w})`}${g.only&&t.icon?`.on_hover_text(${rs(t.text)})`:''}.clicked() {`);E(j+1,`${fv} = ${k};`);E(j,'}')};
+   let cv=uniq(rnames,'c_'+id);
+   if(!g.side){E(i,`at(ui, egui::Rect::from_min_size(${r}.min, egui::vec2(${r}.width(), 26.0)), |ui| ui.horizontal(|ui| {`);tabs.forEach((t,k)=>tabW(t,k,i+1));E(i,'}));');
+    E(i,`ui.painter().rect_stroke(egui::Rect::from_min_max(${r}.min + egui::vec2(0.0, 26.0), ${r}.max), 2.0, stroke(ui), egui::StrokeKind::Inside);`);
+    E(i,`let ${cv} = egui::Rect::from_min_max(${r}.min + egui::vec2(3.0, 29.0), ${r}.max - egui::vec2(3.0, 3.0));`)}
+   else{const left=g.pos==='Esquerda',sw=fl(g.sw);const col=uniq(rnames,'abas_'+id),pg=uniq(rnames,'pag_'+id);
+    E(i,`// abas verticais ${left?'à esquerda':'à direita'}`);
+    E(i,left?`let (${col}, ${pg}) = ${r}.split_left_right_at_x(${r}.left() + ${sw});`:`let (${pg}, ${col}) = ${r}.split_left_right_at_x(${r}.right() - ${sw});`);
+    E(i,`ui.painter().rect_filled(${col}, 0.0, ui.visuals().faint_bg_color);`);
+    E(i,`at(ui, ${col}.shrink(2.0), |ui| ui.vertical(|ui| {`);E(i+1,'ui.spacing_mut().item_spacing.y = 2.0;');tabs.forEach((t,k)=>tabW(t,k,i+1,`egui::vec2(${fl(g.sw-4)}, 30.0)`));E(i,'}));');
+    E(i,`ui.painter().rect_stroke(${pg}, 2.0, stroke(ui), egui::StrokeKind::Inside);`);
+    E(i,`let ${cv} = ${pg}.shrink(3.0);`)}
+   const withKids=tabs.map((t,k)=>k).filter(k=>kids.has(c.id+':'+k));if(withKids.length){const tv=uniq(rnames,'aba_'+id);E(i,`let ${tv} = ${fv};`);E(i,`match ${tv} {`);withKids.forEach(k=>{E(i+1,`${k} => {`);E(i+2,`// Aba "${tabs[k].text}"`);E(i+2,`clip(ui, ${cv}, |ui| {`);children(c.id+':'+k,cv,i+3);E(i+2,'});');E(i+1,'}')});E(i+1,'_ => {}');E(i,'}')}break}
   case 'SplitContainer':{const d=fl(num(p.split,100)),v=p.orientation!=='Horizontal';const c1=uniq(rnames,'c_'+id+'_1'),c2=uniq(rnames,'c_'+id+'_2');
    if(v){E(i,`let ${c1} = egui::Rect::from_min_size(${r}.min, egui::vec2(${d}, ${r}.height()));`);E(i,`let ${c2} = egui::Rect::from_min_max(egui::pos2(${r}.min.x + ${d} + 5.0, ${r}.min.y), ${r}.max);`)}
    else{E(i,`let ${c1} = egui::Rect::from_min_size(${r}.min, egui::vec2(${r}.width(), ${d}));`);E(i,`let ${c2} = egui::Rect::from_min_max(egui::pos2(${r}.min.x, ${r}.min.y + ${d} + 5.0), ${r}.max);`)}
