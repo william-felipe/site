@@ -485,6 +485,37 @@ def('Split',{cat:'Layout',icon:'xsplit',w:60,h:16,def:{dir:'H',ratio:30,gap:0,di
 function splitRects(p,r){const g=Math.max(0,int(p.gap));const pc=clamp(num(p.ratio,50),0,100)/100;
  if(p.dir==='V'){const h1=Math.round((r.h-g)*pc);return [{x:r.x,y:r.y,w:r.w,h:h1},{x:r.x,y:r.y+h1+g,w:r.w,h:Math.max(0,r.h-h1-g)}]}
  const w1=Math.round((r.w-g)*pc);return [{x:r.x,y:r.y,w:w1,h:r.h},{x:r.x+w1+g,y:r.y,w:Math.max(0,r.w-w1-g),h:r.h}]}
+/* ---------- TableLayout: linhas e colunas alinhadas (formulários) ---------- */
+function parseTableCols(s){const out=String(s??'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>{if(/^auto$/i.test(x))return {t:'auto'};let m=x.match(/^(\d*)\*$/);if(m)return {t:'star',k:Math.max(1,int(m[1]||1,1))};m=x.match(/^(\d+)%$/);if(m)return {t:'pct',v:clamp(int(m[1]),0,100)};return {t:'len',v:Math.max(0,int(x,10))}});return out.length?out:[{t:'auto'},{t:'star',k:1}]}
+/* largura natural de um widget (para colunas Auto): rótulos e caixas de seleção pela largura do texto */
+function natW(k){const t=String(k.p?.text??'');if(k.type==='Label')return Math.max(1,...t.split('\n').map(l=>strW(plainMk(l))));if(k.type==='Checkbox')return strW((CHK[k.p.sym]||CHK['[x]'])[0])+(t?1+strW(t):0);return k.w}
+const tableKids=list=>list.filter(k=>!(k.dock&&k.dock!=='None')&&!C[k.type]?.annot);
+function tableArrange(c,list,cl){const p=c.p;const gap=Math.max(0,int(p.gap,1)),gy=Math.max(0,int(p.gapY,0));
+ const cols=parseTableCols(p.columns);const n=cols.length;const cells={};let row=0,col=0;
+ for(const k of list){const span=clamp(int(k.span,1)||1,1,n);if(col>0&&col+span>n){row++;col=0}cells[k.id]={row,col,span};col+=span;if(col>=n){row++;col=0}}
+ const nrows=list.length?(col===0?row:row+1):0;
+ const inner=Math.max(0,cl.w-gap*(n-1));const cw=cols.map(()=>0);
+ cols.forEach((cd,i)=>{if(cd.t==='len')cw[i]=cd.v;else if(cd.t==='pct')cw[i]=Math.floor(inner*cd.v/100);else if(cd.t==='auto')cw[i]=Math.max(0,...list.filter(k=>cells[k.id].col===i&&cells[k.id].span===1).map(natW))});
+ const used=cw.reduce((a,b)=>a+b,0);const stars=cols.reduce((a,cd)=>a+(cd.t==='star'?cd.k:0),0);const rest=Math.max(0,inner-used);
+ if(stars){let left=rest,last=-1;cols.forEach((cd,i)=>{if(cd.t==='star'){cw[i]=Math.floor(rest*cd.k/stars);left-=cw[i];last=i}});cw[last]+=left}
+ const cx=[];let x=cl.x;cw.forEach((w,i)=>{cx[i]=x;x+=w+gap});
+ const fixedH=Math.max(0,int(p.rowHeight));const rh=[];for(let r=0;r<nrows;r++)rh[r]=fixedH||Math.max(1,...list.filter(k=>cells[k.id].row===r).map(k=>k.h));
+ const ry=[];let y=cl.y;rh.forEach((h,r)=>{ry[r]=y;y+=h+gy});
+ const rects={};for(const k of list){const q=cells[k.id];const w=cw.slice(q.col,q.col+q.span).reduce((a,b)=>a+b,0)+gap*(q.span-1);
+  const kw=p.stretch===false?Math.min(k.w,w):w;const kh=Math.min(k.h,rh[q.row]);const off=p.valign==='Top'?0:p.valign==='Bottom'?rh[q.row]-kh:(rh[q.row]-kh)>>1;
+  rects[k.id]={x:cx[q.col],y:ry[q.row]+off,w:Math.max(1,kw),h:Math.max(1,kh)}}
+ return {rects,cells,grid:{cols,cx,cw,ry,rh,gap,gy,fixedH,need:{w:cw.reduce((a,b)=>a+b,0)+gap*(n-1),h:rh.reduce((a,b)=>a+b,0)+gy*Math.max(0,nrows-1)}}}}
+const VALIGN={Top:'Topo',Center:'Meio',Bottom:'Base'};
+def('TableLayout',{cat:'Layout',icon:'grid',w:50,h:12,block:true,bdef:{borders:'none'},def:{columns:'Auto, *',rowHeight:'',gap:1,gapY:0,stretch:true,valign:'Center'},
+ desc:'Tabela de layout: coloca os widgets de dentro em linhas e colunas, na ordem em que estão, todos alinhados. Ideal para formulários: rótulo numa coluna, campo na outra. Arraste um widget dentro da tabela para mudar a posição dele. No código vira Layout com Constraint.',
+ props:[P('columns','Colunas','text',{cat:'Layout',desc:'Larguras das colunas, separadas por vírgula. Auto = largura do maior widget da coluna · * = divide o espaço que sobra (2* = o dobro) · 20 = colunas do terminal · 30% = porcentagem. Ex.: Auto, * (rótulo + campo) ou Auto, *, Auto, *.'}),
+  P('rowHeight','Altura das linhas','num',{cat:'Layout',desc:'Vazio = cada linha tem a altura do maior widget dela (campos com moldura têm 3 linhas).'}),
+  P('gap','Espaço entre colunas','num',{cat:'Layout'}),P('gapY','Espaço entre linhas','num',{cat:'Layout'}),
+  P('stretch','Esticar widgets na largura da célula','bool',{cat:'Layout',def:true}),
+  P('valign','Alinhamento vertical na linha','select',{options:Object.keys(VALIGN),labels:VALIGN,cat:'Layout',desc:'Onde fica um widget mais baixo que a linha (ex.: um rótulo de 1 linha ao lado de um campo de 3 linhas fica no meio, na altura do texto do campo).'})],
+ render:(c,r,p)=>{drawBlock(p,r)},clients:(c,r)=>[{...blockInner(c.p,r),tab:0}],arrange:tableArrange});
+/* "Formulário": cria uma TableLayout já com os pares rótulo + campo */
+def('Formulário',{cat:'Layout',icon:'xtext',preset:true,w:50,h:12,desc:'Cria um formulário pronto: uma TableLayout com um rótulo e um campo por linha, já alinhados. Você digita os nomes dos campos.'});
 def('Tabs',{cat:'Layout',icon:'xtabs',w:60,h:16,block:'',def:{tabs:'Geral\nProcessos\nLogs',sel:0,divider:'│',sepline:false,hlfg:'Yellow',hlbg:'',hlbold:true},desc:'Abas (Tabs) com uma página de conteúdo por aba. Solte widgets na página da aba selecionada; clique numa aba para trocar.',
  props:[P('tabs','Abas','list',{cat:'Dados',help:'Uma aba por linha.'}),P('sel','Aba selecionada (0, 1, 2...)','num',{cat:'Dados'}),P('divider','Divisor','text',{cat:'Aparência'}),P('sepline','Linha abaixo das abas','bool',{cat:'Aparência'}),...HL('Yellow','',true)],
  render:(c,r,p)=>{const inn=drawBlock(p,r);const ts=lines(p.tabs);let x=inn.x;const sel=int(p.sel);
@@ -774,16 +805,17 @@ let LAY=null;
 function layout(f,o){
  const kids=new Map();for(const c of f.controls){if(o.skip(c))continue;const k=pkey(c);if(!kids.has(k))kids.set(k,[]);kids.get(k).push(c)}
  const L=new Map(),clients=new Map(),order=[];const cm=chromeMetrics(f);const root={x:0,y:0,w:f.cols,h:f.rows};
- const DP={MenuBar:0,StatusBar:1,KeyHints:1};
- function lay(key,cl,clip){const list=kids.get(key)||[];const a={...cl};const rect={};
+ const DP={MenuBar:0,StatusBar:1,KeyHints:1};const tcells=new Map();
+ function lay(key,cl,clip,owner){const list=kids.get(key)||[];const a={...cl};const rect={};const arr=new Set();
   const dk=list.filter(c=>c.dock&&c.dock!=='None');dk.sort((p,q)=>(DP[p.type]??2)-(DP[q.type]??2)||list.indexOf(p)-list.indexOf(q));
   for(const c of dk.filter(c=>c.dock!=='Fill')){let r;const hh=Math.min(c.h,Math.max(0,a.h)),ww=Math.min(c.w,Math.max(0,a.w));
    if(c.dock==='Top'){r={x:a.x,y:a.y,w:a.w,h:hh};a.y+=hh;a.h-=hh}else if(c.dock==='Bottom'){r={x:a.x,y:a.y+a.h-hh,w:a.w,h:hh};a.h-=hh}
    else if(c.dock==='Left'){r={x:a.x,y:a.y,w:ww,h:a.h};a.x+=ww;a.w-=ww}else{r={x:a.x+a.w-ww,y:a.y,w:ww,h:a.h};a.w-=ww}rect[c.id]=r}
   for(const c of dk.filter(c=>c.dock==='Fill'))rect[c.id]={x:a.x,y:a.y,w:Math.max(0,a.w),h:Math.max(0,a.h)};
-  for(const c of list){const r=rect[c.id]||{x:cl.x+c.x,y:cl.y+c.y,w:c.w,h:c.h};L.set(c.id,{...r,pc:cl,clip,key});order.push(c.id);
-   const cd=C[c.type];if(cd.clients){const cls=cd.clients(c,r);clients.set(c.id,cls);for(const q of cls)lay(c.id+':'+q.tab,q,isect(clip,q))}}}
- lay('root',root,root);return {L,clients,order,kids,root,cm}}
+  if(owner&&C[owner.type]?.arrange){const dragging=D&&D.mode==='move'&&D.moved?new Set(D.items.map(i=>i.c.id)):new Set();const ar=C[owner.type].arrange(owner,tableKids(list),cl);tcells.set(owner.id,ar.grid);for(const id in ar.rects){arr.add(id);if(!dragging.has(id))rect[id]=ar.rects[id]}}
+  for(const c of list){const r=rect[c.id]||{x:cl.x+c.x,y:cl.y+c.y,w:c.w,h:c.h};L.set(c.id,{...r,pc:cl,clip,key,arr:arr.has(c.id)});order.push(c.id);
+   const cd=C[c.type];if(cd.clients){const cls=cd.clients(c,r);clients.set(c.id,cls);for(const q of cls)lay(c.id+':'+q.tab,q,isect(clip,q),c)}}}
+ lay('root',root,root,null);return {L,clients,order,kids,root,cm,tcells}}
 
 /* ================= renderização da tela ================= */
 let X=null;
@@ -812,6 +844,10 @@ const HS=()=>6/S.zoom;
 function handles(r){const {x,y,w,h}=r;return [[x,y],[x+w/2,y],[x+w,y],[x+w,y+h/2],[x+w,y+h],[x+w/2,y+h],[x,y+h],[x,y+h/2]]}
 function renderOverlay(){let s='';const z=S.zoom,hs=HS(),sw=1/z;const A='#f0a020';
  if(!S.preview){
+  (LAY.tcells||new Map()).forEach((g,id)=>{const c=byId(id),r0=LAY.L.get(id);if(!c||!r0)return;const cl=(LAY.clients.get(id)||[])[0];if(!cl)return;const q=PX(cl),G='#8fa3bf',dash=`stroke-dasharray="${3/z} ${3/z}" opacity=".6"`;
+   if(sides(c.p.borders).t+sides(c.p.borders).l===0)s+=`<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="none" stroke="${G}" stroke-width="${sw}" ${dash}/>`;
+   g.cx.slice(1).forEach(x=>{const px=LAY.cm.l+(x-g.gap/2)*CW;s+=`<line x1="${px}" y1="${q.y}" x2="${px}" y2="${q.y+q.h}" stroke="${G}" stroke-width="${sw}" ${dash}/>`});
+   g.ry.slice(1).forEach(y=>{const py=LAY.cm.t+(y-g.gy/2)*CH;s+=`<line x1="${q.x}" y1="${py}" x2="${q.x+q.w}" y2="${py}" stroke="${G}" stroke-width="${sw}" ${dash}/>`})});
   S.sel.forEach((id,i)=>{const r0=LAY.L.get(id),c=byId(id);if(!r0||!c)return;const r=PX(r0);
    s+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="none" stroke="${A}" stroke-width="${1.5*sw}" stroke-dasharray="${4/z} ${3/z}"/>`;
    if(i===0)s+=`<text x="${r.x}" y="${r.y-4/z}" font-size="${11/z}" font-family="${UIF}" fill="${A}" font-weight="bold">${esc(c.name)} · ${c.x},${c.y} · ${r0.w}×${r0.h}</text>`;
@@ -872,20 +908,23 @@ function onMove(e){if(!LAY)return;const pt=evPt(e);$('#st3').textContent=`Coluna
   if([0,6,7].includes(k))l=Math.min(rt-1,r.x+dx);if([2,3,4].includes(k))rt=Math.max(l+1,r.x+r.w+dx);if([0,1,2].includes(k))t=Math.min(b-1,r.y+dy);if([4,5,6].includes(k))b=Math.max(t+1,r.y+r.h+dy);
   c.w=rt-l;c.h=b-t;if(!c.dock||c.dock==='None'){c.x=l-pc.x;c.y=t-pc.y}
   renderStage();renderStatus();return}
- if(D.mode==='move'){if(!D.moved){if(Math.hypot(pt.px-D.start.px,pt.py-D.start.py)<5)return;if(D.items.every(i=>i.c.locked||(i.c.dock&&i.c.dock!=='None')))return;D.moved=true;beginChange();if(D.hot)D.hot=null}
+ if(D.mode==='move'){if(!D.moved){if(Math.hypot(pt.px-D.start.px,pt.py-D.start.py)<5)return;if(D.items.every(i=>i.c.locked||(i.c.dock&&i.c.dock!=='None')))return;D.moved=true;beginChange();if(D.hot)D.hot=null;D.items.forEach(i=>{const q=LAY.L.get(i.c.id);if(q&&q.arr){i.x=q.x-q.pc.x;i.y=q.y-q.pc.y;i.c.x=i.x;i.c.y=i.y}})}
   D.items.forEach(i=>{if(i.c.locked||(i.c.dock&&i.c.dock!=='None'))return;i.c.x=i.x+dx;i.c.y=i.y+dy});
   const tg=containerAt(pt,D.items.map(i=>i.c.id));const curKey=pkey(D.items[0].c),tk=tg?tg.id+':'+tg.tab:'root';D.target=tk!==curKey?(tg||{client:LAY.root,root:true}):null;
   renderStage();renderStatus()}}
 function onUp(e){if(!D)return;const f=form();const d=D;D=null;try{stage.releasePointerCapture(e.pointerId)}catch(_){}
  if(d.mode==='draw'){changed(false);return}
- if(d.mode==='create'){const r=cellRect(d.start,d.cur);const def=C[d.type];beginChange();const tg=d.tgt;const cl=tg?tg.client:LAY.root;
+ if(d.mode==='create'){const r=cellRect(d.start,d.cur);const def=C[d.type];const tg=d.tgt;const cl=tg?tg.client:LAY.root;
+  if(def.preset){setTool(null);formPresetDialog(tg,r.w<10&&r.h<3?null:{x:r.x-cl.x,y:r.y-cl.y,w:r.w,h:r.h},d.start);renderOverlay();return}
+  beginChange();
   let w=r.w,h=r.h;if(w<=2&&h<=1){w=def.w;h=def.h}
   const c=mk(d.type,r.x-cl.x,r.y-cl.y,w,h);c.name=nextName(d.type);if(tg){c.parent=tg.id;c.tab=tg.tab}delete c.kids;delete c.ktab;
-  f.controls.push(c);S.sel=[c.id];if(!e.shiftKey)setTool(null);changed();return}
+  f.controls.push(c);tableReorder(c,d.start);S.sel=[c.id];if(!e.shiftKey)setTool(null);changed();return}
  if(d.mode==='band'){const r=cellRect(d.start,d.cur);if(r.w>1||r.h>1){const ids=LAY.order.filter(id=>{const q=LAY.L.get(id);return q.x>=r.x&&q.y>=r.y&&q.x+q.w<=r.x+r.w&&q.y+q.h<=r.y+r.h});const top=ids.filter(id=>{let p=byId(id).parent;while(p){if(ids.includes(p))return false;p=byId(p)?.parent}return true});S.sel=d.add?[...new Set([...S.sel,...top])]:top}
   renderOverlay();renderOutline();renderProps();renderStatus();return}
  if(d.mode==='move'){if(!d.moved){if(d.hot){beginChange();d.hot.fn(d.start);changed()}return}
   if(d.target){const tg=d.target;d.items.forEach(i=>{const c=i.c;if(c.locked||(c.dock&&c.dock!=='None'))return;const r=LAY.L.get(c.id);if(!r)return;c.parent=tg.root?null:tg.id;c.tab=tg.root?0:tg.tab;c.x=r.x-tg.client.x;c.y=r.y-tg.client.y})}
+  {const pt=evPt(e);const moving=new Set(d.items.map(i=>i.c.id));d.items.forEach(i=>{if(!i.c.locked)tableReorder(i.c,pt,moving)})}
   changed();return}
  changed()}
 stage.addEventListener('pointerdown',onDown);stage.addEventListener('pointermove',onMove);stage.addEventListener('pointerup',onUp);stage.addEventListener('pointercancel',onUp);
@@ -898,9 +937,38 @@ stage.addEventListener('contextmenu',e=>{e.preventDefault();if(S.preview)return;
  openDD(e.clientX,e.clientY,c?[['Recortar','cut','Ctrl+X'],['Copiar','copy','Ctrl+C'],['Colar','paste','Ctrl+V'],['Duplicar','dup','Ctrl+D'],['Excluir','del','Del'],'-',['Editar texto','editText','F2'],['Editar itens...','editItems'],['Bloquear / desbloquear','lock','Ctrl+L'],'-',['Trazer para a frente','front'],['Enviar para trás','back'],'-',['Selecionar contêiner pai','selParent','Esc']]:[['Colar','paste','Ctrl+V'],['Selecionar tudo','selAll','Ctrl+A'],'-',['Propriedades da tela','selForm']])});
 stage.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('text/x-ctrl')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
 stage.addEventListener('drop',e=>{const type=e.dataTransfer.getData('text/x-ctrl');if(!type||!C[type])return;e.preventDefault();addControl(type,evPt(e))});
-function addControl(type,pt){const f=form();const def=C[type];beginChange();let tg=null,cl=LAY.root;if(pt){tg=containerAt(pt,[]);if(tg)cl=tg.client}
+function isArranged(c){const par=c.parent&&byId(c.parent);return !!(par&&C[par.type]?.arrange)}
+/* reordena um widget dentro da TableLayout conforme o ponto onde foi solto */
+function tableReorder(c,pt,skip=new Set()){const f=form();if(!isArranged(c)||(c.dock&&c.dock!=='None'))return;
+ const sibs=f.controls.filter(x=>x!==c&&!skip.has(x.id)&&x.parent===c.parent&&(x.tab||0)===(c.tab||0)&&!(x.dock&&x.dock!=='None')&&!C[x.type]?.annot);
+ let before=null;for(const sb of sibs){const r=LAY.L.get(sb.id);if(!r)continue;if(pt.y<r.y||(pt.y<r.y+r.h&&pt.x<r.x+r.w/2)){before=sb;break}}
+ f.controls.splice(f.controls.indexOf(c),1);if(before)f.controls.splice(f.controls.indexOf(before),0,c);else{const last=sibs[sibs.length-1];f.controls.splice(last?f.controls.indexOf(last)+1:f.controls.length,0,c)}}
+function addControl(type,pt){const f=form();const def=C[type];let tg=null,cl=LAY.root;if(pt){tg=containerAt(pt,[]);if(tg)cl=tg.client}
+ if(def.preset){setTool(null);formPresetDialog(tg,null,pt);return}
+ beginChange();
  let x,y;if(pt){x=Math.round(pt.x-cl.x-def.w/2);y=Math.round(pt.y-cl.y-def.h/2)}else{const n=f.controls.filter(c=>!c.parent).length;x=2+(n%8)*2;y=1+(n%8)}
- const c=mk(type,Math.max(0,x),Math.max(0,y));c.name=nextName(type);delete c.kids;delete c.ktab;if(tg){c.parent=tg.id;c.tab=tg.tab}f.controls.push(c);S.sel=[c.id];setTool(null);changed();toast(`${type} adicionado: ${c.name}`,1400)}
+ const c=mk(type,Math.max(0,x),Math.max(0,y));c.name=nextName(type);delete c.kids;delete c.ktab;if(tg){c.parent=tg.id;c.tab=tg.tab}f.controls.push(c);if(pt)tableReorder(c,pt);S.sel=[c.id];setTool(null);changed();toast(`${type} adicionado: ${c.name}`,1400)}
+
+/* ================= "Formulário": TableLayout com rótulo + campo por linha ================= */
+const FIELD_KINDS={'texto':['Input',{placeholder:''}],'texto longo':['TextArea',{text:''},5],'senha':['Input',{password:true,placeholder:''}],'lista':['Select',{items:'*Opção 1\nOpção 2\nOpção 3'}],'número':['Input',{placeholder:'0'}],'numero':['Input',{placeholder:'0'}],'data':['Input',{placeholder:'dd/mm/aaaa'}],'sim/não':['Checkbox',{text:'',checked:false}],'sim/nao':['Checkbox',{text:'',checked:false}]};
+function formPresetDialog(tg,rect,pt){
+ modal('Novo formulário',`<div class="help">Um campo por linha. Para outro tipo de campo, escreva o tipo entre parênteses no fim: (texto longo), (senha), (lista), (número), (data) ou (sim/não).</div>
+<textarea id="fpf" rows="8" spellcheck="false" style="width:100%;font:inherit;padding:6px;border:1px solid var(--line);border-radius:3px;background:var(--panel2);color:inherit">Nome\nE-mail\nTelefone\nNascimento (data)\nObservações (texto longo)</textarea>
+<div class="grid2" style="margin-top:10px"><label for="fpal">Rótulos</label><select id="fpal"><option value="Left">alinhados à esquerda</option><option value="Right">alinhados à direita (junto do campo)</option></select>
+<label for="fpcol">Colunas</label><select id="fpcol"><option value="1">1 campo por linha</option><option value="2">2 campos por linha</option></select>
+<label for="fpst">Campos</label><select id="fpst"><option value="box">com moldura (3 linhas cada)</option><option value="flat">compactos (1 linha, sem moldura)</option></select></div>`,
+ [['Cancelar'],['Criar',()=>{buildFormPreset(tg,rect,pt,$('#fpf').value,$('#fpal').value,+$('#fpcol').value,$('#fpst').value)},true]]);setTimeout(()=>$('#fpf').focus(),40)}
+function buildFormPreset(tg,rect,pt,text,lblAlign,pairs,fst){const f=form();const rows=String(text).split('\n').map(l=>l.trim()).filter(Boolean);if(!rows.length)return;
+ beginChange();const cl=tg?tg.client:LAY.root;const flat=fst==='flat';
+ const w=Math.min(rect&&rect.w>=20?rect.w:(pairs===2?90:50),Math.max(20,cl.w));
+ let x=rect?rect.x:pt?Math.round(pt.x-cl.x-w/2):1,y=rect?rect.y:pt?Math.round(pt.y-cl.y-1):1;x=clamp(x,0,Math.max(0,cl.w-w));y=Math.max(0,y);
+ const t=mk('TableLayout',x,y,w,10,{columns:pairs===2?'Auto, *, Auto, *':'Auto, *',gapY:flat?1:0});t.name=nextName('TableLayout');delete t.kids;delete t.ktab;if(tg){t.parent=tg.id;t.tab=tg.tab}f.controls.push(t);
+ const add=(c)=>{c.name=nextName(c.type);c.parent=t.id;delete c.kids;delete c.ktab;f.controls.push(c);return c};
+ for(const line of rows){const m=line.match(/^(.*?)\s*\(([^)]*)\)\s*$/);const label=(m?m[1]:line).replace(/:$/,'');const kind=FIELD_KINDS[(m?m[2]:'texto').trim().toLowerCase()]||FIELD_KINDS.texto;
+  const txt=label+':';add(mk('Label',0,0,strW(txt),1,{text:txt,align:lblAlign}));
+  const [ty,pp,hh]=kind;const box=flat&&ty!=='Checkbox'?{borders:'none',bg:'DarkGray'}:{};const fd=add(mk(ty,0,0,undefined,ty==='Checkbox'?1:flat?(hh?hh-2:1):hh,{...(C[ty].block?{title:''}:{}),...pp,...box}));if(ty==='Checkbox')fd.w=4}
+ const kidsT=f.controls.filter(c=>c.parent===t.id);const s=sides(t.p.borders);t.h=Math.max(rect&&rect.h>=3?rect.h:0,tableArrange(t,kidsT,{x:0,y:0,w:t.w-s.l-s.r,h:t.h}).grid.need.h+s.t+s.b);
+ if(pt&&!rect)tableReorder(t,pt);S.sel=[t.id];changed();toast(`Formulário criado: ${rows.length} campo(s) em ${t.name}`,1800)}
 
 /* ================= edição no lugar ================= */
 const inl=$('#inl');let inlTarget=null;
@@ -1035,7 +1103,8 @@ function renderOutline(){const f=form();const kids=new Map();f.controls.forEach(
 
 /* ================= propriedades ================= */
 let editPending=null;
-function propDefs(c){if(!c)return FORM_PROPS;const cd=C[c.type];const own=[...(cd.block?BLOCK_PROPS:[]),...cd.props];const ownKeys=new Set(own.map(p=>p.key));return [...COMMON.filter(p=>!ownKeys.has(p.key)),...own]}
+const SPAN=P('span','Colunas ocupadas (ColumnSpan)','num',{cat:'Layout',root:true,desc:'Quantas colunas da TableLayout este widget ocupa (1 = uma).'});
+function propDefs(c){if(!c)return FORM_PROPS;const cd=C[c.type];const own=[...(cd.block?BLOCK_PROPS:[]),...cd.props];const ownKeys=new Set(own.map(p=>p.key));const extra=isArranged(c)?[SPAN]:[];return [...COMMON.filter(p=>!ownKeys.has(p.key)),...extra,...own]}
 function getV(o,d,isForm){if(isForm||d.root)return o[d.key];const v=o.p[d.key];return v===undefined?d.def:v}
 function colorEditor(id,key,v){const isHex=/^#[0-9a-f]{6}$/i.test(v||'');const sw=cssCol(v);
  return `<select id="${id}" data-k="${key}"><option value="">(padrão)</option>${ANSI.map(n=>`<option value="${n}"${v===n?' selected':''}>${ANSI_PT[n]} · ${n}</option>`).join('')}<option value="#"${isHex?' selected':''}>Personalizada (Rgb)…</option></select>${isHex?`<input type="color" data-k="${key}" value="${v}" aria-label="Cor personalizada">`:''}<span class="sw" style="background:${sw||'transparent'}" title="${sw?esc(v):'padrão do terminal'}"></span>`}
@@ -1062,7 +1131,7 @@ function applyProp(key,raw){const f=form();const cs=selCtrls();const isForm=!cs.
  let v=raw;if(d.type==='num')v=raw===''?'':num(raw);if(d.type==='bool')v=!!raw;if(d.type==='color'&&v==='#')v='#808080';
  if(isForm){if(key==='cols'||key==='rows')v=clamp(int(v,key==='cols'?80:24),4,400);if(key==='name'&&!String(v).trim())return;f[key]=v;if(['name','title','cols','rows'].includes(key))renderFormTabs()}
  else{const targets=key==='name'?[cs[0]]:cs;targets.forEach(c=>{const dd=propDefs(c).find(x=>x.key===key);if(!dd)return;
-  if(dd.root){if(['x','y','w','h'].includes(key))c[key]=key==='w'||key==='h'?Math.max(1,int(v,1)):int(v,0);else c[key]=v}else{if(v===''&&(dd.type==='num'))delete c.p[key];else c.p[key]=v}})}
+  if(dd.root){if(key==='span'){if(v==='')delete c.span;else c.span=Math.max(1,int(v,1))}else if(['x','y','w','h'].includes(key))c[key]=key==='w'||key==='h'?Math.max(1,int(v,1)):int(v,0);else c[key]=v}else{if(v===''&&(dd.type==='num'))delete c.p[key];else c.p[key]=v}})}
  renderStage();renderOutline();renderStatus();persist()}
 const pbox=$('#props');
 pbox.addEventListener('focusin',e=>{if(e.target.dataset.k){editPending=e.target;const cs=selCtrls();const d=propDefs(cs[0]).find(x=>x.key===e.target.dataset.k);$('#pdesc').innerHTML=`<b>${esc(d?.label||'')}</b>\n${esc(d?.desc||d?.help||'')}`}});
@@ -1168,9 +1237,10 @@ function specMD(){const out=[`# ${PJ.name||'Projeto'} — especificação das te
  PJ.forms.forEach(f=>{out.push(`## Tela \`${f.name}\` — "${f.title||''}"`,'',`- Terminal: ${f.cols} colunas × ${f.rows} linhas${f.theme?` · Tema: ${THEMES[f.theme]?.label}`:''}`);if(f.notes)out.push(`- **Objetivo / notas:** ${f.notes}`);
   out.push('','### Desenho da tela','','```',screenText(f),'```','','### Widgets','');
   const kids=new Map();f.controls.forEach(c=>{const k=pkey(c);if(!kids.has(k))kids.set(k,[]);kids.get(k).push(c)});const notes=[];
-  const walk=(key,d)=>{(kids.get(key)||[]).forEach(c=>{const ind='  '.repeat(d);const p=c.p,cd=C[c.type];if(!cd)return;
-   const geo=c.dock&&c.dock!=='None'?`Dock ${DOCKS[c.dock]}${['Top','Bottom'].includes(c.dock)?`, altura ${c.h}`:['Left','Right'].includes(c.dock)?`, largura ${c.w}`:''}`:`(${c.x}, ${c.y}) ${c.w}×${c.h}`;
-   let line=`${ind}- **${c.type}** \`${c.name}\``;if(p.title)line+=` — título "${p.title.trim()}"`;if(p.text&&!String(p.text).includes('\n'))line+=` — "${plainMk(p.text)}"`;line+=` · ${geo}`;
+  const cellsOf=new Map();const cellOf=(key,c)=>{const own=key==='root'?null:f.controls.find(o=>o.id===key.split(':')[0]);if(!own||!C[own.type]?.arrange)return null;if(!cellsOf.has(own.id))cellsOf.set(own.id,C[own.type].arrange(own,tableKids(kids.get(key)||[]),{x:0,y:0,w:own.w,h:own.h}).cells);return cellsOf.get(own.id)[c.id]||null};
+  const walk=(key,d)=>{(kids.get(key)||[]).forEach(c=>{const ind='  '.repeat(d);const p=c.p,cd=C[c.type];if(!cd)return;const cel=cellOf(key,c);
+   const geo=cel?`linha ${cel.row+1}, coluna ${cel.col+1}${cel.span>1?` (ocupa ${cel.span} colunas)`:''}, ${c.w}×${c.h}`:c.dock&&c.dock!=='None'?`Dock ${DOCKS[c.dock]}${['Top','Bottom'].includes(c.dock)?`, altura ${c.h}`:['Left','Right'].includes(c.dock)?`, largura ${c.w}`:''}`:`(${c.x}, ${c.y}) ${c.w}×${c.h}`;
+   let line=`${ind}- **${c.type}** \`${c.name}\``;if(p.title)line+=` — título "${p.title.trim()}"`;if(p.text&&!String(p.text).includes('\n'))line+=` — "${plainMk(p.text)}"`;line+=` · ${geo}`;if(c.type==='TableLayout')line+=` · colunas "${p.columns||'Auto, *'}"`;
    const extras=[];propDefs(c).forEach(pd=>{if(pd.root||['title','text','notes','strokes','open'].includes(pd.key)||pd.type==='list'||pd.type==='area')return;const v=p[pd.key];if(v===undefined||v===''||v===false||v===0&&pd.key==='pad')return;if(JSON.stringify(v)===JSON.stringify(cd.def[pd.key])&&!['fg','bg'].includes(pd.key))return;
     extras.push(`${pd.label}: ${v===true?'sim':pd.type==='screen'?(v==='__quit'?'sair':PJ.forms.find(x=>x.id===v)?.name||v):v}`)});
    if(p.visible===false)extras.push('invisível');if(extras.length)line+=` · ${extras.join(' · ')}`;out.push(line);
@@ -1216,11 +1286,11 @@ function blockExpr(p,I,foco){const b=borderExpr(p.borders);if(!b&&!p.title&&!p.t
 function genRatatui(forms){
  const usedMods=new Set();const scr=forms.map(f=>{let m=snake(f.name);while(usedMods.has(m))m+='_';usedMods.add(m);let v=pascal(f.name);return {f,mod:m,variant:v}});
  const vset=new Set();scr.forEach(s=>{while(vset.has(s.variant))s.variant+='X';vset.add(s.variant)});
- const ctx={scr,need:{campo:false,arvore:false}};
+ const ctx={scr,need:{campo:false,arvore:false,tabela:false}};
  const bodies=scr.map(s=>genScreenR(s,ctx));
  const I='    ',multi=scr.length>1;const first=scr[0];
  let o=`//! Gerado pelo Ratatui Designer — projeto "${(PJ.name||'').replace(/[\r\n]/g,' ')}"\n//! ratatui 0.30 (crossterm incluído no ratatui)\n//!\n//! Rodar:  cargo run\n//! Teclas: Tab / Shift+Tab mudam o foco · setas e Enter usam o widget em foco\n//!         q ou Esc saem (fora de campos de texto) · Ctrl+C sai sempre${multi?'\n//!         F12 passa para a próxima tela (para testar a navegação)':''}\n//! O mouse funciona: clique em botões, listas, abas, caixas e menus.\n//! Procure "TODO" para ligar as ações à lógica do seu programa.\n`;
- o+=`#![allow(dead_code, unused_imports, unused_variables, unused_mut)]\n\nuse std::io;\n\nuse ratatui::{\n${I}DefaultTerminal, Frame,\n${I}crossterm::{\n${I}${I}event::{\n${I}${I}${I}self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind,\n${I}${I}${I}KeyModifiers, MouseButton, MouseEventKind,\n${I}${I}},\n${I}${I}execute,\n${I}},\n${I}layout::{Alignment, Constraint, Direction, Layout, Margin, Position, Rect},\n${I}style::{Color, Modifier, Style},\n${I}symbols,\n${I}text::{Line, Span, Text},\n${I}widgets::{\n${I}${I}canvas::{self, Canvas}, Axis, BarChart, Block, BorderType, Borders, Chart, Clear, Dataset, Gauge,\n${I}${I}GraphType, LegendPosition, LineGauge, List, ListItem, ListState, Padding, Paragraph, Row,\n${I}${I}Scrollbar, ScrollbarOrientation, ScrollbarState, Sparkline, Table, TableState, Tabs, Wrap,\n${I}${I}},\n};\n\n`;
+ o+=`#![allow(dead_code, unused_imports, unused_variables, unused_mut)]\n\nuse std::io;\n\nuse ratatui::{\n${I}DefaultTerminal, Frame,\n${I}crossterm::{\n${I}${I}event::{\n${I}${I}${I}self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind,\n${I}${I}${I}KeyModifiers, MouseButton, MouseEventKind,\n${I}${I}},\n${I}${I}execute,\n${I}},\n${I}layout::{Alignment, Constraint, Direction, Flex, Layout, Margin, Position, Rect},\n${I}style::{Color, Modifier, Style},\n${I}symbols,\n${I}text::{Line, Span, Text},\n${I}widgets::{\n${I}${I}canvas::{self, Canvas}, Axis, BarChart, Block, BorderType, Borders, Chart, Clear, Dataset, Gauge,\n${I}${I}GraphType, LegendPosition, LineGauge, List, ListItem, ListState, Padding, Paragraph, Row,\n${I}${I}Scrollbar, ScrollbarOrientation, ScrollbarState, Sparkline, Table, TableState, Tabs, Wrap,\n${I}${I}},\n};\n\n`;
  o+=`fn main() -> io::Result<()> {\n${I}let mut terminal = ratatui::init();\n${I}execute!(io::stdout(), EnableMouseCapture)?;\n${I}let resultado = App::default().rodar(&mut terminal);\n${I}execute!(io::stdout(), DisableMouseCapture)?;\n${I}ratatui::restore();\n${I}resultado\n}\n\n`;
  o+=`/// Telas do aplicativo.\n#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub enum Tela {\n${scr.map(s=>`${I}${s.variant},`).join('\n')}\n}\n\n/// O que uma tecla ou um clique pede para o aplicativo fazer.\npub enum Acao {\n${I}Nada,\n${I}Sair,\n${I}IrPara(Tela),\n}\n\n`;
  o+=`pub struct App {\n${I}tela: Tela,\n${scr.map(s=>`${I}${s.mod}: ${s.mod}::Estado,`).join('\n')}\n}\n\nimpl Default for App {\n${I}fn default() -> Self {\n${I}${I}Self {\n${I}${I}${I}tela: Tela::${first.variant},\n${scr.map(s=>`${I}${I}${I}${s.mod}: ${s.mod}::Estado::default(),`).join('\n')}\n${I}${I}}\n${I}}\n}\n\n`;
@@ -1231,7 +1301,7 @@ function genRatatui(forms){
  o+=`${I}${I}match self.tela {\n${scr.map(s=>`${I}${I}${I}Tela::${s.variant} => self.${s.mod}.tecla(k),`).join('\n')}\n${I}${I}}\n${I}}\n\n`;
  o+=`${I}fn clique(&mut self, coluna: u16, linha: u16) -> Acao {\n${I}${I}match self.tela {\n${scr.map(s=>`${I}${I}${I}Tela::${s.variant} => self.${s.mod}.clique(coluna, linha),`).join('\n')}\n${I}${I}}\n${I}}\n}\n\n`;
  o+=bodies.join('\n');
- o+=HELP_LAYOUT;if(ctx.need.campo)o+=HELP_CAMPO;if(ctx.need.arvore)o+=HELP_ARVORE;
+ o+=HELP_LAYOUT;if(ctx.need.tabela)o+=HELP_TABELA;if(ctx.need.campo)o+=HELP_CAMPO;if(ctx.need.arvore)o+=HELP_ARVORE;
  return o}
 const cargoToml=()=>`[package]\nname = "${snake(PJ.name||'meu_app').replace(/_/g,'-')}"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nratatui = "0.30"\n`;
 
@@ -1244,13 +1314,15 @@ function genScreenR(s,ctx){const f=s.f,I='    ';
  let firstPlain=null;const addId=(c)=>{const v=idOf(c);if(!ids.includes(v))ids.push(v);if(!firstFocus)firstFocus=v;if(!firstPlain&&c.type!=='MenuBar')firstPlain=v;if(c.p.focused&&!initFocus)initFocus=v;return v};
  const scrVariant=id=>ctx.scr.find(x=>x.f.id===id)?.variant;
  const actionExpr=(p,what)=>{if(p.action==='__quit')return 'Acao::Sair';const v=p.action&&scrVariant(p.action);if(v)return `Acao::IrPara(Tela::${v})`;return null};
- let restN=0;
- function emitKids(key,client,ind,out){const list=kids.get(key)||[];if(!list.length)return;const DP={MenuBar:0,StatusBar:1,KeyHints:1};
+ let restN=0;const tables=new Map();
+ function emitKids(key,client,ind,out){const list=kids.get(key)||[];if(!list.length)return;const tb=tables.get(key);const DP={MenuBar:0,StatusBar:1,KeyHints:1};
   const dk=list.filter(c=>c.dock&&c.dock!=='None').sort((p,q)=>(DP[p.type]??2)-(DP[q.type]??2)||list.indexOf(p)-list.indexOf(q));
   if(dk.length){const rv=restN++?`resto${restN}`:'resto';const mut=dk.some(c=>c.dock!=='Fill');out.push(`${ind}let ${mut?'mut ':''}${rv} = ${client};`);
    for(const c of dk.filter(c=>c.dock!=='Fill')){const n=nm(c);const fn={Top:'topo',Bottom:'base',Left:'esquerda',Right:'direita'}[c.dock];out.push(`${ind}let ${n}_area = ${fn}(&mut ${rv}, ${['Top','Bottom'].includes(c.dock)?u16(c.h):u16(c.w)});`)}
    for(const c of dk.filter(c=>c.dock==='Fill'))out.push(`${ind}let ${nm(c)}_area = ${rv};`)}
-  for(const c of list){const n=nm(c);if(!c.dock||c.dock==='None')out.push(`${ind}let ${n}_area = em(${client}, ${u16(c.x)}, ${u16(c.y)}, ${u16(c.w)}, ${u16(c.h)});`);emitWidget(c,`${n}_area`,ind,out)}}
+  for(const c of list){const n=nm(c);const cel=tb&&tb.cells[c.id];
+   if(cel){const g=tb.grid,p=tb.p;out.push(`${ind}let ${n}_area = celula(&${tb.n}_colunas, &${tb.n}_linhas, ${cel.col}, ${cel.span}, ${cel.row}, ${p.stretch===false?u16(c.w):0}, ${u16(Math.min(c.h,g.rh[cel.row]))}, ${p.valign==='Top'?0:p.valign==='Bottom'?2:1});`)}
+   else if(!c.dock||c.dock==='None')out.push(`${ind}let ${n}_area = em(${client}, ${u16(c.x)}, ${u16(c.y)}, ${u16(c.w)}, ${u16(c.h)});`);emitWidget(c,`${n}_area`,ind,out)}}
  function emitWidget(c,A,ind,out){const p=c.p,n=nm(c),t=c.type,st=pst(p),I2=ind+I;
   out.push(`${ind}// ${n}: ${t}${p.notes?' — '+String(p.notes).replace(/\s+/g,' ').slice(0,160):''}`);
   const blk=(foco)=>blockExpr(p,ind,foco);
@@ -1259,6 +1331,12 @@ function genScreenR(s,ctx){const f=s.f,I='    ';
   const foc=v=>{out.push(`${ind}let ${n}_foco = self.foco == Some(Id::${v});`);out.push(`${ind}self.ordem.push(Id::${v});`);return `${n}_foco`};
   switch(t){
   case 'Block':{const b=blk();out.push(`${ind}let ${n}_bloco = ${b||'Block::new()'}${styleCall(st)};`,`${ind}let ${n}_inner = ${n}_bloco.inner(${A});`,`${ind}frame.render_widget(${n}_bloco, ${A});`);emitKids(c.id+':0',`${n}_inner`,ind,out);break}
+  case 'TableLayout':{const b=blk();out.push(`${ind}// tabela de layout: colunas "${p.columns||'Auto, *'}"; as linhas têm a altura do maior widget`,`${ind}let ${n}_bloco = ${b||'Block::new()'}${styleCall(st)};`,`${ind}let ${n}_inner = ${n}_bloco.inner(${A});`,`${ind}frame.render_widget(${n}_bloco, ${A});`);
+   const key=c.id+':0';const tk=tableKids(kids.get(key)||[]);if(tk.length){const s=sides(p.borders),pd=int(p.pad);const ar=tableArrange(c,tk,{x:0,y:0,w:Math.max(0,c.w-s.l-s.r-2*pd),h:c.h});const g=ar.grid;ctx.need.tabela=true;
+    const ccons=g.cols.map((cd,i)=>cd.t==='star'?`Constraint::Fill(${cd.k})`:cd.t==='pct'?`Constraint::Percentage(${cd.v})`:`Constraint::Length(${u16(g.cw[i])})`);
+    out.push(`${ind}let ${n}_colunas = Layout::horizontal([${ccons.join(', ')}])\n${I2}.spacing(${g.gap})\n${I2}.flex(Flex::Start)\n${I2}.split(${n}_inner);`,`${ind}let ${n}_linhas = Layout::vertical([${g.rh.map(h=>`Constraint::Length(${u16(h)})`).join(', ')}])\n${I2}.spacing(${g.gy})\n${I2}.flex(Flex::Start)\n${I2}.split(${n}_inner);`);
+    tables.set(key,{n,cells:ar.cells,grid:g,p})}
+   emitKids(key,`${n}_inner`,ind,out);break}
   case 'Split':{const g=u16(p.gap),r=clamp(int(p.ratio,50),0,100);if(!plainSt(st))out.push(`${ind}frame.render_widget(Block::new()${styleCall(st)}, ${A});`);
    out.push(`${ind}let [${n}_a, ${n}_b] = Layout::${p.dir==='V'?'vertical':'horizontal'}([Constraint::Percentage(${r}), Constraint::Fill(1)])${g?`\n${I2}.spacing(${g})`:''}\n${I2}.areas(${A});`);
    if(p.divider&&g)out.push(p.dir==='V'?`${ind}frame.render_widget(Block::new().borders(Borders::TOP)${styleCall({fg:p.fg})}, Rect { y: ${n}_a.bottom() + ${g>>1}, height: 1, ..${A} });`:`${ind}frame.render_widget(Block::new().borders(Borders::LEFT)${styleCall({fg:p.fg})}, Rect { x: ${n}_a.right() + ${g>>1}, width: 1, ..${A} });`);
@@ -1465,6 +1543,25 @@ fn em(area: Rect, x: u16, y: u16, w: u16, h: u16) -> Rect {
 /// Linha do meio de uma área (para centralizar texto na vertical).
 fn linha_meio(r: Rect) -> Rect {
     Rect { y: r.y + r.height.saturating_sub(1) / 2, height: r.height.min(1), ..r }
+}
+`;
+const HELP_TABELA=`
+/// Área de um widget numa célula de uma tabela de layout (TableLayout).
+/// \`w\` = 0 estica na largura da célula; \`v\`: 0 = topo, 1 = meio, 2 = base.
+fn celula(colunas: &[Rect], linhas: &[Rect], col: usize, span: usize, linha: usize, w: u16, h: u16, v: u8) -> Rect {
+    let (Some(a), Some(l)) = (colunas.get(col), linhas.get(linha)) else {
+        return Rect::default();
+    };
+    let b = colunas[(col + span.max(1) - 1).min(colunas.len() - 1)];
+    let largura = b.right().saturating_sub(a.x);
+    let w = if w == 0 { largura } else { w.min(largura) };
+    let h = h.min(l.height);
+    let dy = match v {
+        0 => 0,
+        2 => l.height - h,
+        _ => (l.height - h) / 2,
+    };
+    Rect::new(a.x, l.y + dy, w, h)
 }
 `;
 const HELP_CAMPO=`
