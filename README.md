@@ -52,7 +52,9 @@ protegida pelo Cloudflare Access (só eu entro).
   Os três arquivos vêm do projeto original, com o meta `robots` a mais. O
   `egui.html` tem também mudanças feitas aqui: TableLayout e "Formulário"
   (rótulos e campos alinhados em tabela), TextAlign nos campos e Font Size do
-  formulário herdado pelos controles. O `ratatui.html` também ganhou aqui a
+  formulário herdado pelos controles, ToolStrip com mais de uma linha (uma
+  linha `==` nos itens começa outra) e o contêiner Expander (seção
+  colapsável, que vira acordeão quando empilhada com Dock Top). O `ratatui.html` também ganhou aqui a
   TableLayout e o "Formulário" (no código gerado viram `Layout` com
   `Constraint` e a função `celula`). Ao trocar um desses arquivos por uma
   versão nova do projeto original, essas mudanças precisam ser refeitas.

@@ -511,6 +511,17 @@ def('Panel',{cat:'Contêineres',icon:'xpanel',w:200,h:120,overflow:true,def:{bor
   if(p.border==='3D'&&T.bevel)s+=rf(0,0,w,h,p.backColor||'none')+bev(0,0,w,h,false);
   else if(p.border!=='Nenhuma'||p.backColor||p.shadow)s+=rr(0,0,w,h,p.backColor||(p.shadow?T.ctrl:'none'),p.border!=='Nenhuma'?T.border:'none',r,p.border==='3D'?2:1);
   if(p.border==='Nenhuma'&&X.design&&!p.backColor&&!p.shadow)s+=rr(0,0,w,h,'none',T.dim,r,1,'stroke-dasharray="3 3" opacity=".7"');return s}});
+/* Expander: seção recolhível (cabeçalho clicável). Fechada, ocupa só o cabeçalho; com Dock Top as seções se empilham como um acordeão */
+const EXP_H=26;const effH=c=>C[c.type]?.collapsible&&c.p.open===false?Math.min(c.h,EXP_H):c.h;
+def('Expander',{cat:'Contêineres',icon:'xgroup',w:260,h:150,collapsible:true,def:{text:'Seção',open:true,border:true},
+ desc:'Seção recolhível (egui::CollapsingHeader): clique no cabeçalho para abrir ou fechar. Fechada, ocupa só a altura do cabeçalho. Para um acordeão, empilhe várias com Dock Top dentro de um Panel: as de baixo sobem quando uma fecha.',
+ props:[TEXT,P('open','Aberta','bool',{cat:'Comportamento',def:true,desc:'Estado inicial. Também dá para abrir e fechar clicando no cabeçalho, no designer e no teste.'}),P('border','Moldura','bool',{cat:'Aparência',def:true})],
+ clients:(c,r)=>c.p.open===false?[]:[{tab:0,x:r.x+4,y:r.y+EXP_H+2,w:r.w-8,h:r.h-EXP_H-6}],
+ render:(c,w,h,p)=>{const open=p.open!==false;const H=open?h:Math.min(h,EXP_H);let s=p.backColor?rf(0,0,w,H,p.backColor):'';
+  X.hot.push({id:c.id,x:X.ox,y:X.oy,w,h:EXP_H,preview:'both',fn:()=>{c.p.open=!open}});
+  s+=rf(0,0,w,EXP_H,T.strip);if(p.border!==false)s+=rr(.5,.5,w-1,H-1,'none',T.border,T.r);
+  s+=chev(12,EXP_H/2,8,FG,open?'down':'right');s+=tx(22,EXP_H/2,stripAmp(p.text||''),{font:{...cfont(c),b:true}});
+  if(open&&p.border!==false)s+=ln(1,EXP_H,w-1,EXP_H,T.border);return s}});
 def('GroupBox',{cat:'Contêineres',icon:'xgroup',w:200,h:120,def:{text:'GroupBox'},desc:'Moldura com título que agrupa controles.',props:[TEXT],
  clients:(c,r)=>[{tab:0,x:r.x+6,y:r.y+20,w:r.w-12,h:r.h-26}],
  render:(c,w,h,p)=>{const ty=Math.round(FONT.s/2+1),t=stripAmp(p.text),tw0=t?tw(t,FONT)+8:0;let s=p.backColor?rf(0,ty,w,h-ty,p.backColor):'';
@@ -548,16 +559,22 @@ def('MenuStrip',{cat:'Menus e barras',icon:'xmenu',w:400,h:26,dock:'Top',overflo
    x+=iw});return s}});
 def('ToolStrip',{cat:'Menus e barras',icon:'xtool',w:400,h:32,dock:'Top',def:{items:'@new\n@open\n@save\n|\n@cut\n@copy\n@paste\n|\n@undo\n@redo\n|\n[Pesquisar...]',style:'Pequeno'},
  desc:'Barra de ferramentas.',
- props:[P('items','Items','list',{cat:'Dados',help:'Um item por linha:\n@icone → botão com ícone · @icone Texto → ícone + texto · Texto → botão de texto\n| ou - → separador · [Texto] → caixa de texto · [v Texto] → combo\n* no início = botão pressionado/ativo'}),P('style','Tamanho','select',{options:['Pequeno','Grande'],cat:'Aparência'})],
+ props:[P('items','Items','list',{cat:'Dados',help:'Um item por linha:\n@icone → botão com ícone · @icone Texto → ícone + texto · Texto → botão de texto\n| ou - → separador · [Texto] → caixa de texto · [v Texto] → combo\n* no início = botão pressionado/ativo\n== → começa uma nova linha (barra com 2 ou mais linhas)'}),P('style','Tamanho','select',{options:['Pequeno','Grande'],cat:'Aparência'}),P('rowLines','Linha entre as linhas','bool',{cat:'Aparência',def:true,desc:'Com 2 ou mais linhas (== nos itens), desenha uma linha fina separando as linhas da barra.'})],
  render:(c,w,h,p)=>{let s=rf(0,0,w,h,p.backColor||T.strip);if(T.bevel)s+=bev(0,0,w,h,true);else s+=ln(0,h-1,w,h-1,T.mono?T.border:T.grid);
-  for(let i=0;i<3;i++)s+=rf(4,h/2-5+i*4,2,2,T.dim);let x=12;const big=p.style==='Grande';
-  for(const raw of String(p.items??'').split('\n')){let t=raw.trim();if(!t)continue;
-   if(t==='|'||t==='-'){s+=ln(x+3,5,x+3,h-6,T.border);if(T.bevel)s+=ln(x+4,5,x+4,h-6,T.hi);x+=8;continue}
-   let m;if(m=t.match(/^\[(v\s+)?(.*)\]$/)){const fw=m[1]?120:150;s+=field(x,4,fw,h-8)+tx(x+6,h/2,m[2],{fill:m[1]?FG:T.dim});if(m[1])s+=chev(x+fw-10,h/2,7,T.dim);x+=fw+4;continue}
+  const rowsT=toolRows(p.items);const H=h;const big=p.style==='Grande';
+  rowsT.forEach((row,ri)=>{const h=H/rowsT.length;let r='';if(ri&&p.rowLines!==false)s+=ln(2,ri*h,w-2,ri*h,T.mono?T.border:T.grid);
+  for(let i=0;i<3;i++)r+=rf(4,h/2-5+i*4,2,2,T.dim);let x=12;
+  for(const raw of row){let t=raw.trim();if(!t)continue;
+   if(t==='|'||t==='-'){r+=ln(x+3,5,x+3,h-6,T.border);if(T.bevel)r+=ln(x+4,5,x+4,h-6,T.hi);x+=8;continue}
+   let m;if(m=t.match(/^\[(v\s+)?(.*)\]$/)){const fw=m[1]?120:150;r+=field(x,4,fw,h-8)+tx(x+6,h/2,m[2],{fill:m[1]?FG:T.dim});if(m[1])r+=chev(x+fw-10,h/2,7,T.dim);x+=fw+4;continue}
    let on=false;if(t.startsWith('*')){on=true;t=t.slice(1).trim()}let icon='';if(m=t.match(/^@([\w-]+)\s*/)){icon=m[1];t=t.slice(m[0].length)}
-   if(big){const bw=Math.max(40,Math.ceil(tw(t,FONT))+14);if(on)s+=rr(x,2,bw,h-4,T.sel,T.bevel?'none':T.sel,T.r);if(icon)s+=ico(icon,x+bw/2-12,5,24,FG);if(t)s+=tx(x+bw/2,h-11,t,{anchor:'middle'});x+=bw+2}
-   else{const bw=(icon?20:0)+(t?Math.ceil(tw(t,FONT))+(icon?5:0):0)+10;if(on)s+=T.bevel?rf(x,3,bw,h-6,T.mid)+bev(x,3,bw,h-6,false):rr(x,3,bw,h-6,T.sel,T.mono?T.border:T.sel,T.r);if(icon)s+=ico(icon,x+5,h/2-8,16,FG);if(t)s+=tx(x+5+(icon?21:0),h/2,t);x+=bw+2}}
+   if(big){const bw=Math.max(40,Math.ceil(tw(t,FONT))+14);if(on)r+=rr(x,2,bw,h-4,T.sel,T.bevel?'none':T.sel,T.r);if(icon)r+=ico(icon,x+bw/2-12,5,24,FG);if(t)r+=tx(x+bw/2,h-11,t,{anchor:'middle'});x+=bw+2}
+   else{const bw=(icon?20:0)+(t?Math.ceil(tw(t,FONT))+(icon?5:0):0)+10;if(on)r+=T.bevel?rf(x,3,bw,h-6,T.mid)+bev(x,3,bw,h-6,false):rr(x,3,bw,h-6,T.sel,T.mono?T.border:T.sel,T.r);if(icon)r+=ico(icon,x+5,h/2-8,16,FG);if(t)r+=tx(x+5+(icon?21:0),h/2,t);x+=bw+2}}
+  s+=ri?`<g transform="translate(0,${R1(ri*h)})">${r}</g>`:r});
   return s}});
+/* linhas da ToolStrip: uma linha "==" nos itens começa uma nova linha */
+function toolRows(items){const rows=[[]];for(const raw of String(items??'').split('\n')){if(raw.trim()==='==')rows.push([]);else rows[rows.length-1].push(raw)}return rows.filter((r,i)=>i===0||r.some(x=>x.trim()))}
+function fitToolRows(c){if(!c||c.type!=='ToolStrip')return;const n=toolRows(c.p.items).length;const min=n*(c.p.style==='Grande'?52:30);if(n>1&&c.h<min)c.h=min}
 def('StatusStrip',{cat:'Menus e barras',icon:'xstatus',w:400,h:24,dock:'Bottom',def:{items:'Pronto\n|\nLinha 1, Col 1\n>[progress 60]\n>100%'},desc:'Barra de status.',
  props:[P('items','Items','list',{cat:'Dados',help:'Um item por linha. | = separador. > no início alinha à direita.\n[progress 60] = barra de progresso. @icone Texto = item com ícone.'})],
  render:(c,w,h,p)=>{let s=rf(0,0,w,h,p.backColor||T.status);s+=ln(0,0,w,0,T.bevel?T.hi:T.grid);
@@ -821,13 +838,13 @@ function layout(f,o){
  const byIdL=new Map(f.controls.map(c=>[c.id,c]));TCELLS=new Map();
  function lay(key,cl,clip){const list=kids.get(key)||[];const a={...cl};const rect={};const arr=new Set();
   const dk=list.filter(c=>c.dock&&c.dock!=='None');dk.sort((p,q)=>(DP[p.type]??2)-(DP[q.type]??2)||list.indexOf(p)-list.indexOf(q));
-  for(const c of dk.filter(c=>c.dock!=='Fill')){let r;const hh=Math.min(c.h,Math.max(0,a.h)),ww=Math.min(c.w,Math.max(0,a.w));
+  for(const c of dk.filter(c=>c.dock!=='Fill')){let r;const hh=Math.min(effH(c),Math.max(0,a.h)),ww=Math.min(c.w,Math.max(0,a.w));
    if(c.dock==='Top'){r={x:a.x,y:a.y,w:a.w,h:hh};a.y+=hh;a.h-=hh}else if(c.dock==='Bottom'){r={x:a.x,y:a.y+a.h-hh,w:a.w,h:hh};a.h-=hh}
    else if(c.dock==='Left'){r={x:a.x,y:a.y,w:ww,h:a.h};a.x+=ww;a.w-=ww}else{r={x:a.x+a.w-ww,y:a.y,w:ww,h:a.h};a.w-=ww}rect[c.id]=r}
   for(const c of dk.filter(c=>c.dock==='Fill'))rect[c.id]={x:a.x,y:a.y,w:Math.max(0,a.w),h:Math.max(0,a.h)};
   const owner=key==='root'?null:byIdL.get(key.split(':')[0]);
   if(owner&&C[owner.type]?.arrange){const dragging=D&&D.mode==='move'&&D.moved?new Set(D.items.map(i=>i.c.id)):new Set();const ar=C[owner.type].arrange(owner,tableKids(list),a);TCELLS.set(owner.id,ar.grid);for(const id in ar.rects){arr.add(id);if(!dragging.has(id))rect[id]=ar.rects[id]}}
-  for(const c of list){const r=rect[c.id]||{x:cl.x+c.x,y:cl.y+c.y,w:c.w,h:c.h};L.set(c.id,{...r,pc:cl,clip,key,arr:arr.has(c.id)});order.push(c.id);
+  for(const c of list){const r=rect[c.id]||{x:cl.x+c.x,y:cl.y+c.y,w:c.w,h:effH(c)};L.set(c.id,{...r,pc:cl,clip,key,arr:arr.has(c.id)});order.push(c.id);
    const cd=C[c.type];if(cd.clients){const cls=cd.clients(c,r);clients.set(c.id,cls);for(const q of cls)lay(c.id+':'+q.tab,q,isect(clip,q))}}}
  lay('root',root,root);return {L,clients,order,kids,root,cm}}
 
@@ -1030,9 +1047,9 @@ function hideInline(commit){if(!inlTarget)return;const c=byId(inlTarget);inlTarg
 function autoFit(c){const extra={Label:6,LinkLabel:6,CheckBox:26,RadioButton:26,ToggleSwitch:54,Button:24}[c.type];if(extra===undefined||(c.dock&&c.dock!=='None'))return;T=theme();const f=cfont(c);const need=Math.ceil(Math.max(...String(c.p.text||'').split('\n').map(l=>tw(stripAmp(l),f))))+extra;if(need>c.w)c.w=need;if(c.type==='Label'){const n=String(c.p.text||'').split('\n').length;c.h=Math.max(c.h,Math.ceil(n*f.s*1.38+4))}}
 inl.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){inlTarget=null;inl.style.display='none'}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();hideInline(true)}});
 inl.addEventListener('blur',()=>hideInline(true));
-function openListEditor(c,pdef){const isForm=!c.type;const cur=pdef.root?c[pdef.key]:c.p[pdef.key];
+function openListEditor(c,pdef){const isForm=!c.type;const fitAfter=()=>fitToolRows(c);const cur=pdef.root?c[pdef.key]:c.p[pdef.key];
  modal(`${pdef.label} — ${c.name}`,`<div class="help">${esc(pdef.help||'')}</div><textarea id="lsted" spellcheck="false">${esc(cur??'')}</textarea>
-<details class="icoins"><summary>Inserir ícone na linha (@nome)</summary><div class="icobar"><input id="icq" type="search" placeholder="Buscar ícone…" aria-label="Buscar ícone"><select id="icpk" aria-label="Pacote">${packOptions(lastPack)}</select></div><div class="icogrid small" id="icg"></div></details>`,[['Cancelar'],['OK',()=>{const v=$('#lsted').value;beginChange();c.p[pdef.key]=v;changed()},true]]);
+<details class="icoins"><summary>Inserir ícone na linha (@nome)</summary><div class="icobar"><input id="icq" type="search" placeholder="Buscar ícone…" aria-label="Buscar ícone"><select id="icpk" aria-label="Pacote">${packOptions(lastPack)}</select></div><div class="icogrid small" id="icg"></div></details>`,[['Cancelar'],['OK',()=>{const v=$('#lsted').value;beginChange();c.p[pdef.key]=v;fitAfter();changed()},true]]);
  const ta=$('#lsted');{const draw=()=>{lastPack=$('#icpk').value;$('#icg').innerHTML=iconGridHTML($('#icq').value,lastPack,'',{})};draw();$('#icq').addEventListener('input',draw);$('#icpk').addEventListener('change',draw);$('#icq').addEventListener('keydown',e=>e.stopPropagation());
   $('#icg').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const n=b.dataset.pick;const v=ta.value,p=ta.selectionStart;const ls=v.lastIndexOf('\n',p-1)+1;let le=v.indexOf('\n',p);if(le<0)le=v.length;
    let line=v.slice(ls,le);const m=line.match(/^(\s*(?:\*|~|\[[xX ]\]\s*)*)(?:@[\w-]+\s*)?/);line=m[1]+'@'+n+' '+line.slice(m[0].length);ta.value=v.slice(0,ls)+line+v.slice(le);ta.focus();ta.selectionStart=ta.selectionEnd=ls+line.length})}ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=ta.selectionStart,en=ta.selectionEnd;if(e.shiftKey){const ls=ta.value.lastIndexOf('\n',s-1)+1;if(ta.value.slice(ls,ls+2)==='  '){ta.value=ta.value.slice(0,ls)+ta.value.slice(ls+2);ta.selectionStart=ta.selectionEnd=Math.max(ls,s-2)}}else{ta.value=ta.value.slice(0,s)+'  '+ta.value.slice(en);ta.selectionStart=ta.selectionEnd=s+2}}});setTimeout(()=>ta.focus(),30)}
@@ -1185,6 +1202,7 @@ function applyProp(key,raw,el){const f=form();const cs=selCtrls();const isForm=!
  if(isForm){if(key==='w'||key==='h')v=Math.max(80,num(v,100));if(key==='name'&&!String(v).trim())return;f[key]=v;if(key==='name'||key==='title')renderFormTabs()}
  else{const targets=key==='name'?[cs[0]]:cs;targets.forEach(c=>{const dd=propDefs(c).find(x=>x.key===key);if(!dd)return;
   if(dd.root){if(['x','y','w','h'].includes(key))c[key]=key==='w'||key==='h'?Math.max(1,num(v,1)):num(v,0);else if(key==='span')c.span=Math.max(1,Math.round(num(v,1)));else c[key]=v}else{if(v===''&&(dd.type==='num'||dd.type==='color'))delete c.p[key];else c.p[key]=v}})}
+ if(!isForm&&(key==='items'||key==='style'))cs.forEach(fitToolRows);
  renderStage();renderOutline();renderStatus();persist()}
 const pbox=$('#props');
 pbox.addEventListener('focusin',e=>{if(e.target.dataset.k){editPending=e.target;const cs=selCtrls();const d=propDefs(cs[0]).find(x=>x.key===e.target.dataset.k);$('#pdesc').innerHTML=`<b>${esc(d?.label||'')}</b>\n${esc(d?.desc||d?.help||'')}`}});
@@ -1421,6 +1439,7 @@ function genForm(f,used){
  T=theme(f);LAYF=f;const type=pascal(f.name);const fields=[];const names=new Set();const rnames=new Set();const methods=[];
  const uniq=(set,base)=>{let k=base,i=2;while(set.has(k))k=base+'_'+i++;set.add(k);return k};
  const field=(base,ty,init,doc)=>{const n=uniq(names,snake(base));fields.push({n,ty,init,doc});return 'self.'+n};
+ const expF=new Map();const expField=c=>{if(!expF.has(c.id))expF.set(c.id,field(c.name+'_aberta','bool',c.p.open===false?'false':'true'));return expF.get(c.id)};
  const kids=new Map();f.controls.forEach(c=>{if(!C[c.type])return;const k=pkey(c);if(!kids.has(k))kids.set(k,[]);kids.get(k).push(c)});
  const radioGroups=new Map();
  const out=[];const E=(i,s)=>out.push('    '.repeat(i)+s);
@@ -1433,7 +1452,7 @@ function genForm(f,used){
   if(!list.length)return;
   const rv={};const dk=list.filter(c=>c.dock&&c.dock!=='None');dk.sort((p,q)=>(DP[p.type]??2)-(DP[q.type]??2)||list.indexOf(p)-list.indexOf(q));
   let area=null;if(dk.length){area=uniq(rnames,'area_'+snake(key==='root'?'raiz':key.split(':')[0]==='root'?'raiz':(f.controls.find(c=>c.id===key.split(':')[0])?.name||'c')));E(ind,`let mut ${area} = ${cv};`)}
-  for(const c of dk.filter(c=>c.dock!=='Fill')){const v=uniq(rnames,'r_'+snake(c.name));rv[c.id]=v;const fn={Top:'take_top',Bottom:'take_bottom',Left:'take_left',Right:'take_right'}[c.dock];E(ind,`let ${v} = ${fn}(&mut ${area}, ${fl(['Top','Bottom'].includes(c.dock)?c.h:c.w)});`)}
+  for(const c of dk.filter(c=>c.dock!=='Fill')){const v=uniq(rnames,'r_'+snake(c.name));rv[c.id]=v;const fn={Top:'take_top',Bottom:'take_bottom',Left:'take_left',Right:'take_right'}[c.dock];const sz=['Top','Bottom'].includes(c.dock)?(C[c.type]?.collapsible?`if ${expField(c)} { ${fl(c.h)} } else { ${fl(EXP_H)} }`:fl(c.h)):fl(c.w);E(ind,`let ${v} = ${fn}(&mut ${area}, ${sz});`)}
   for(const c of dk.filter(c=>c.dock==='Fill')){const v=uniq(rnames,'r_'+snake(c.name));rv[c.id]=v;E(ind,`let ${v} = ${area};`)}
   const owner=key==='root'?null:f.controls.find(o=>o.id===key.split(':')[0]);let ar=null;
   if(owner&&C[owner.type]?.arrange){ar=C[owner.type].arrange(owner,tableKids(list),{x:0,y:0,w:owner.w,h:owner.h}).rects;E(ind,`// ${owner.name}: tabela (colunas ${owner.p.columns||'Auto,*'}); posições calculadas no designer.`)}
@@ -1486,6 +1505,16 @@ function genForm(f,used){
   case 'Panel':{const rad=fl(num(p.radius));if(p.shadow)E(i,`ui.painter().rect_filled(${r}.translate(egui::vec2(0.0, 2.0)), ${rad}, egui::Color32::from_black_alpha(28));`);
    if(bg||p.shadow)E(i,`ui.painter().rect_filled(${r}, ${rad}, ${bg||'ui.visuals().extreme_bg_color'});`);if(p.border!=='Nenhuma')E(i,`ui.painter().rect_stroke(${r}, ${rad}, stroke(ui), egui::StrokeKind::Inside);`);
    const b=p.border==='3D'?2:p.border==='Simples'?1:0;const cv=uniq(rnames,'c_'+id);E(i,`let ${cv} = ${r}.shrink(${fl(b)});`);if(kids.has(c.id+':0')){E(i,`clip(ui, ${cv}, |ui| {`);children(c.id+':0',cv,i+1);E(i,'});')}break}
+  case 'Expander':{const fv=expField(c);const hd=uniq(rnames,'cab_'+id);E(i,`// Seção recolhível: clique no cabeçalho abre/fecha (${fv}).`);
+   E(i,`let ${hd} = egui::Rect::from_min_size(${r}.min, egui::vec2(${r}.width(), ${fl(EXP_H)}));`);
+   E(i,`let ${hd}_resp = ui.interact(${hd}, ui.id().with(${rs(id+'_cabecalho')}), egui::Sense::click());`);
+   E(i,`if ${hd}_resp.clicked() {`);E(i+1,`${fv} = !${fv};`);E(i,'}');
+   E(i,`ui.painter().rect_filled(${hd}, 0.0, if ${hd}_resp.hovered() { ui.visuals().widgets.hovered.weak_bg_fill } else { ui.visuals().faint_bg_color });`);
+   if(p.border!==false)E(i,`ui.painter().rect_stroke(if ${fv} { ${r} } else { ${hd} }, 2.0, stroke(ui), egui::StrokeKind::Inside);`);
+   E(i,`let ${hd}_icone = ui.interact(egui::Rect::from_min_size(${hd}.min, egui::vec2(24.0, ${fl(EXP_H)})), ui.id().with(${rs(id+'_icone')}), egui::Sense::hover());`);
+   E(i,`egui::collapsing_header::paint_default_icon(ui, if ${fv} { 1.0 } else { 0.0 }, &${hd}_icone);`);
+   E(i,`ui.painter().text(${hd}.left_center() + egui::vec2(24.0, 0.0), egui::Align2::LEFT_CENTER, ${rs(stripAmp(p.text||''))}, egui::TextStyle::Button.resolve(ui.style()), ui.visuals().strong_text_color());`);
+   const cv=uniq(rnames,'c_'+id);E(i,`if ${fv} {`);E(i+1,`let ${cv} = egui::Rect::from_min_max(${r}.min + egui::vec2(4.0, ${fl(EXP_H+2)}), ${r}.max - egui::vec2(4.0, 4.0));`);if(kids.has(c.id+':0')){E(i+1,`clip(ui, ${cv}, |ui| {`);children(c.id+':0',cv,i+2);E(i+1,'});')}E(i,'}');break}
   case 'GroupBox':{const t=stripAmp(p.text||'');E(i,`ui.painter().rect_stroke(${r}.with_min_y(${r}.min.y + 8.0), 4.0, stroke(ui), egui::StrokeKind::Inside);`);
    if(t)E(i,`ui.put(egui::Rect::from_min_size(${r}.min + egui::vec2(8.0, 0.0), egui::vec2(${fl(tw(t,FONT)+12)}, 16.0)), egui::Label::new(${rtx(c,t)}.background_color(ui.visuals().panel_fill)));`);
    const cv=uniq(rnames,'c_'+id);E(i,`let ${cv} = egui::Rect::from_min_max(${r}.min + egui::vec2(6.0, 20.0), ${r}.max - egui::vec2(6.0, 6.0));`);if(kids.has(c.id+':0')){E(i,`clip(ui, ${cv}, |ui| {`);children(c.id+':0',cv,i+1);E(i,'});')}break}
@@ -1500,8 +1529,11 @@ function genForm(f,used){
    if(p.border==='Simples'){E(i,`ui.painter().rect_stroke(${c1}, 0.0, stroke(ui), egui::StrokeKind::Inside);`);E(i,`ui.painter().rect_stroke(${c2}, 0.0, stroke(ui), egui::StrokeKind::Inside);`)}
    [[0,c1],[1,c2]].forEach(([k,cv])=>{if(kids.has(c.id+':'+k)){E(i,`clip(ui, ${cv}, |ui| {`);children(c.id+':'+k,cv,i+1);E(i,'});')}});break}
   case 'MenuStrip':E(i,`ui.painter().rect_filled(${r}, 0.0, ui.visuals().faint_bg_color);`);E(i,`at(ui, ${r}, |ui| {`);E(i+1,'egui::menu::bar(ui, |ui| {');parseTree(p.items).forEach((it,k)=>{if(it.sep)return;E(i+2,`ui.menu_button(${rs(emo(it.icon,stripAmp(it.text)))}, |ui| {`);if(it.kids.length)menuItems(it.kids,i+3,id+'_'+k);else E(i+3,`// TODO: menu "${stripAmp(it.text)}" sem itens`);E(i+2,'});')});E(i+1,'});');E(i,'});');break;
-  case 'ToolStrip':case 'StatusStrip':{const st=c.type==='StatusStrip';E(i,`ui.painter().rect_filled(${r}, 0.0, ui.visuals().faint_bg_color);`);E(i,`at(ui, ${r}, |ui| ui.horizontal_centered(|ui| {`);E(i+1,'ui.add_space(4.0);');
-   const L2=[],R2=[];String(p.items??'').split('\n').forEach(raw=>{let t=raw.trim();if(!t)return;if(st&&t.startsWith('>'))R2.push(t.slice(1).trim());else L2.push(t)});
+  case 'ToolStrip':case 'StatusStrip':{const st=c.type==='StatusStrip';E(i,`ui.painter().rect_filled(${r}, 0.0, ui.visuals().faint_bg_color);`);const rowsT=st?[String(p.items??'').split('\n')]:toolRows(p.items);const nR=rowsT.length;
+   rowsT.forEach((rowItems,ri)=>{const rowR=nR>1?`egui::Rect::from_min_size(${r}.min + egui::vec2(0.0, ${fl(ri*c.h/nR)}), egui::vec2(${r}.width(), ${fl(c.h/nR)}))`:r;
+   if(nR>1&&ri&&p.rowLines!==false)E(i,`ui.painter().hline(${r}.x_range(), ${r}.top() + ${fl(ri*c.h/nR)}, ui.visuals().widgets.noninteractive.bg_stroke);`);
+   E(i,`at(ui, ${rowR}, |ui| ui.horizontal_centered(|ui| {`);E(i+1,'ui.add_space(4.0);');
+   const L2=[],R2=[];rowItems.forEach(raw=>{let t=raw.trim();if(!t)return;if(st&&t.startsWith('>'))R2.push(t.slice(1).trim());else L2.push(t)});
    const item=(t,j,k)=>{let m;if(t==='|'||t==='-'){E(j,'ui.separator();');return}
     if(m=t.match(/^\[progress\s+(\d+)\]$/i)){E(j,`ui.add(egui::ProgressBar::new(${fl(clamp(+m[1],0,100)/100)}).desired_width(100.0));`);return}
     if(m=t.match(/^\[v\s+(.*)\]$/)){E(j,`egui::ComboBox::from_id_salt(${rs(id+'_'+k)}).selected_text(${rs(m[1])}).width(110.0).show_ui(ui, |ui| {`);E(j+1,'// TODO: opções');E(j,'});');return}
@@ -1509,9 +1541,9 @@ function genForm(f,used){
     let on=false;if(t.startsWith('*')){on=true;t=t.slice(1).trim()}let icon='';if(m=t.match(/^@([\w-]+)\s*/)){icon=m[1];t=t.slice(m[0].length)}const label=emo(icon,t);
     if(st){E(j,`ui.label(${rs(label)});`);return}
     if(on){const fv=field(id+'_'+(t||icon),'bool','true');E(j,`ui.toggle_value(&mut ${fv}, ${rs(label)});`);return}
-    E(j,`if ui.button(${rs(label)})${!t&&icon?`.on_hover_text(${rs(icon)})`:''}.clicked() {`);E(j+1,`// TODO: ${t||icon}`);E(j,'}')};
-   L2.forEach((t,k)=>item(t,i+1,k));if(R2.length){E(i+1,'ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {');E(i+2,'ui.add_space(8.0);');[...R2].reverse().forEach((t,k)=>item(t,i+2,'r'+k));E(i+1,'});')}
-   E(i,'}));');break}
+    const btn=xicon(icon)?`ui.add(egui::Button::image_and_text(${iconImg(icon,used)}.fit_to_exact_size(egui::vec2(16.0, 16.0)), ${rs(t)}))`:`ui.button(${rs(label)})`;E(j,`if ${btn}${!t&&icon?`.on_hover_text(${rs(xicon(icon)?iconLabel(icon):icon)})`:''}.clicked() {`);E(j+1,`// TODO: ${t||icon}`);E(j,'}')};
+   L2.forEach((t,k)=>item(t,i+1,ri+'_'+k));if(R2.length){E(i+1,'ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {');E(i+2,'ui.add_space(8.0);');[...R2].reverse().forEach((t,k)=>item(t,i+2,'r'+k));E(i+1,'});')}
+   E(i,'}));')});break}
   case 'ContextMenu':{const mn=uniq(new Set(methods.map(m=>m.n)),'menu_'+id);const body=[];const save=out.length;menuItems(parseTree(p.items),2,id);const lines_=out.splice(save);methods.push({n:mn,lines:lines_});
    E(i,`// Menu de contexto: anexe a um controle com  resposta.context_menu(|ui| self.${mn}(ui));`);break}
   case 'NavigationView':{const its=items().filter(o=>!o.sep);const fv=field(c.name,'usize',String(Math.max(0,its.findIndex(o=>o.sel))));E(i,`ui.painter().rect_filled(${r}, 0.0, ${bg||'ui.visuals().faint_bg_color'});`);
