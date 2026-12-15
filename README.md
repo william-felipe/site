@@ -52,8 +52,10 @@ protegida pelo Cloudflare Access (só eu entro).
   Os três arquivos vêm do projeto original, com o meta `robots` a mais. O
   `egui.html` tem também mudanças feitas aqui: TableLayout e "Formulário"
   (rótulos e campos alinhados em tabela), TextAlign nos campos e Font Size do
-  formulário herdado pelos controles. Ao trocar o `egui.html` por uma versão
-  nova do projeto original, essas mudanças precisam ser refeitas.
+  formulário herdado pelos controles. O `ratatui.html` também ganhou aqui a
+  TableLayout e o "Formulário" (no código gerado viram `Layout` com
+  `Constraint` e a função `celula`). Ao trocar um desses arquivos por uma
+  versão nova do projeto original, essas mudanças precisam ser refeitas.
 - A API fica em `/api/designer/*` (`src/interfaces.js`): é a mesma API do
   `lib/files.js` original, que usava D1, reescrita para o bucket R2
   `forms-designer` (binding `PROJETOS`). Arquivos em
