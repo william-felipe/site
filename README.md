@@ -56,6 +56,14 @@ protegida pelo Cloudflare Access (só eu entro).
   TableLayout e o "Formulário" (no código gerado viram `Layout` com
   `Constraint` e a função `celula`). Ao trocar um desses arquivos por uma
   versão nova do projeto original, essas mudanças precisam ser refeitas.
+- Ícones no modo egui: o campo Ícone abre uma galeria com prévia, busca e
+  filtro por pacote, e importa SVG do usuário (guardados no projeto, em
+  `icons`). Os pacotes do repositório `iconografo` ficam em
+  `pagina/designer/icones/` (`iconografo.json`, da pasta `pack/compativel`, e
+  `designio.json`, da pasta `designio/svg`). Para atualizá-los:
+  `python3 ferramentas/icones_iconografo.py /caminho/do/iconografo`. No código
+  egui gerado, esses ícones vão embutidos como constantes e usam
+  `egui_extras` com a feature `svg`.
 - A API fica em `/api/designer/*` (`src/interfaces.js`): é a mesma API do
   `lib/files.js` original, que usava D1, reescrita para o bucket R2
   `forms-designer` (binding `PROJETOS`). Arquivos em

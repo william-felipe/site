@@ -108,6 +108,18 @@ button,input,select,textarea{font:inherit;color:inherit}
 .modal .mb{padding:12px 14px;overflow:auto;user-select:text}
 .modal .mf{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
 .modal textarea{width:100%;min-height:300px;font:13px/1.45 Consolas,"Cascadia Mono",monospace;border:1px solid var(--line);border-radius:3px;padding:8px;background:var(--panel2);tab-size:2}
+.icobtn{display:flex;align-items:center;gap:6px;width:100%;min-height:24px;border:1px solid var(--line);background:var(--panel2);border-radius:2px;cursor:pointer;padding:1px 6px;color:inherit;font:inherit;text-align:left}
+.icobtn span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.icobtn b{font-weight:400;color:var(--dim)}.icobtn img,.icobtn svg{flex:none}
+.icobar{display:flex;gap:8px;margin-bottom:8px}.icobar input{flex:1;min-width:0;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:3px;background:var(--panel2);color:inherit}.icobar select{height:28px}
+.icogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;max-height:52vh;overflow:auto;padding:2px}
+.icogrid.small{grid-template-columns:repeat(auto-fill,minmax(70px,1fr));max-height:30vh}
+.icotile{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel);cursor:pointer;color:inherit;font:inherit}
+.icotile:hover{border-color:var(--accent,#0a64c8)}.icotile.on{outline:2px solid var(--accent,#0a64c8);outline-offset:-1px}
+.icotile .ip{display:grid;place-items:center;width:34px;height:34px;font-size:20px;color:var(--dim)}.icotile .in{font-size:11px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icotile .idel{position:absolute;top:1px;right:4px;color:var(--dim);font-size:14px}.icotile .idel:hover{color:#c42b1c}
+.icogrp{grid-column:1/-1;font-size:11px;font-weight:600;color:var(--dim);margin-top:6px}
+.icoprev{display:flex;gap:12px;align-items:center;min-height:72px;margin-top:8px;font-size:12px}.icoprev code{color:var(--dim)}
+.icoins{margin-top:8px}.icoins summary{cursor:pointer;font-size:12px;margin-bottom:6px}
 .modal .help{color:var(--dim);font-size:12px;white-space:pre-wrap;margin-bottom:8px}
 .modal .grid2{display:grid;grid-template-columns:150px 1fr;gap:8px 12px;align-items:center}
 .tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -272,7 +284,18 @@ zin:'M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0 M21 21l-5-5 M8 11h6 M11 8v6',zout
 formadd:'M3 4h18v16H3z M3 8h18 M12 11v6 M9 14h6',guides:'M3 8h18 M3 16h18 M8 3v18',centerH:'M12 3v18 M7 8h10v8H7z',centerV:'M3 12h18 M8 7h8v10H8z',doc:'M6 2h9l5 5v15H6z M14 2v6h6 M9 13h6 M9 17h6',xcode:'M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 4l-4 16'
 };
 const ICON_NAMES=Object.keys(ICONS).filter(k=>!/^(x[a-z]|al[A-Z]|same|dist|front|back|magnet|zin|zout|formadd|guides|center|pointer)/.test(k));
-function ico(name,x,y,s,col,sw=2){const d=ICONS[name];if(!d)return'';return `<path d="${d}" transform="translate(${R1(x)},${R1(y)}) scale(${s/24})" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`}
+/* ---------- pacotes de ícones (iconografo) e ícones importados pelo usuário ---------- */
+const XICONS={};const ICON_PACKS=[{id:'basico',nome:'Básicos'}];const XURI=new Map();
+const xicon=n=>n?(XICONS[n]||(PJ&&PJ.icons&&PJ.icons[n]?{...PJ.icons[n],pacote:'meus',temavel:true}:null)):null;
+const hasIcon=n=>!!(n&&(ICONS[n]||xicon(n)));
+async function loadIconPacks(){for(const id of ['iconografo','designio']){try{const r=await fetch('icones/'+id+'.json');if(!r.ok)continue;const d=await r.json();
+  if(!ICON_PACKS.some(p=>p.id===d.pacote))ICON_PACKS.push({id:d.pacote,nome:d.nome});
+  for(const it of d.icones)XICONS[it.id]={nome:it.nome,grupo:it.grupo||'',pacote:d.pacote,svg:it.svg,codigo:it.codigo||it.svg,temavel:!!d.temavel,estilo:d.estilo||''}}catch(e){console.warn('pacote de ícones',id,e)}}
+ XURI.clear();if(PJ)renderAll()}
+/* SVG pronto para <image>/<img>: ícones temáveis seguem a cor do texto (col) */
+function xiconSVG(xi,col){let svg=xi.svg;if(xi.estilo)svg=svg.replace(/<svg\b[^>]*>/,tag=>tag+'<style>'+xi.estilo+'</style>');if(xi.temavel&&col){const cc='color:'+String(col).replace(/["<>;&]/g,'')+';';svg=svg.replace(/<svg\b[^>]*>/,tag=>/\sstyle="/.test(tag)?tag.replace(/\sstyle="/,` style="${cc}`):tag.replace(/^<svg/,`<svg style="${cc}"`))}return svg}
+function xiconURI(name,col){const xi=xicon(name);if(!xi)return'';const k=name+'|'+col+'|'+(xi.pacote==='meus'?xi.svg.length:'');let u=XURI.get(k);if(!u){u='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xiconSVG(xi,col));XURI.set(k,u)}return u}
+function ico(name,x,y,s,col,sw=2){const d=ICONS[name];if(!d){if(!xicon(name))return'';return `<image x="${R1(x)}" y="${R1(y)}" width="${R1(s)}" height="${R1(s)}" preserveAspectRatio="xMidYMid meet" href="${xiconURI(name,col)}"/>`}return `<path d="${d}" transform="translate(${R1(x)},${R1(y)}) scale(${s/24})" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`}
 const uiIcon=(n,col='currentColor')=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ico(n,0,0,24,col,1.8)}</svg>`;
 
 /* ================= temas do formulário ================= */
@@ -327,7 +350,7 @@ function textBlock(str,x,y,w,h,align,col,o={}){const ls=wrap(str,w-2,FONT);const
 /* texto de uma linha dentro de um campo, entre x0 e x1, com TextAlign */
 function ftx(str,x0,x1,h,align,o={}){const a=align||'Esquerda';const x=a==='Centro'?(x0+x1)/2:a==='Direita'?x1:x0;return tx(x,o.y??h/2,str,{...o,anchor:a==='Centro'?'middle':a==='Direita'?'end':'start'})}
 function iconText(icon,text,w,h,col,align='Centro',isz=16){
- const t=stripAmp(text);const twd=t?tw(t,FONT):0;const iw=icon&&ICONS[icon]?isz:0;const gap=iw&&twd?6:0;const tot=iw+gap+twd;
+ const t=stripAmp(text);const twd=t?tw(t,FONT):0;const iw=hasIcon(icon)?isz:0;const gap=iw&&twd?6:0;const tot=iw+gap+twd;
  let x=align==='Esquerda'?8:align==='Direita'?w-8-tot:(w-tot)/2;let s='';
  if(iw){s+=ico(icon,x,h/2-isz/2,isz,col);x+=iw+gap}
  if(t)s+=tx(x,h/2,t,{fill:col});return s}
@@ -1008,8 +1031,11 @@ function autoFit(c){const extra={Label:6,LinkLabel:6,CheckBox:26,RadioButton:26,
 inl.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){inlTarget=null;inl.style.display='none'}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();hideInline(true)}});
 inl.addEventListener('blur',()=>hideInline(true));
 function openListEditor(c,pdef){const isForm=!c.type;const cur=pdef.root?c[pdef.key]:c.p[pdef.key];
- modal(`${pdef.label} — ${c.name}`,`<div class="help">${esc(pdef.help||'')}</div><textarea id="lsted" spellcheck="false">${esc(cur??'')}</textarea>`,[['Cancelar'],['OK',()=>{const v=$('#lsted').value;beginChange();c.p[pdef.key]=v;changed()},true]]);
- const ta=$('#lsted');ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=ta.selectionStart,en=ta.selectionEnd;if(e.shiftKey){const ls=ta.value.lastIndexOf('\n',s-1)+1;if(ta.value.slice(ls,ls+2)==='  '){ta.value=ta.value.slice(0,ls)+ta.value.slice(ls+2);ta.selectionStart=ta.selectionEnd=Math.max(ls,s-2)}}else{ta.value=ta.value.slice(0,s)+'  '+ta.value.slice(en);ta.selectionStart=ta.selectionEnd=s+2}}});setTimeout(()=>ta.focus(),30)}
+ modal(`${pdef.label} — ${c.name}`,`<div class="help">${esc(pdef.help||'')}</div><textarea id="lsted" spellcheck="false">${esc(cur??'')}</textarea>
+<details class="icoins"><summary>Inserir ícone na linha (@nome)</summary><div class="icobar"><input id="icq" type="search" placeholder="Buscar ícone…" aria-label="Buscar ícone"><select id="icpk" aria-label="Pacote">${packOptions(lastPack)}</select></div><div class="icogrid small" id="icg"></div></details>`,[['Cancelar'],['OK',()=>{const v=$('#lsted').value;beginChange();c.p[pdef.key]=v;changed()},true]]);
+ const ta=$('#lsted');{const draw=()=>{lastPack=$('#icpk').value;$('#icg').innerHTML=iconGridHTML($('#icq').value,lastPack,'',{})};draw();$('#icq').addEventListener('input',draw);$('#icpk').addEventListener('change',draw);$('#icq').addEventListener('keydown',e=>e.stopPropagation());
+  $('#icg').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const n=b.dataset.pick;const v=ta.value,p=ta.selectionStart;const ls=v.lastIndexOf('\n',p-1)+1;let le=v.indexOf('\n',p);if(le<0)le=v.length;
+   let line=v.slice(ls,le);const m=line.match(/^(\s*(?:\*|~|\[[xX ]\]\s*)*)(?:@[\w-]+\s*)?/);line=m[1]+'@'+n+' '+line.slice(m[0].length);ta.value=v.slice(0,ls)+line+v.slice(le);ta.focus();ta.selectionStart=ta.selectionEnd=ls+line.length})}ta.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const s=ta.selectionStart,en=ta.selectionEnd;if(e.shiftKey){const ls=ta.value.lastIndexOf('\n',s-1)+1;if(ta.value.slice(ls,ls+2)==='  '){ta.value=ta.value.slice(0,ls)+ta.value.slice(ls+2);ta.selectionStart=ta.selectionEnd=Math.max(ls,s-2)}}else{ta.value=ta.value.slice(0,s)+'  '+ta.value.slice(en);ta.selectionStart=ta.selectionEnd=s+2}}});setTimeout(()=>ta.focus(),30)}
 
 /* ================= desenho à mão livre ================= */
 function startDraw(id){S.draw=id;setTool(null);$('#drawbar').classList.add('on');stage.classList.add('draw');toast('Desenhe dentro do Canvas. Esc ou "Concluir" para sair.')}
@@ -1145,7 +1171,7 @@ function renderProps(){const f=form();const cs=selCtrls();const c=cs[0]||null;co
     case 'bool':ed=`<input type="checkbox" id="${id}" data-k="${d.key}"${v?' checked':''}>`;break;
     case 'color':ed=`<input type="color" id="${id}" data-k="${d.key}" value="${/^#[0-9a-f]{6}$/i.test(v||'')?v:'#ffffff'}"><span class="cv">${v?esc(v):'(padrão do tema)'}</span>${v?`<button class="mini" data-clear="${d.key}" title="Voltar ao padrão">×</button>`:''}`;break;
     case 'select':ed=`<select id="${id}" data-k="${d.key}">${d.options.map(o=>`<option value="${esc(o)}"${String(v??(d.key==='dock'?'None':d.options[0]))===o?' selected':''}>${esc(d.labels?.[o]??o)}</option>`).join('')}</select>`;break;
-    case 'icon':ed=`<select id="${id}" data-k="${d.key}"><option value="">(nenhum)</option>${ICON_NAMES.map(n=>`<option${v===n?' selected':''}>${n}</option>`).join('')}</select>`;break;
+    case 'icon':ed=`<button class="icobtn" id="${id}" data-icon="${d.key}" title="Escolher ícone">${v&&hasIcon(v)?iconPreview(v,18):''}<span>${v?esc(iconLabel(v)):'(nenhum)'}</span><b>▾</b></button>`;break;
     case 'menuopen':{const its=parseTree(c.p.items);const top=String(v??'').split('/')[0];ed=`<select id="${id}" data-k="${d.key}"><option value="">(fechado)</option>${its.map((it,i)=>`<option value="${i}"${top===String(i)?' selected':''}>${esc(stripAmp(it.text))}</option>`).join('')}</select>`;break}
     case 'image':ed=`<button class="mini" data-img="1">${v?'Trocar...':'Carregar...'}</button>${v?'<button class="mini" data-clear="image">Remover</button>':''}`;break;
     case 'strokes':ed=`<span class="cv">${(v||[]).length} traço(s)</span><button class="mini" data-draw="1">Desenhar</button>`;break;
@@ -1168,6 +1194,7 @@ pbox.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.k
 pbox.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const cs=selCtrls();
  if(b.dataset.clear){beginChange();if(cs.length)cs.forEach(c=>delete c.p[b.dataset.clear]);else form()[b.dataset.clear]='';changed()}
  if(b.dataset.list){const c=cs[0];openListEditor(c,propDefs(c).find(x=>x.key===b.dataset.list))}
+ if(b.dataset.icon){const key=b.dataset.icon;const cur=cs.length?cs[0].p[key]:form()[key];iconPicker(cur,v=>{beginChange();if(cs.length)cs.forEach(c=>{if(v)c.p[key]=v;else delete c.p[key]});else form()[key]=v;changed()})}
  if(b.dataset.img)$('#fileImg').click();if(b.dataset.draw&&cs[0])startDraw(cs[0].id)});
 $('#fileImg').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{const cs=selCtrls();if(!cs[0])return;beginChange();cs[0].p.image=rd.result;changed()};rd.readAsDataURL(file);e.target.value=''});
 
@@ -1197,6 +1224,43 @@ document.addEventListener('keydown',e=>{
 $('#scroller').addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();setZoom(S.zoom*(e.deltaY<0?1.1:1/1.1))}},{passive:false});
 
 /* ================= modais ================= */
+/* ================= galeria de ícones ================= */
+const iconLabel=n=>{const xi=xicon(n);return xi?`${xi.nome}`:n};
+function iconPreview(n,sz){const xi=xicon(n);if(xi)return `<img src="${xiconURI(n,getComputedStyle(document.body).color)}" width="${sz}" height="${sz}" alt="">`;const d=ICONS[n];return d?`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`:''}
+function allIcons(){const out=ICON_NAMES.map(n=>({n,nome:n,pacote:'basico',grupo:''}));for(const [n,xi] of Object.entries(XICONS))out.push({n,nome:xi.nome,pacote:xi.pacote,grupo:xi.grupo});
+ for(const [n,xi] of Object.entries(PJ.icons||{}))out.push({n,nome:xi.nome||n,pacote:'meus',grupo:''});return out}
+function iconGridHTML(q,pack,cur,opt={}){const t=q.trim().toLowerCase();const norm=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();const tt=norm(t);
+ const list=allIcons().filter(i=>(pack==='todos'||i.pacote===pack)&&(!tt||norm(i.n+' '+i.nome+' '+i.grupo).includes(tt)));
+ let h=opt.none?`<button class="icotile${!cur?' on':''}" data-pick=""><span class="ip">∅</span><span class="in">(nenhum)</span></button>`:'';let g=null;
+ for(const i of list.slice(0,600)){const gg=i.pacote==='designio'?i.grupo:'';if(pack!=='todos'&&gg!==g&&gg){h+=`<div class="icogrp">${esc(gg)}</div>`}g=gg;
+  h+=`<button class="icotile${cur===i.n?' on':''}" data-pick="${esc(i.n)}" title="${esc(i.nome)}\n@${esc(i.n)}"><span class="ip">${iconPreview(i.n,30)}</span><span class="in">${esc(i.nome)}</span>${i.pacote==='meus'&&opt.del?`<span class="idel" data-del="${esc(i.n)}" title="Remover do projeto">×</span>`:''}</button>`}
+ if(!list.length)h+=`<div class="help" style="grid-column:1/-1">Nenhum ícone encontrado.</div>`;else if(list.length>600)h+=`<div class="help" style="grid-column:1/-1">Mostrando 600 de ${list.length}; refine a busca.</div>`;return h}
+function packOptions(sel){const ps=[{id:'todos',nome:'Todos os pacotes'},...ICON_PACKS,{id:'meus',nome:'Meus ícones (deste projeto)'}];return ps.map(p=>`<option value="${p.id}"${p.id===sel?' selected':''}>${esc(p.nome)}</option>`).join('')}
+let lastPack='todos';
+function iconPicker(cur,onPick){
+ modal('Escolher ícone',`<div class="icobar"><input id="icq" type="search" placeholder="Buscar ícone (nome, grupo)…" aria-label="Buscar ícone"><select id="icpk" aria-label="Pacote">${packOptions(lastPack)}</select><button class="btn" id="icimp">Importar SVG…</button></div>
+<div class="help">Clique num ícone para usar. "Importar SVG…" adiciona seus próprios ícones ao projeto (ficam salvos junto com ele, em "Meus ícones"). Em listas e menus, escreva @nome antes do texto.</div><div class="icogrid" id="icg"></div><div class="icoprev" id="icpv"></div>`,[['Cancelar']]);
+ const draw=()=>{lastPack=$('#icpk').value;$('#icg').innerHTML=iconGridHTML($('#icq').value,lastPack,cur,{none:true,del:true})};draw();
+ $('#icq').addEventListener('input',draw);$('#icpk').addEventListener('change',draw);$('#icq').addEventListener('keydown',e=>e.stopPropagation());
+ $('#icimp').onclick=()=>importIcons(()=>{$('#icpk').value='meus';draw()});
+ $('#icg').addEventListener('mouseover',e=>{const b=e.target.closest('[data-pick]');if(!b||!b.dataset.pick)return;const n=b.dataset.pick;const xi=xicon(n);$('#icpv').innerHTML=`${iconPreview(n,64)}<div><b>${esc(iconLabel(n))}</b><br><code>@${esc(n)}</code>${xi?`<br>${esc((ICON_PACKS.find(p=>p.id===xi.pacote)||{nome:'Meus ícones'}).nome)}${xi.grupo?' · '+esc(xi.grupo):''}`:'<br>Básicos'}</div>`});
+ $('#icg').addEventListener('click',e=>{const del=e.target.closest('[data-del]');if(del){e.stopPropagation();const n=del.dataset.del;beginChange();delete PJ.icons[n];persist();draw();renderStage();return}
+  const b=e.target.closest('[data-pick]');if(!b)return;closeModal();onPick(b.dataset.pick)});
+ setTimeout(()=>$('#icq').focus(),40)}
+/* importa arquivos .svg para PJ.icons (sem scripts nem eventos; desenhados como imagem) */
+function cleanSVG(t){t=String(t).replace(/<\?xml[^>]*\?>/g,'').replace(/<!DOCTYPE[^>]*>/gi,'').replace(/<!--[\s\S]*?-->/g,'').trim();
+ const doc=new DOMParser().parseFromString(t,'image/svg+xml');const root=doc.documentElement;if(!root||root.nodeName.toLowerCase()!=='svg'||doc.querySelector('parsererror'))return null;
+ root.querySelectorAll('script,foreignObject,iframe').forEach(n=>n.remove());
+ for(const el of [root,...root.querySelectorAll('*')])for(const a of [...el.attributes]){if(/^on/i.test(a.name)||(/href$/i.test(a.name)&&!/^#|^data:image\//i.test(a.value.trim())))el.removeAttribute(a.name)}
+ if(!root.getAttribute('viewBox')){const w=parseFloat(root.getAttribute('width')),h=parseFloat(root.getAttribute('height'));if(w>0&&h>0)root.setAttribute('viewBox',`0 0 ${w} ${h}`)}
+ return new XMLSerializer().serializeToString(root).replace(/>\s+</g,'><')}
+function importIcons(done){const inp=document.createElement('input');inp.type='file';inp.accept='.svg,image/svg+xml';inp.multiple=true;
+ inp.onchange=async()=>{const files=[...inp.files];if(!files.length)return;let ok=0,bad=[];const add={};
+  for(const f of files){if(f.size>200*1024){bad.push(f.name+' (maior que 200 KB)');continue}const svg=cleanSVG(await f.text());if(!svg){bad.push(f.name);continue}
+   const base='u-'+(f.name.replace(/\.svg$/i,'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'').toLowerCase()||'icone');let k=base,i=2;while(ICONS[k]||XICONS[k]||(PJ.icons&&PJ.icons[k]&&PJ.icons[k].svg!==svg)||add[k])k=base+'-'+i++;
+   add[k]={nome:f.name.replace(/\.svg$/i,''),svg};ok++}
+  if(ok){beginChange();PJ.icons={...(PJ.icons||{}),...add};XURI.clear();persist();renderStage()}
+  toast(`${ok} ícone(s) importado(s)${bad.length?` · ignorados: ${bad.join(', ')}`:''}`,3000);if(done)done()};inp.click()}
 function modal(title,body,buttons){$('#mt').textContent=title;$('#mbody').innerHTML=body;const ft=$('#mfoot');ft.innerHTML='';
  buttons.forEach(([label,fn,pri])=>{const b=document.createElement('button');b.className='btn'+(pri?' pri':'');b.textContent=label;b.onclick=async()=>{if(fn){const keep=await fn();if(keep===true)return}closeModal()};ft.appendChild(b)});$('#modalbg').classList.add('on');setTimeout(()=>ft.lastChild?.focus(),20)}
 function closeModal(){$('#modalbg').classList.remove('on')}
@@ -1222,7 +1286,7 @@ function helpDialog(){modal('Atalhos e sintaxe',`<div class="grid2">
   [x] Barra de status        ← marcado
   ~Desabilitado              ← cinza
   *Selecionado               ← destacado
-Pasta +                      ← nó de árvore recolhido</pre><p>Ícones disponíveis: ${ICON_NAMES.map(esc).join(', ')}</p>`,[['Fechar',null,true]])}
+Pasta +                      ← nó de árvore recolhido</pre><p>Ícones: escreva @nome antes do texto do item. Para ver e escolher com prévia (básicos, pacotes do Iconógrafo e Desígnio, e seus SVG importados), use o botão do campo Ícone nas propriedades ou "Inserir ícone" no editor de itens. Básicos: ${ICON_NAMES.map(esc).join(', ')}</p>`,[['Fechar',null,true]])}
 
 /* ================= exportação ================= */
 let DL=null;try{if(window.claude&&typeof window.claude.use==='function')DL=window.claude.use('downloads').catch(()=>null)}catch(e){}
@@ -1285,8 +1349,14 @@ const fl=v=>{const n=Math.round(num(v)*10)/10;return Number.isInteger(n)?n+'.0':
 function col32(hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m)return null;const n=parseInt(m[1],16);return `egui::Color32::from_rgb(${n>>16}, ${(n>>8)&255}, ${n&255})`}
 const EMO={new:'🗋',file:'🗋',doc:'🗎',open:'🗁',folder:'🗀',save:'💾',cut:'✂',copy:'🗐',paste:'📋',undo:'⟲',redo:'⟳',bold:'B',italic:'I',underline:'U',search:'🔍',settings:'⚙',play:'▶',stop:'⏹',pause:'⏸',plus:'➕',minus:'➖',close:'❌',check:'✔',trash:'🗑',refresh:'🔄',home:'🏠',user:'👤',help:'❓',info:'ℹ',warning:'⚠',mail:'✉',print:'🖶',image:'🖼',menu:'☰',grid:'▦',list:'☰',calendar:'📅',star:'⭐',heart:'❤',bell:'🔔',lock:'🔒',chart:'📈',filter:'⛃',download:'⬇',upload:'⬆',edit:'✏',link:'🔗',left:'⬅',right:'➡',up:'⬆',down:'⬇',globe:'🌐',eye:'👁',cart:'🛒',chat:'💬',phone:'📱',db:'🛢',clock:'🕑',tag:'🏷'};
 const emo=(icon,text)=>{const e=icon?(EMO[icon]||''):'';return e&&text?e+' '+text:(e||text||'')};
+/* ícones de pacote/importados no código: o SVG vai embutido numa constante e o egui_extras desenha */
+function iconConst(n){return 'ICONE_'+String(n).replace(/[^\w]+/g,'_').toUpperCase()}
+function iconImg(n,used){(used.icons||(used.icons=new Set())).add(n);return `egui::Image::from_bytes(${rs('bytes://'+n+'.svg')}, ${iconConst(n)})`}
+function rawStr(t){let k=1;while(t.includes('"'+'#'.repeat(k)))k++;const h='#'.repeat(k);return `br${h}"${t}"${h}`}
+const EGUI_CARGO=icons=>`[dependencies]\neframe = "0.31"${icons?'\negui_extras = { version = "0.31", features = ["svg"] }':''}`;
+let lastIconsUsed=false;
 function genEgui(forms){
- const used={chart:false,sketch:false,ellipse:false};const parts=forms.map(f=>genForm(f,used));
+ const used={chart:false,sketch:false,ellipse:false,icons:null};const parts=forms.map(f=>genForm(f,used));
  const first=forms[0];const date=new Date().toLocaleDateString('pt-BR');
  const L=[];const e=s=>L.push(s);
  e(`// Código gerado pelo Forms Designer em ${date}`);
@@ -1294,7 +1364,7 @@ function genEgui(forms){
  e('//');
  e('// Cargo.toml:');
  e('//   [dependencies]');
- e('//   eframe = "0.31"');
+ e('//   eframe = "0.31"');if(used.icons)e('//   egui_extras = { version = "0.31", features = ["svg"] }   # ícones SVG');
  e('//');
  e('// Posições e tamanhos vêm do designer (pixels). Controles com Dock acompanham o');
  e('// redimensionamento da janela; os demais ficam na posição fixa, como no WinForms.');
@@ -1308,7 +1378,7 @@ function genEgui(forms){
  e(`            .with_title(${rs(first.title||first.name)}),`);
  e('        ..Default::default()');
  e('    };');
- e(`    eframe::run_native(${rs(PJ.name||first.title||'App')}, options, Box::new(|_cc| Ok(Box::new(App::default()))))`);
+ e(`    eframe::run_native(${rs(PJ.name||first.title||'App')}, options, ${used.icons?'Box::new(|cc| {\n        egui_extras::install_image_loaders(&cc.egui_ctx);\n        Ok(Box::new(App::default()))\n    }))':'Box::new(|_cc| Ok(Box::new(App::default()))))'}`);
  e('}');e('');
  e('/// Telas do aplicativo. Use `App::ir_para` para navegar entre elas.');
  e('#[derive(Clone, Copy, PartialEq, Eq, Debug)]');
@@ -1344,6 +1414,7 @@ function genEgui(forms){
  parts.forEach(p=>{e('');L.push(p.code)});
  e('');e(HELPERS_BASE);
  if(used.chart)e(HELPER_CHART);if(used.sketch)e(HELPER_SKETCH);if(used.ellipse)e(HELPER_ELLIPSE);
+ lastIconsUsed=!!used.icons;if(used.icons){e('');e('// ---------- ícones SVG (pacotes do Iconógrafo/Desígnio e importados) ----------');for(const n of used.icons){const xi=xicon(n);e(`/// ${String(xi?.nome||n).replace(/\n/g,' ')}`);e(`const ${iconConst(n)}: &[u8] = ${rawStr(xi?(xi.codigo||xi.svg):'<svg xmlns="http://www.w3.org/2000/svg"/>')};`)}}
  return L.join('\n')}
 
 function genForm(f,used){
@@ -1385,7 +1456,7 @@ function genForm(f,used){
   const group=(inner)=>{E(i,`at(ui, ${r}, |ui| {`);E(i+1,`egui::Frame::group(ui.style()).show(ui, |ui| {`);E(i+2,`ui.set_min_size(${r}.size() - egui::vec2(14.0, 14.0));`);E(i+2,`ui.set_max_size(${r}.size() - egui::vec2(14.0, 14.0));`);inner(i+2);E(i+1,'});');E(i,'});')};
   const items=()=>flatItems(p.items);
   switch(c.type){
-  case 'Button':{let b=`egui::Button::new(${rtx(c,emo(p.icon,stripAmp(p.text)))}).min_size(${r}.size())`;if(bg)b+=`.fill(${bg})`;else if(p.primary)b+='.fill(ui.visuals().selection.bg_fill)';if(p.pressed)b+='.selected(true)';clicked(`ui.put(${r}, ${b})`);break}
+  case 'Button':{const xi=xicon(p.icon);let b=xi?`egui::Button::image_and_text(${iconImg(p.icon,used)}.fit_to_exact_size(egui::vec2(16.0, 16.0)), ${rtx(c,stripAmp(p.text))}).min_size(${r}.size())`:`egui::Button::new(${rtx(c,emo(p.icon,stripAmp(p.text)))}).min_size(${r}.size())`;if(bg)b+=`.fill(${bg})`;else if(p.primary)b+='.fill(ui.visuals().selection.bg_fill)';if(p.pressed)b+='.selected(true)';clicked(`ui.put(${r}, ${b})`);break}
   case 'Label':{if(bg)E(i,`ui.painter().rect_filled(${r}, 0.0, ${bg});`);if(p.border)E(i,`ui.painter().rect_stroke(${r}, 0.0, stroke(ui), egui::StrokeKind::Inside);`);
    const mid=p.valign==='Meio'||(p.valign!=='Topo'&&!String(p.text||'').includes('\n')&&c.h<FONT.s*2.6+8);E(i,`at(ui, ${r}, |ui| ui.with_layout(${lay(p.align,mid)}, |ui| ui.add(egui::Label::new(${rtx(c,stripAmp(p.text))}).wrap())));`);break}
   case 'LinkLabel':clicked(`at(ui, ${r}, |ui| ui.with_layout(${lay(p.align,true)}, |ui| ui.link(${rtx(c,stripAmp(p.text))})).inner)`);break;
@@ -1411,7 +1482,7 @@ function genForm(f,used){
   case 'PictureBox':E(i,'// Imagem: adicione egui_extras (feature "all_loaders"), chame egui_extras::install_image_loaders(&cc.egui_ctx)');E(i,'// e troque por: ui.put(r, egui::Image::new("file://caminho.png").fit_to_exact_size(r.size()));');
    E(i,`ui.painter().rect_filled(${r}, ${fl(num(p.radius))}, ${bg||'ui.visuals().faint_bg_color'});`);E(i,`ui.painter().rect_stroke(${r}, ${fl(num(p.radius))}, stroke(ui), egui::StrokeKind::Inside);`);E(i,`ui.painter().text(${r}.center(), egui::Align2::CENTER_CENTER, ${rs(emo('image',p.text||''))}, egui::FontId::proportional(14.0), ui.visuals().weak_text_color());`);break;
   case 'Avatar':{const ini=String(p.text||'').split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join('').toUpperCase();E(i,`ui.painter().circle_filled(${r}.center(), ${r}.width().min(${r}.height()) / 2.0, ${bg||'ui.visuals().selection.bg_fill'});`);E(i,`ui.painter().text(${r}.center(), egui::Align2::CENTER_CENTER, ${rs(ini)}, egui::FontId::proportional(${fl(Math.max(9,Math.min(c.w,c.h)*.38))}), ${col32(p.foreColor)||'egui::Color32::WHITE'});`);break}
-  case 'Icon':E(i,`ui.put(${r}, egui::Label::new(egui::RichText::new(${rs(EMO[p.icon]||'⭐')}).size(${fl(Math.min(c.w,c.h)*.85)})${col32(p.foreColor)?`.color(${col32(p.foreColor)})`:''}));`);break;
+  case 'Icon':if(xicon(p.icon)){E(i,`ui.put(${r}, ${iconImg(p.icon,used)}.fit_to_exact_size(${r}.size()));`);break}E(i,`ui.put(${r}, egui::Label::new(egui::RichText::new(${rs(EMO[p.icon]||'⭐')}).size(${fl(Math.min(c.w,c.h)*.85)})${col32(p.foreColor)?`.color(${col32(p.foreColor)})`:''}));`);break;
   case 'Panel':{const rad=fl(num(p.radius));if(p.shadow)E(i,`ui.painter().rect_filled(${r}.translate(egui::vec2(0.0, 2.0)), ${rad}, egui::Color32::from_black_alpha(28));`);
    if(bg||p.shadow)E(i,`ui.painter().rect_filled(${r}, ${rad}, ${bg||'ui.visuals().extreme_bg_color'});`);if(p.border!=='Nenhuma')E(i,`ui.painter().rect_stroke(${r}, ${rad}, stroke(ui), egui::StrokeKind::Inside);`);
    const b=p.border==='3D'?2:p.border==='Simples'?1:0;const cv=uniq(rnames,'c_'+id);E(i,`let ${cv} = ${r}.shrink(${fl(b)});`);if(kids.has(c.id+':0')){E(i,`clip(ui, ${cv}, |ui| {`);children(c.id+':0',cv,i+1);E(i,'});')}break}
@@ -1671,7 +1742,7 @@ function eguiDialog(){const multi=PJ.forms.length>1;
 <textarea id="egcode" spellcheck="false" readonly style="min-height:340px"></textarea>
 <div class="help" style="margin-top:8px">Cargo.toml</div><textarea id="egcargo" spellcheck="false" readonly style="min-height:120px"></textarea>`,
  [['Baixar Cargo.toml',async()=>{await saveFile('Cargo.toml',$('#egcargo').value);return true}],['Baixar main.rs',async()=>{await saveFile('main.rs',$('#egcode').value);return true}],['Copiar main.rs',async()=>{try{await navigator.clipboard.writeText($('#egcode').value);toast('Código copiado')}catch(e){$('#egcode').select();toast('Selecionado — use Ctrl+C')}return true},true]]);
- const fill=()=>{const all=$('#egw').value==='1';const code=genEgui(all?PJ.forms:[form()]);renderStage();$('#egcode').value=code;const crate=snake(PJ.name||'meu_app').replace(/^_+/,'')||'meu_app';$('#egcargo').value=`[package]\nname = "${crate}"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\neframe = "0.31"\n`};
+ const fill=()=>{const all=$('#egw').value==='1';const code=genEgui(all?PJ.forms:[form()]);renderStage();$('#egcode').value=code;const crate=snake(PJ.name||'meu_app').replace(/^_+/,'')||'meu_app';$('#egcargo').value=`[package]\nname = "${crate}"\nversion = "0.1.0"\nedition = "2021"\n\n${EGUI_CARGO(lastIconsUsed)}\n`};
  $('#egw').onchange=fill;fill()}
 
 /* ================= abrir projeto ================= */
@@ -1788,7 +1859,8 @@ async function cloudInit(){
 window.addEventListener('beforeunload',e=>{if(clDirty()&&!CL.auto){e.preventDefault();e.returnValue=''}});
 if(location.protocol!=='file:')cloudInit();
 
-window.__fd={CL,genEgui,PJ:()=>PJ,S,CMD,renderAll,specMD,exportSVG,form};
+loadIconPacks();
+window.__fd={CL,genEgui,xicon,iconPicker,importIcons,PJ:()=>PJ,S,CMD,renderAll,specMD,exportSVG,form};
 
 CMD.newProject=suiteNewDialog;
 /* parâmetros vindos do outro editor: ?novo=vazio|exemplo · ?abrir=caminho/na/nuvem · ?arquivo=1 */
