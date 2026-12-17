@@ -290,7 +290,7 @@ const xicon=n=>n?(XICONS[n]||(PJ&&PJ.icons&&PJ.icons[n]?{...PJ.icons[n],pacote:'
 const hasIcon=n=>!!(n&&(ICONS[n]||xicon(n)));
 async function loadIconPacks(){for(const id of ['iconografo','designio']){try{const r=await fetch('icones/'+id+'.json');if(!r.ok)continue;const d=await r.json();
   if(!ICON_PACKS.some(p=>p.id===d.pacote))ICON_PACKS.push({id:d.pacote,nome:d.nome});
-  for(const it of d.icones)XICONS[it.id]={nome:it.nome,grupo:it.grupo||'',pacote:d.pacote,svg:it.svg,codigo:it.codigo||it.svg,temavel:!!d.temavel,estilo:d.estilo||''}}catch(e){console.warn('pacote de ícones',id,e)}}
+  for(const it of d.icones)XICONS[it.id]={nome:it.nome,grupo:it.grupo||'',pacote:d.pacote,svg:it.svg,codigo:it.codigo||it.svg,temavel:!!d.temavel&&!it.fixo,estilo:it.fixo?'':(d.estilo||'')}}catch(e){console.warn('pacote de ícones',id,e)}}
  XURI.clear();if(PJ)renderAll()}
 /* SVG pronto para <image>/<img>: ícones temáveis seguem a cor do texto (col) */
 function xiconSVG(xi,col){let svg=xi.svg;if(xi.estilo)svg=svg.replace(/<svg\b[^>]*>/,tag=>tag+'<style>'+xi.estilo+'</style>');if(xi.temavel&&col){const cc='color:'+String(col).replace(/["<>;&]/g,'')+';';svg=svg.replace(/<svg\b[^>]*>/,tag=>/\sstyle="/.test(tag)?tag.replace(/\sstyle="/,` style="${cc}`):tag.replace(/^<svg/,`<svg style="${cc}"`))}return svg}
@@ -311,16 +311,17 @@ blueprint:{label:'Blueprint',font:'Consolas,"Cascadia Mono","Courier New",monosp
 const CHROMES={window:'Janela',dialog:'Diálogo',tool:'Janela de ferramenta',none:'Sem moldura',phone:'Celular',browser:'Navegador (web)'};
 
 /* estado global de renderização */
-let T=THEMES.fluent,FONT={f:FLU,s:12},FG='#000',X=null;
+let T=THEMES.fluent,FONT={f:FLU,s:12},FG='#000',X=null,SW=1,DECO='';
+const MONOF='Consolas,"Cascadia Mono","Courier New",monospace';
 
 /* ================= primitivas SVG ================= */
-function rr(x,y,w,h,fill,stroke,r=T.r,sw=1,extra=''){return `<rect x="${R1(x+.5)}" y="${R1(y+.5)}" width="${R1(Math.max(0,w-1))}" height="${R1(Math.max(0,h-1))}" rx="${r}" fill="${fill||'none'}" stroke="${stroke||'none'}" stroke-width="${sw}" ${extra}/>`}
+function rr(x,y,w,h,fill,stroke,r=T.r,sw=SW,extra=''){return `<rect x="${R1(x+.5)}" y="${R1(y+.5)}" width="${R1(Math.max(0,w-1))}" height="${R1(Math.max(0,h-1))}" rx="${r}" fill="${fill||'none'}" stroke="${stroke||'none'}" stroke-width="${sw}" ${extra}/>`}
 function rf(x,y,w,h,fill,extra=''){return `<rect x="${R1(x)}" y="${R1(y)}" width="${R1(Math.max(0,w))}" height="${R1(Math.max(0,h))}" fill="${fill}" ${extra}/>`}
 function ln(x1,y1,x2,y2,c,sw=1,extra=''){return `<line x1="${R1(x1+.5)}" y1="${R1(y1+.5)}" x2="${R1(x2+.5)}" y2="${R1(y2+.5)}" stroke="${c}" stroke-width="${sw}" ${extra}/>`}
 function pl(c,...a){const p=[];for(let i=0;i<a.length;i+=2)p.push(R1(a[i]+.5)+','+R1(a[i+1]+.5));return `<polyline points="${p.join(' ')}" fill="none" stroke="${c}"/>`}
 function bev(x,y,w,h,raised){const [o1,o2,i1,i2]=raised?[T.hi,T.dk,T.mid,T.lo]:[T.lo,T.hi,T.dk,T.mid];
  return pl(o1,x,y+h-1,x,y,x+w-1,y)+pl(o2,x,y+h-1,x+w-1,y+h-1,x+w-1,y)+pl(i1,x+1,y+h-2,x+1,y+1,x+w-2,y+1)+pl(i2,x+1,y+h-2,x+w-2,y+h-2,x+w-2,y+1)}
-function tx(x,y,s,o={}){const f=o.font||FONT;return `<text x="${R1(x)}" y="${R1(y)}" font-family='${f.f}' font-size="${f.s}"${f.b?' font-weight="bold"':''}${f.i?' font-style="italic"':''} fill="${o.fill||FG}" text-anchor="${o.anchor||'start'}" dominant-baseline="central"${o.deco?` text-decoration="${o.deco}"`:''}${o.op?` opacity="${o.op}"`:''}>${esc(s)}</text>`}
+function tx(x,y,s,o={}){const f=o.font||FONT;return `<text x="${R1(x)}" y="${R1(y)}" font-family='${f.f}' font-size="${f.s}"${f.b?' font-weight="bold"':''}${f.i?' font-style="italic"':''} fill="${o.fill||FG}" text-anchor="${o.anchor||'start'}" dominant-baseline="central"${(o.deco||DECO)?` text-decoration="${o.deco||DECO}"`:''}${o.op?` opacity="${o.op}"`:''}>${esc(s)}</text>`}
 function field(x,y,w,h,bg){if(T.bevel)return rf(x,y,w,h,bg||T.ctrl)+bev(x,y,w,h,false);return rr(x,y,w,h,bg||T.ctrl,T.field)}
 function face(x,y,w,h,prim,bg,pressed){
  if(T.bevel){let s=rf(x,y,w,h,bg||T.btn);if(prim){s+=rr(x,y,w,h,'none','#000',0)+bev(x+1,y+1,w-2,h-2,!pressed)}else s+=bev(x,y,w,h,!pressed);return s}
@@ -582,73 +583,102 @@ def('MenuStrip',{cat:'Menus e barras',icon:'xmenu',w:400,h:26,dock:'Top',overflo
    X.hot.push({id:c.id,x:X.ox+x,y:X.oy,w:iw,h,preview:'both',fn:()=>{c.p.open=on?'':String(i)}});
    if(on&&it.kids.length)X.popups.push(menuBox(it.kids,X.ox+x,X.oy+h-1,open.slice(1),[i],c,0,0,0).svg);
    x+=iw});return s}});
+/* ===== sintaxe comum dos itens de barras (ToolStrip, StatusStrip e botões da Ribbon) ===== */
+const BAR_HELP='Um item por linha. Prefixos, em qualquer ordem: > alinha à direita · * ativo (pressionado) · ~ desabilitado · ^ botão grande (Ribbon e ToolStrip Grande)\n@icone Texto → ícone + texto · Texto | dica → dica ao passar o mouse\n| ou - → separador · [Texto] → caixa de texto · [v Texto] → combo · [x] Texto ou [ ] Texto → caixa de seleção · [progress 60] → barra de progresso\n@bold @italic @underline (vários ícones na mesma linha) → fileira de botões só de ícone';
+function barItem(raw){let t=String(raw??'').trim();const it={right:false,on:false,dis:false,big:false};
+ for(;;){const ch=t[0];if(t.length>1&&(ch==='>'||ch==='*'||ch==='~'||ch==='^')){if(ch==='>')it.right=true;else if(ch==='*')it.on=true;else if(ch==='~')it.dis=true;else it.big=true;t=t.slice(1).trim()}else break}
+ let m;if(t==='|'||/^-{1,3}$/.test(t))return {...it,k:'sep'};
+ if(m=t.match(/^\[progress\s+(\d+)\]$/i))return {...it,k:'progress',value:clamp(+m[1],0,100)};
+ if(m=t.match(/^\[([xX ])\]\s*(.*)$/))return {...it,k:'check',checked:m[1]!==' ',text:m[2]};
+ if(m=t.match(/^\[(v\s+)?(.*)\]$/))return {...it,k:m[1]?'combo':'text',text:m[2]};
+ const toks=t.split(/\s+/);if(toks.length>1&&toks.every(x=>/^\*?@[\w-]+$/.test(x)))return {...it,k:'icons',list:toks.map(x=>({on:x[0]==='*',icon:x.replace(/^\*?@/,'')}))};
+ let tip='';const pi=t.lastIndexOf(' | ');if(pi>=0){tip=t.slice(pi+3).trim();t=t.slice(0,pi).trim()}
+ let icon='';if(m=t.match(/^@([\w-]+)\s*/)){icon=m[1];t=t.slice(m[0].length)}
+ return {...it,k:'button',icon,text:t,tip}}
+const barItems=text=>String(text??'').split('\n').filter(l=>l.trim()).map(barItem);
+/* desenha uma barra horizontal: itens à esquerda a partir de x0 e os com > encostados na direita */
+function barRow(items,w,h,o){const big=!!o.big,status=!!o.status;
+ const m=it=>{if(it.k==='sep')return 8;if(it.k==='progress')return 108;if(it.k==='text')return 150;if(it.k==='combo')return 120;if(it.k==='icons')return it.list.length*24;
+  if(it.k==='check')return 20+Math.ceil(tw(it.text,FONT))+10;const ib=big||it.big;if(ib&&!status)return Math.max(40,Math.ceil(tw(it.text,FONT))+14);return (it.icon?20:0)+(it.text?Math.ceil(tw(it.text,FONT))+(it.icon?5:0):0)+10};
+ const d=(it,x)=>{let r='';const fg=it.dis?T.dim:FG;
+  if(it.k==='sep'){r+=ln(x+3,5,x+3,h-6,T.border);if(T.bevel)r+=ln(x+4,5,x+4,h-6,T.hi);return r}
+  if(it.k==='progress')return field(x,Math.max(3,h/2-6),100,Math.min(12,h-6))+rf(x+2,Math.max(5,h/2-4),96*it.value/100,Math.min(8,h-10),T.mono?T.dim:T.accent);
+  if(it.k==='text'||it.k==='combo'){const fw=m(it)-4,fh=Math.min(h-8,24);r+=field(x,(h-fh)/2,fw,fh)+tx(x+6,h/2,it.text,{fill:it.k==='combo'?fg:T.dim});if(it.k==='combo')r+=chev(x+fw-10,h/2,7,T.dim);return r}
+  if(it.k==='check')return check(x+3,h/2-7,it.checked)+tx(x+21,h/2,it.text,{fill:fg});
+  if(it.k==='icons'){it.list.forEach((b,k)=>{const bx=x+k*24;if(b.on)r+=rr(bx+1,3,22,h-6,T.sel,'none',T.r);r+=ico(b.icon,bx+4,h/2-8,16,b.on?T.selText:fg)});return r}
+  const bw=m(it)-2;const ib=(big||it.big)&&!status;
+  if(it.on)r+=ib?rr(x,2,bw,h-4,T.sel,T.bevel?'none':T.sel,T.r):T.bevel?rf(x,3,bw,h-6,T.mid)+bev(x,3,bw,h-6,false):rr(x,3,bw,h-6,T.sel,T.mono?T.border:T.sel,T.r);
+  const op=it.dis?{op:.55}:{};
+  if(ib){if(it.icon)r+=ico(it.icon,x+bw/2-12,5,24,fg);if(it.text)r+=tx(x+bw/2,h-11,it.text,{anchor:'middle',fill:fg})}
+  else{if(it.icon)r+=ico(it.icon,x+5,h/2-8,16,fg);if(it.text)r+=tx(x+5+(it.icon?21:0),h/2,it.text,{fill:fg,...op})}
+  return it.dis?`<g opacity=".55">${r}</g>`:r};
+ let s='',x=o.x0||4;for(const it of items.filter(i=>!i.right)){s+=d(it,x);x+=m(it)}
+ x=w-(o.padR||6);for(const it of items.filter(i=>i.right).reverse()){x-=m(it);s+=d(it,x)}return s}
+const check=(x,y,on)=>(T.bevel?rf(x,y,14,14,T.ctrl)+bev(x,y,14,14,false):rr(x+.5,y+.5,13,13,on&&!T.mono?T.accent:T.ctrl,on&&!T.mono?T.accent:T.field,Math.min(T.r,3)))+(on?`<path d="M${x+3} ${y+7}l3 3 5-6" fill="none" stroke="${T.bevel||T.mono?FG:'#fff'}" stroke-width="1.8"/>`:'');
 def('ToolStrip',{cat:'Menus e barras',icon:'xtool',w:400,h:32,dock:'Top',def:{items:'@new\n@open\n@save\n|\n@cut\n@copy\n@paste\n|\n@undo\n@redo\n|\n[Pesquisar...]',style:'Pequeno'},
- desc:'Barra de ferramentas.',
- props:[P('items','Items','list',{cat:'Dados',help:'Um item por linha:\n@icone → botão com ícone · @icone Texto → ícone + texto · Texto → botão de texto\n| ou - → separador · [Texto] → caixa de texto · [v Texto] → combo\n* no início = botão pressionado/ativo\nPara uma barra no estilo do Office (abas e grupos), use a Faixa de opções.'}),P('style','Tamanho','select',{options:['Pequeno','Grande'],cat:'Aparência'})],
+ desc:'Barra de ferramentas. Usa a mesma sintaxe de itens da StatusStrip e da Faixa de opções.',
+ props:[P('items','Items','list',{cat:'Dados',help:BAR_HELP+'\nNa ToolStrip, Texto sozinho é um botão. Para abas e grupos no estilo do Office, use a Faixa de opções.'}),P('style','Tamanho','select',{options:['Pequeno','Grande'],cat:'Aparência'}),P('grip','Alça (⋮) à esquerda','bool',{cat:'Aparência',def:true})],
  render:(c,w,h,p)=>{let s=rf(0,0,w,h,p.backColor||T.strip);if(T.bevel)s+=bev(0,0,w,h,true);else s+=ln(0,h-1,w,h-1,T.mono?T.border:T.grid);
-  const big=p.style==='Grande';
-  [String(p.items??'').split('\n')].forEach(row=>{let r='';
-  for(let i=0;i<3;i++)r+=rf(4,h/2-5+i*4,2,2,T.dim);let x=12;
-  for(const raw of row){let t=raw.trim();if(!t)continue;
-   if(t==='|'||t==='-'){r+=ln(x+3,5,x+3,h-6,T.border);if(T.bevel)r+=ln(x+4,5,x+4,h-6,T.hi);x+=8;continue}
-   let m;if(m=t.match(/^\[(v\s+)?(.*)\]$/)){const fw=m[1]?120:150;r+=field(x,4,fw,h-8)+tx(x+6,h/2,m[2],{fill:m[1]?FG:T.dim});if(m[1])r+=chev(x+fw-10,h/2,7,T.dim);x+=fw+4;continue}
-   let on=false;if(t.startsWith('*')){on=true;t=t.slice(1).trim()}let icon='';if(m=t.match(/^@([\w-]+)\s*/)){icon=m[1];t=t.slice(m[0].length)}
-   if(big){const bw=Math.max(40,Math.ceil(tw(t,FONT))+14);if(on)r+=rr(x,2,bw,h-4,T.sel,T.bevel?'none':T.sel,T.r);if(icon)r+=ico(icon,x+bw/2-12,5,24,FG);if(t)r+=tx(x+bw/2,h-11,t,{anchor:'middle'});x+=bw+2}
-   else{const bw=(icon?20:0)+(t?Math.ceil(tw(t,FONT))+(icon?5:0):0)+10;if(on)r+=T.bevel?rf(x,3,bw,h-6,T.mid)+bev(x,3,bw,h-6,false):rr(x,3,bw,h-6,T.sel,T.mono?T.border:T.sel,T.r);if(icon)r+=ico(icon,x+5,h/2-8,16,FG);if(t)r+=tx(x+5+(icon?21:0),h/2,t);x+=bw+2}}
-  s+=r});
-  return s}});
+  const grip=p.grip!==false;if(grip)for(let i=0;i<3;i++)s+=rf(4,h/2-5+i*4,2,2,T.dim);
+  return s+barRow(barItems(p.items),w,h,{big:p.style==='Grande',x0:grip?12:4})}});
 /* Faixa de opções (estilo Office): abas no topo; cada aba tem grupos com o nome embaixo.
    Itens por indentação: Aba / (2 espaços) Grupo / (4 espaços) item.
    ^ = botão grande (ícone em cima, texto embaixo); botões pequenos se empilham de 3 em 3;
    "@bold @italic" na mesma linha = fileira de botões só de ícone; | = separador; [Texto] e [v Texto] = campo e combo */
 const RB_TAB=26,RB_LBL=18;
-function ribbonParse(items){const tabs=[];const tab=()=>tabs.length?tabs[tabs.length-1]:(tabs.push({text:'Início',groups:[]}),tabs[0]);
+/* opções da faixa: abas (mostrar ou não), nome dos grupos, botões pequenos por coluna e só ícones */
+const rbOpts=p=>({tabs:p.showTabs!==false,labels:p.showLabels!==false,rows:clamp(num(p.rows,3),1,4),only:!!p.iconsOnly});
+function ribbonParse(items,tabs=true){const out=[];const tab=()=>out.length?out[out.length-1]:(out.push({text:'Início',groups:[]}),out[0]);
+ const G=tabs?2:0,I=tabs?4:2;if(!tabs)out.push({text:'',groups:[]});
  for(const raw of String(items??'').split('\n')){if(!raw.trim())continue;const ind=raw.match(/^\s*/)[0].replace(/\t/g,'    ').length;const t=raw.trim();
-  if(ind<2)tabs.push({text:t,groups:[]});else if(ind<4)tab().groups.push({text:t,items:[]});
-  else{const tb=tab();if(!tb.groups.length)tb.groups.push({text:'',items:[]});tb.groups[tb.groups.length-1].items.push(t)}}return tabs}
-function ribbonItem(t){let m;if(t==='|'||t==='-')return{k:'sep'};if(m=t.match(/^\[(v\s+)?(.*)\]$/))return{k:m[1]?'combo':'text',text:m[2]};
- const toks=t.split(/\s+/);if(toks.length>1&&toks.every(x=>/^\*?@[\w-]+$/.test(x)))return{k:'icons',list:toks.map(x=>({on:x[0]==='*',icon:x.replace(/^\*?@/,'')}))};
- let big=false,on=false;for(;;){if(t[0]==='^'){big=true;t=t.slice(1).trim()}else if(t[0]==='*'){on=true;t=t.slice(1).trim()}else break}
- let icon='';if(m=t.match(/^@([\w-]+)\s*/)){icon=m[1];t=t.slice(m[0].length)}return{k:big?'big':'small',icon,text:t,on}}
+  if(tabs&&ind<2)out.push({text:t,groups:[]});else if(ind<I&&ind>=G)tab().groups.push({text:t,items:[]});
+  else{const tb=tab();if(!tb.groups.length)tb.groups.push({text:'',items:[]});tb.groups[tb.groups.length-1].items.push(t)}}return out}
 /* posições (relativas ao controle) dos grupos e itens de uma aba */
-function ribbonLayout(tab,h){const top=RB_TAB+4,ch=Math.max(36,h-RB_TAB-4-RB_LBL),rh=ch/3,els=[],groups=[];let x=6;
+function ribbonLayout(tab,h,o){const top=(o.tabs?RB_TAB:0)+4,lbl=o.labels?RB_LBL:4,ch=Math.max(20,h-top-lbl),nr=o.rows,rh=ch/nr,els=[],groups=[];let x=6;
  for(const g of tab?.groups||[]){const gx=x;x+=4;let col=[],cw=0;
   const flush=()=>{if(!col.length)return;col.forEach((e,k)=>{e.x=x;e.y=top+k*rh;e.h=rh;if(e.k==='small')e.w=cw;els.push(e)});x+=cw+4;col=[];cw=0};
-  for(const raw of g.items){const it=ribbonItem(raw);
+  for(const raw of g.items){const it=barItem(raw);
    if(it.k==='sep'){flush();els.push({k:'sep',x:x+1,y:top,w:1,h:ch});x+=7;continue}
-   if(it.k==='big'){flush();const w=Math.max(44,Math.ceil(tw(it.text,FONT))+12);els.push({...it,x,y:top,w,h:ch});x+=w+4;continue}
-   const w=it.k==='icons'?it.list.length*24:it.k==='text'?140:it.k==='combo'?120:(it.icon?20:0)+(it.text?Math.ceil(tw(it.text,FONT))+(it.icon?4:0):0)+10;
-   col.push({...it,w});cw=Math.max(cw,w);if(col.length===3)flush()}
-  flush();const lw=Math.ceil(tw(g.text,FONT))+16;if(x-gx<lw)x=gx+lw;groups.push({text:g.text,x:gx,w:x-gx+2});x+=6}
+   if(it.big){flush();const w=Math.max(44,Math.ceil(tw(it.text,FONT))+12);els.push({...it,k:'big',x,y:top,w,h:ch});x+=w+4;continue}
+   const k=it.k==='button'?'small':it.k;const only=o.only&&k==='small'&&it.icon;
+   const w=k==='icons'?it.list.length*24:k==='text'?140:k==='combo'?120:k==='progress'?110:k==='check'?Math.ceil(tw(it.text,FONT))+30:only?26:(it.icon?20:0)+(it.text?Math.ceil(tw(it.text,FONT))+(it.icon?4:0):0)+10;
+   col.push({...it,k,only,w});cw=Math.max(cw,w);if(col.length===nr)flush()}
+  flush();const lw=o.labels?Math.ceil(tw(g.text,FONT))+16:0;if(x-gx<lw)x=gx+lw;groups.push({text:g.text,x:gx,w:x-gx+2});x+=6}
  return{groups,els,top,ch}}
 def('Ribbon',{cat:'Menus e barras',icon:'xtool',w:640,h:128,dock:'Top',
- def:{items:'Página Inicial\n  Área de Transferência\n    ^@paste Colar\n    @cut Recortar\n    @copy Copiar\n  Fonte\n    [v Segoe UI]\n    @bold @italic @underline\n  Edição\n    ^@new Novo\n    ^@save Salvar\n    @undo Desfazer\n    @redo Refazer\n    @search Localizar\nInserir\n  Ilustrações\n    ^@image Imagem\n    ^@chart Gráfico\nExibir\n  Mostrar\n    *@grid Grade\n    @zoom Zoom',selectedTab:0},
- desc:'Faixa de opções no estilo do Microsoft Office: abas no topo e, em cada aba, grupos de botões com o nome do grupo embaixo. Clique numa aba (no designer) para ver os grupos dela.',
- props:[P('items','Abas, grupos e botões','list',{cat:'Dados',help:'Organize por recuo (espaços no início da linha):\nAba (sem recuo)\n  Grupo (2 espaços)\n    item (4 espaços)\nItens: ^@icone Texto → botão grande (ícone em cima) · @icone Texto → botão pequeno (empilham de 3 em 3)\n@bold @italic @underline → fileira de botões só de ícone · * no início = ativo\n| → separador · [Texto] → caixa de texto · [v Texto] → combo'}),P('selectedTab','Aba selecionada (índice)','num',{cat:'Comportamento'})],
- render:(c,w,h,p)=>{const tabs=ribbonParse(p.items),sel=clamp(num(p.selectedTab),0,Math.max(0,tabs.length-1));const lc=T.mono?T.border:T.grid;
-  let s=rf(0,0,w,h,p.backColor||T.strip);s+=rr(2.5,RB_TAB+.5,w-5,h-RB_TAB-3,T.ctrl,lc,Math.min(T.r,6));
-  let x=6;tabs.forEach((t,i)=>{const tw0=Math.ceil(tw(t.text,FONT))+20;const on=i===sel;
-   s+=tx(x+10,RB_TAB/2+1,t.text,{fill:on?(T.mono?FG:T.accent):FG,font:{...FONT,b:on}});if(on)s+=rf(x+8,RB_TAB-3,tw0-16,3,T.mono?FG:T.accent);
-   X.hot.push({id:c.id,x:X.ox+x,y:X.oy,w:tw0,h:RB_TAB,preview:'both',fn:()=>{c.p.selectedTab=i}});x+=tw0});
-  const L=ribbonLayout(tabs[sel],h);
-  for(const e of L.els){if(e.k==='sep'){s+=ln(e.x,e.y+2,e.x,e.y+e.h-2,lc);continue}
-   if(e.k==='text'||e.k==='combo'){s+=field(e.x,e.y+2,e.w,e.h-4)+tx(e.x+6,e.y+e.h/2,e.text,{fill:e.k==='combo'?FG:T.dim});if(e.k==='combo')s+=chev(e.x+e.w-10,e.y+e.h/2,7,T.dim);continue}
-   if(e.k==='icons'){e.list.forEach((b,k)=>{const bx=e.x+k*24;if(b.on)s+=rr(bx+1,e.y+1,22,e.h-2,T.sel,'none',T.r);s+=ico(b.icon,bx+4,e.y+e.h/2-8,16,b.on?T.selText:FG)});continue}
-   if(e.on)s+=rr(e.x,e.y+1,e.w,e.h-2,T.sel,'none',T.r);const fg=e.on?T.selText:FG;
-   if(e.k==='big'){if(e.icon)s+=ico(e.icon,e.x+e.w/2-16,e.y+4,32,fg);if(e.text)s+=tx(e.x+e.w/2,e.y+e.h-10,e.text,{anchor:'middle',fill:fg})}
-   else{if(e.icon)s+=ico(e.icon,e.x+4,e.y+e.h/2-8,16,fg);if(e.text)s+=tx(e.x+5+(e.icon?20:0),e.y+e.h/2,e.text,{fill:fg})}}
-  for(const g of L.groups){s+=tx(g.x+g.w/2,h-RB_LBL/2-3,g.text,{anchor:'middle',fill:T.dim});s+=ln(g.x+g.w+2,RB_TAB+6,g.x+g.w+2,h-8,lc)}
+ def:{items:'Página Inicial\n  Área de Transferência\n    ^@paste Colar\n    @cut Recortar\n    @copy Copiar\n  Fonte\n    [v Segoe UI]\n    @bold @italic @underline\n  Edição\n    ^@new Novo\n    ^@save Salvar\n    @undo Desfazer\n    @redo Refazer\n    @search Localizar\nInserir\n  Ilustrações\n    ^@image Imagem\n    ^@chart Gráfico\nExibir\n  Mostrar\n    *@grid Grade\n    @zoom Zoom',selectedTab:0,showTabs:true,showLabels:true,rows:3,iconsOnly:false},
+ desc:'Faixa de opções no estilo do Microsoft Office: abas no topo e, em cada aba, grupos de botões com o nome do grupo embaixo. Sem abas, vira uma barra de grupos com botões em várias linhas.',
+ props:[P('items','Abas, grupos e botões','list',{cat:'Dados',help:'Organize por recuo (espaços no início da linha):\nAba (sem recuo) — só quando "Mostrar abas" está ligado\n  Grupo (2 espaços; sem abas: sem recuo)\n    item (4 espaços; sem abas: 2 espaços)\n'+BAR_HELP+'\nBotões pequenos se empilham na coluna até o número de "Linhas".'}),
+  P('selectedTab','Aba selecionada (índice)','num',{cat:'Comportamento'}),
+  P('showTabs','Mostrar abas','bool',{cat:'Aparência',desc:'Desligado: sem a linha de abas; as linhas sem recuo viram grupos. Bom para uma barra só de ícones em várias linhas.'}),
+  P('showLabels','Mostrar o nome dos grupos','bool',{cat:'Aparência'}),
+  P('rows','Linhas de botões pequenos','select',{options:['1','2','3','4'],cat:'Aparência'}),
+  P('iconsOnly','Só ícones nos botões pequenos','bool',{cat:'Aparência',desc:'O texto vira dica ao passar o mouse.'})],
+ render:(c,w,h,p)=>{const o=rbOpts(p);const tabs=ribbonParse(p.items,o.tabs),sel=o.tabs?clamp(num(p.selectedTab),0,Math.max(0,tabs.length-1)):0;const lc=T.mono?T.border:T.grid;
+  let s=rf(0,0,w,h,p.backColor||T.strip);
+  if(o.tabs){s+=rr(2.5,RB_TAB+.5,w-5,h-RB_TAB-3,T.ctrl,lc,Math.min(T.r,6));
+   let x=6;tabs.forEach((t,i)=>{const tw0=Math.ceil(tw(t.text,FONT))+20;const on=i===sel;
+    s+=tx(x+10,RB_TAB/2+1,t.text,{fill:on?(T.mono?FG:T.accent):FG,font:{...FONT,b:on}});if(on)s+=rf(x+8,RB_TAB-3,tw0-16,3,T.mono?FG:T.accent);
+    X.hot.push({id:c.id,x:X.ox+x,y:X.oy,w:tw0,h:RB_TAB,preview:'both',fn:()=>{c.p.selectedTab=i}});x+=tw0})}
+  else s+=ln(0,h-1,w,h-1,lc);
+  const L=ribbonLayout(tabs[sel],h,o);
+  for(const e of L.els){const fg=e.dis?T.dim:e.on?T.selText:FG;let q='';
+   if(e.k==='sep'){s+=ln(e.x,e.y+2,e.x,e.y+e.h-2,lc);continue}
+   if(e.k==='text'||e.k==='combo'){const fh=Math.min(e.h-4,24);q+=field(e.x,e.y+(e.h-fh)/2,e.w,fh)+tx(e.x+6,e.y+e.h/2,e.text,{fill:e.k==='combo'?FG:T.dim});if(e.k==='combo')q+=chev(e.x+e.w-10,e.y+e.h/2,7,T.dim)}
+   else if(e.k==='check')q+=check(e.x+4,e.y+e.h/2-7,e.checked)+tx(e.x+22,e.y+e.h/2,e.text,{fill:fg});
+   else if(e.k==='progress')q+=field(e.x,e.y+e.h/2-6,e.w-4,12)+rf(e.x+2,e.y+e.h/2-4,(e.w-8)*e.value/100,8,T.mono?T.dim:T.accent);
+   else if(e.k==='icons')e.list.forEach((b,k)=>{const bx=e.x+k*24;if(b.on)q+=rr(bx+1,e.y+1,22,e.h-2,T.sel,'none',T.r);q+=ico(b.icon,bx+4,e.y+e.h/2-8,16,b.on?T.selText:FG)});
+   else{if(e.on)q+=rr(e.x,e.y+1,e.w,e.h-2,T.sel,'none',T.r);
+    if(e.k==='big'){if(e.icon)q+=ico(e.icon,e.x+e.w/2-16,e.y+4,32,fg);if(e.text)q+=tx(e.x+e.w/2,e.y+e.h-10,e.text,{anchor:'middle',fill:fg})}
+    else if(e.only)q+=ico(e.icon,e.x+e.w/2-8,e.y+e.h/2-8,16,fg);
+    else{if(e.icon)q+=ico(e.icon,e.x+4,e.y+e.h/2-8,16,fg);if(e.text)q+=tx(e.x+5+(e.icon?20:0),e.y+e.h/2,e.text,{fill:fg})}}
+   s+=e.dis?`<g opacity=".55">${q}</g>`:q}
+  for(const g of L.groups){if(o.labels)s+=tx(g.x+g.w/2,h-RB_LBL/2-3,g.text,{anchor:'middle',fill:T.dim});s+=ln(g.x+g.w+2,L.top+2,g.x+g.w+2,h-(o.labels?8:4),lc)}
   return s}});
-def('StatusStrip',{cat:'Menus e barras',icon:'xstatus',w:400,h:24,dock:'Bottom',def:{items:'Pronto\n|\nLinha 1, Col 1\n>[progress 60]\n>100%'},desc:'Barra de status.',
- props:[P('items','Items','list',{cat:'Dados',help:'Um item por linha. | = separador. > no início alinha à direita.\n[progress 60] = barra de progresso. @icone Texto = item com ícone.'})],
+def('StatusStrip',{cat:'Menus e barras',icon:'xstatus',w:400,h:24,dock:'Bottom',def:{items:'Pronto\n|\nLinha 1, Col 1\n>[Buscar...]\n>[progress 60]\n>100%'},desc:'Barra de status. Usa a mesma sintaxe de itens da ToolStrip.',
+ props:[P('items','Items','list',{cat:'Dados',help:BAR_HELP+'\nNa StatusStrip, Texto sozinho é um rótulo; use * para um botão alternável.'})],
  render:(c,w,h,p)=>{let s=rf(0,0,w,h,p.backColor||T.status);s+=ln(0,0,w,0,T.bevel?T.hi:T.grid);
-  const L=[],Rr=[];for(const raw of String(p.items??'').split('\n')){let t=raw.trim();if(!t)continue;let right=false;if(t.startsWith('>')){right=true;t=t.slice(1).trim()}(right?Rr:L).push(t)}
-  const item=(t,x,measure)=>{let m;if(t==='|'||t==='-')return measure?7:ln(x+3,4,x+3,h-5,T.border);
-   if(m=t.match(/^\[progress\s+(\d+)\]$/i)){if(measure)return 110;return field(x,5,100,h-10)+rf(x+2,7,96*clamp(+m[1],0,100)/100,h-14,T.mono?T.dim:T.accent)}
-   let icon='';if(m=t.match(/^@([\w-]+)\s*/)){icon=m[1];t=t.slice(m[0].length)}const wd=Math.ceil(tw(t,FONT))+(icon?20:0)+12;if(measure)return wd;
-   return (icon?ico(icon,x+5,h/2-7,14,FG):'')+tx(x+6+(icon?20:0),h/2,t)};
-  let x=4;L.forEach(t=>{s+=item(t,x);x+=item(t,0,true)});x=w-16;[...Rr].reverse().forEach(t=>{x-=item(t,0,true);s+=item(t,x)});
-  for(let i=0;i<3;i++)for(let j=0;j<=i;j++)s+=rf(w-4-j*4,h-4-(2-i)*4,2,2,T.dim);return s}});
+  return s+barRow(barItems(p.items),w,h,{status:true,x0:4,padR:16})+(T.bevel?'':'')}});
 def('ContextMenu',{cat:'Menus e barras',icon:'xctx',w:180,h:130,overflow:true,def:{items:'@cut Recortar | Ctrl+X\n@copy Copiar | Ctrl+C\n@paste Colar | Ctrl+V\n-\n@trash Excluir | Del\n-\nPropriedades',open:''},
  desc:'Menu de contexto (botão direito), mostrado aberto para documentação.',
  props:[P('items','Items','list',{cat:'Dados',help:ITEMS_HELP})],
@@ -798,6 +828,9 @@ const COMMON=[
  P('w','Size Width','num',{cat:'Layout',root:true}),P('h','Size Height','num',{cat:'Layout',root:true}),
  P('dock','Dock','select',{cat:'Layout',root:true,options:['None','Top','Bottom','Left','Right','Fill'],desc:'Encaixa o controle numa borda do contêiner pai, ou preenche o espaço restante (Fill).'}),
  P('backColor','BackColor','color',{cat:'Aparência'}),P('foreColor','ForeColor','color',{cat:'Aparência'}),
+ P('fontMono','Font Monoespaçada','bool',{cat:'Aparência',desc:'Usa a fonte monoespaçada (TextStyle::Monospace no egui).'}),P('underline','Font Sublinhado','bool',{cat:'Aparência'}),P('strike','Font Tachado','bool',{cat:'Aparência'}),
+ P('borderColor','BorderColor','color',{cat:'Aparência',desc:'Cor da borda (bg_stroke dos widgets no egui).'}),P('borderWidth','BorderWidth','num',{cat:'Aparência',desc:'Espessura da borda em pontos. 0 = sem borda.'}),
+ P('radius','CornerRadius','num',{cat:'Aparência',desc:'Arredondamento dos cantos. Vazio = o do tema.'}),P('opacity','Opacity (%)','num',{cat:'Aparência',desc:'Opacidade de 0 a 100 (ui.multiply_opacity no egui).'}),
  P('fontSize','Font Size','num',{cat:'Aparência',desc:'Vazio = herda do contêiner pai (Panel, GroupBox, TableLayout...) ou do Font Size do formulário. Para mudar vários de uma vez, selecione-os com Ctrl+clique e altere aqui.'}),P('bold','Font Bold','bool',{cat:'Aparência'}),P('italic','Font Italic','bool',{cat:'Aparência'}),
  P('enabled','Enabled','bool',{cat:'Comportamento',def:true}),P('visible','Visible','bool',{cat:'Comportamento',def:true,desc:'Invisível aparece translúcido no designer e some na exportação.'}),
  P('tooltip','ToolTip','text',{cat:'Comportamento',desc:'Dica mostrada ao passar o mouse (no modo visualização).'}),
@@ -825,7 +858,7 @@ const pkey=c=>c.parent?c.parent+':'+(c.tab||0):'root';
 const theme=f=>THEMES[(f||form()).theme]||THEMES[PJ.theme]||THEMES.fluent;
 /* fonte efetiva: a do controle, senão a do contêiner pai mais próximo que define uma, senão a do formulário, senão a do tema */
 function inheritedSize(c,f){let q=c;const ids=new Map(f.controls.map(x=>[x.id,x]));for(let n=0;q&&n<50;n++){const v=num(q.p?.fontSize);if(v)return v;q=q.parent?ids.get(q.parent):null}return num(f.fontSize)||0}
-function cfont(c,f=form()){const p=c.p;return {f:T.font,s:inheritedSize(c,f)||T.fs,b:!!p.bold,i:!!p.italic}}
+function cfont(c,f=form()){const p=c.p;return {f:p.fontMono?MONOF:T.font,s:inheritedSize(c,f)||T.fs,b:!!p.bold,i:!!p.italic}}
 function nextName(type,f=form()){const base=type[0].toLowerCase()+type.slice(1);let n=1;while(f.controls.some(c=>c.name===base+n))n++;return base+n}
 function mk(type,x,y,w,h,p={},o={}){const d=C[type];return {id:uid(),type,name:o.name||'',parent:null,tab:0,x,y,w:w??d.w,h:h??d.h,dock:o.dock||d.dock||'None',locked:false,p:{...structuredClone(d.def),...p},kids:o.kids,ktab:o.tab}}
 function newForm(name,title,w,h,chrome='window',kids=[],o={}){const f={id:uid(),name,title,w,h,chrome,theme:o.theme||'',back:'',icon:o.icon||'',notes:o.notes||'',controls:[]};
@@ -909,7 +942,7 @@ function layout(f,o){
   const owner=key==='root'?null:byIdL.get(key.split(':')[0]);
   if(owner&&C[owner.type]?.arrange){const dragging=D&&D.mode==='move'&&D.moved?new Set(D.items.map(i=>i.c.id)):new Set();const ar=C[owner.type].arrange(owner,tableKids(list),a);TCELLS.set(owner.id,ar.grid);for(const id in ar.rects){arr.add(id);if(!dragging.has(id))rect[id]=ar.rects[id]}}
   for(const c of list){const r=rect[c.id]||{x:cl.x+c.x,y:cl.y+c.y,w:c.w,h:effH(c)};L.set(c.id,{...r,pc:cl,clip,key,arr:arr.has(c.id)});order.push(c.id);
-   const cd=C[c.type];if(cd.clients){const cls=cd.clients(c,r);clients.set(c.id,cls);for(const q of cls)lay(c.id+':'+q.tab,q,isect(clip,q))}}}
+   const cd=C[c.type];if(cd.clients){let cls=cd.clients(c,r);if(o.allTabs){if(c.type==='TabControl'&&cls.length)cls=tabGeom(c).tabs.map((_,k)=>({...cls[0],tab:k}));if(c.type==='Expander'&&!cls.length)cls=cd.clients({...c,p:{...c.p,open:true}},r)}clients.set(c.id,cls);for(const q of cls)lay(c.id+':'+q.tab,q,isect(clip,q))}}}
  lay('root',root,root);return {L,clients,order,kids,root,cm}}
 
 /* ================= renderização do formulário ================= */
@@ -932,8 +965,14 @@ function renderForm(f,o={}){
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" class="root" width="${W*(o.scale||1)}" height="${H*(o.scale||1)}" viewBox="0 0 ${W} ${H}" font-family='${T.font}'>${s}</svg>`;
  return {svg,lay,W,H,hot:X.hot}}
 function renderCtrl(c,r){const d=C[c.type],p=c.p;FONT=cfont(c,LAYF||form());FG=p.enabled===false?T.dim:(p.foreColor||T.text);X.ox=r.x;X.oy=r.y;
+ const T0=T,bw=num(p.borderWidth),rad=num(p.radius);
+ if(p.borderColor||rad||p.radius==='0'||p.radius===0)T={...T,...(p.borderColor?{border:p.borderColor,field:p.borderColor,frame:p.borderColor}:{}),...((rad||p.radius==='0'||p.radius===0)?{r:rad||0}:{})};
+ if(p.borderWidth!==undefined&&p.borderWidth!==''&&!isNaN(bw)){SW=bw;if(!bw)T={...T,border:'none',field:'none'}}
+ DECO=[p.underline?'underline':'',p.strike?'line-through':''].filter(Boolean).join(' ');
  let body='';try{body=d.render(c,r.w,r.h,p)}catch(e){console.error(e);body=rr(0,0,r.w,r.h,'none','red')}
- const op=p.visible===false?' opacity="0.35"':p.enabled===false&&!T.bevel?' opacity="0.75"':'';
+ T=T0;SW=1;DECO='';
+ const ov=num(p.opacity),oo=(p.opacity!==undefined&&p.opacity!=='')?Math.max(0,Math.min(100,ov||0))/100:1;
+ const op=p.visible===false?` opacity="${R1(.35*oo)}"`:p.enabled===false&&!T.bevel?` opacity="${R1(.75*oo)}"`:oo<1?` opacity="${oo}"`:'';
  const tip=X.exporting?'':`<title>${esc(c.name)} (${c.type})</title>`;
  return `<svg x="${R1(r.x)}" y="${R1(r.y)}" width="${R1(Math.max(0,r.w))}" height="${R1(Math.max(0,r.h))}" overflow="${d.overflow?'visible':'hidden'}"${op}>${body}</svg>`}
 function renderChrome(f,W,H,cm){const t=T;FONT={f:t.font,s:t.fs};FG=t.text;let s='';const title=f.title||f.name;
@@ -1058,7 +1097,7 @@ function onUp(e){if(!D)return;const f=form();const d=D;D=null;try{stage.releaseP
   if(def.preset){setTool(null);formPresetDialog(tg,r.w<8&&r.h<8?null:{x:sg(r.x-cl.x),y:sg(r.y-cl.y),w:sg(r.w),h:sg(r.h)},d.start);return}
   beginChange();
   let w=r.w,h=r.h;if(w<8&&h<8){w=def.w;h=def.h}
-  const c=mk(d.type,sg(r.x-cl.x),sg(r.y-cl.y),Math.max(4,sg(w)||w),Math.max(4,sg(h)||h));c.name=nextName(d.type);if(tg){c.parent=tg.id;c.tab=tg.tab}delete c.kids;delete c.ktab;
+  const c=mk(d.type,sg(r.x-cl.x),sg(r.y-cl.y),Math.max(4,sg(w)||w),Math.max(4,sg(h)||h));c.name=nextName(d.type);if(tg){c.parent=tg.id;c.tab=tg.tab;fitIn(c,cl)}delete c.kids;delete c.ktab;
   if(c.dock!=='None'){if(c.dock==='Top'||c.dock==='Bottom')c.h=def.h;else c.w=def.w}
   f.controls.push(c);tableReorder(c,d.start);S.sel=[c.id];if(!e.shiftKey)setTool(null);changed();return}
  if(d.mode==='band'){const r=normR(d.start,d.cur);if(r.w>3||r.h>3){const ids=LAY.order.filter(id=>{const q=LAY.L.get(id);return q.x>=r.x&&q.y>=r.y&&q.x+q.w<=r.x+r.w&&q.y+q.h<=r.y+r.h});const top=ids.filter(id=>{let p=byId(id).parent;while(p){if(ids.includes(p))return false;p=byId(p)?.parent}return true});S.sel=d.add?[...new Set([...S.sel,...top])]:top}
@@ -1079,11 +1118,13 @@ stage.addEventListener('contextmenu',e=>{e.preventDefault();if(S.preview)return;
 /* arrastar da caixa de ferramentas */
 stage.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('text/x-ctrl')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
 stage.addEventListener('drop',e=>{const type=e.dataTransfer.getData('text/x-ctrl');if(!type||!C[type])return;e.preventDefault();const pt=evPt(e);addControl(type,pt)});
+/* controle novo dentro de um contêiner: cabe na área dele (as partes de fora seriam cortadas) */
+function fitIn(c,cl){if(!cl)return;const W=Math.floor(cl.w),H=Math.floor(cl.h);if(W<16||H<16)return;if(c.x+c.w>W)c.x=Math.max(0,W-c.w);if(c.w>W-c.x)c.w=Math.max(16,W-c.x);if(c.y+c.h>H)c.y=Math.max(0,H-c.h);if(c.h>H-c.y)c.h=Math.max(16,H-c.y)}
 function addControl(type,pt){const f=form();const def=C[type];let tg=null,cl=LAY.root;if(pt){tg=containerAt(pt,[]);if(tg)cl=tg.client}
  if(def.preset){setTool(null);formPresetDialog(tg,null,pt);return}
  beginChange();
  let x,y;if(pt){x=sg(pt.x-cl.x-def.w/2);y=sg(pt.y-cl.y-def.h/2)}else{const n=f.controls.filter(c=>!c.parent).length;x=sg(16+(n%10)*16);y=sg(16+(n%10)*16)}
- const c=mk(type,Math.max(0,x),Math.max(0,y));c.name=nextName(type);delete c.kids;delete c.ktab;if(tg){c.parent=tg.id;c.tab=tg.tab}f.controls.push(c);if(pt)tableReorder(c,pt);S.sel=[c.id];setTool(null);changed();toast(`${type} adicionado: ${c.name}`,1400)}
+ const c=mk(type,Math.max(0,x),Math.max(0,y));c.name=nextName(type);delete c.kids;delete c.ktab;if(tg){c.parent=tg.id;c.tab=tg.tab;fitIn(c,cl)}f.controls.push(c);if(pt)tableReorder(c,pt);S.sel=[c.id];setTool(null);changed();toast(`${type} adicionado: ${c.name}`,1400)}
 
 /* ================= "Formulário": TableLayout com rótulo + campo por linha ================= */
 const FIELD_KINDS={'texto':['TextBox',{}],'texto longo':['TextBox',{multiline:true},70],'senha':['TextBox',{password:true}],'lista':['ComboBox',{}],'número':['NumericUpDown',{text:'0'}],'numero':['NumericUpDown',{text:'0'}],'data':['DateTimePicker',{}],'sim/não':['CheckBox',{text:''}],'sim/nao':['CheckBox',{text:''}]};
@@ -1164,7 +1205,7 @@ const CMD={
  newProject:()=>modal('Novo projeto','Começar um projeto novo? O atual continua salvo neste navegador até você salvar outro por cima. Salve o atual em arquivo antes, se quiser guardá-lo.',[['Cancelar'],['Novo projeto vazio',()=>{beginChange();if(typeof clDetach==='function')clDetach();PJ={version:1,name:'Novo projeto',theme:PJ.theme,gridSize:8,forms:[TPL.blank()]};PJ.forms[0].name='Form1';S.formId=PJ.forms[0].id;S.sel=[];renderAll();persist()}],['Projeto de exemplo',()=>{beginChange();if(typeof clDetach==='function')clDetach();defaultProject();S.formId=PJ.forms[0].id;S.sel=[];renderAll();persist()},true]]),
  open:()=>$('#fileOpen').click(),save:()=>saveFile((PJ.name||'projeto').replace(/[^\w-]+/g,'_')+'.json',JSON.stringify(PJ,null,1)),
  newForm:newFormDialog,dupForm,delForm:()=>delForm(),renameForm:()=>{S.sel=[];renderAll();setTimeout(()=>$('#props [data-k="name"]')?.focus(),20)},
- export:exportDialog,spec:specDialog,egui:()=>eguiDialog(),copyImg:()=>copyImage(form()),
+ export:exportDialog,spec:specDialog,egui:()=>eguiDialog(),html:()=>htmlDialog(),copyImg:()=>copyImage(form()),
  undo,redo,cut:()=>{if(copySel())delSel()},copy:()=>{if(copySel())toast('Copiado')},paste:()=>paste(),dup:()=>{if(copySel())paste(16)},del:delSel,
  selAll:()=>{S.sel=form().controls.filter(c=>!c.parent).map(c=>c.id);renderAll()},selForm:()=>{S.sel=[];renderAll()},
  selParent:()=>{const c=byId(S.sel[0]);S.sel=c&&c.parent?[c.parent]:[];renderAll()},
@@ -1180,7 +1221,7 @@ for(const k of Object.keys(THEMES))CMD['theme_'+k]=()=>{beginChange();PJ.theme=k
 
 /* ================= menus da IDE ================= */
 const MENUS=[
- ['Arquivo',[['Nova interface (egui ou ratatui)...','newProject'],['Abrir projeto...','open','Ctrl+O'],['Salvar projeto (.json)','save','Ctrl+S'],'-',['Novo formulário...','newForm','Ctrl+M'],['Duplicar formulário','dupForm'],['Renomear formulário','renameForm'],['Excluir formulário','delForm'],'-',['Exportar imagem (PNG/JPEG/SVG)...','export','Ctrl+E'],['Copiar imagem do formulário','copyImg','Ctrl+Shift+C'],['Especificação (Markdown)...','spec','Ctrl+Shift+E'],['Gerar código egui (Rust)...','egui','Ctrl+G']]],
+ ['Arquivo',[['Nova interface (egui ou ratatui)...','newProject'],['Abrir projeto...','open','Ctrl+O'],['Salvar projeto (.json)','save','Ctrl+S'],'-',['Novo formulário...','newForm','Ctrl+M'],['Duplicar formulário','dupForm'],['Renomear formulário','renameForm'],['Excluir formulário','delForm'],'-',['Exportar imagem (PNG/JPEG/SVG)...','export','Ctrl+E'],['Copiar imagem do formulário','copyImg','Ctrl+Shift+C'],['Especificação (Markdown)...','spec','Ctrl+Shift+E'],['Gerar código egui (Rust)...','egui','Ctrl+G'],['Gerar site (HTML + Bootstrap)...','html']]],
  ['Editar',[['Desfazer','undo','Ctrl+Z'],['Refazer','redo','Ctrl+Y'],'-',['Recortar','cut','Ctrl+X'],['Copiar','copy','Ctrl+C'],['Colar','paste','Ctrl+V'],['Duplicar','dup','Ctrl+D'],['Excluir','del','Del'],'-',['Selecionar tudo','selAll','Ctrl+A'],['Selecionar contêiner pai','selParent','Esc'],'-',['Editar texto','editText','F2'],['Editar itens...','editItems'],['Bloquear / desbloquear','lock','Ctrl+L']]],
  ['Exibir',[['Grade','grid','',()=>S.grid],['Ajustar à grade','snap','',()=>S.snap],['Linhas de alinhamento','guides','',()=>S.guides],'-',['Aumentar zoom','zin','Ctrl++'],['Diminuir zoom','zout','Ctrl+-'],['Zoom 100%','z100','Ctrl+0'],['Ajustar à janela','zfit'],'-',['Modo visualização','preview','F5',()=>S.preview]]],
  ['Formatar',[['Alinhar à esquerda','alL'],['Centralizar horizontalmente','alC'],['Alinhar à direita','alR'],['Alinhar ao topo','alT'],['Centralizar verticalmente','alM'],['Alinhar à base','alB'],'-',['Mesma largura','sameW'],['Mesma altura','sameH'],['Mesmo tamanho','sameS'],'-',['Distribuir na horizontal','distH'],['Distribuir na vertical','distV'],'-',['Centralizar no contêiner (horizontal)','centerH'],['Centralizar no contêiner (vertical)','centerV'],'-',['Trazer para a frente','front'],['Enviar para trás','back']]],
@@ -1507,7 +1548,7 @@ function genForm(f,used){
  const radioGroups=new Map();
  const out=[];const E=(i,s)=>out.push('    '.repeat(i)+s);
  const cmt=(i,label,text)=>{if(!text)return;String(text).split('\n').forEach((l,k)=>E(i,`// ${k?'  ':label}${l}`))};
- const rtx=(c,text)=>{const p=c.p;let s=`egui::RichText::new(${rs(text)})`;const fs=inheritedSize(c,f);if(fs&&fs!==T.fs)s+=`.size(${fl(fs)})`;if(p.bold)s+='.strong()';if(p.italic)s+='.italics()';const fc=col32(p.foreColor);if(fc)s+=`.color(${fc})`;return s};
+ const rtx=(c,text)=>{const p=c.p;let s=`egui::RichText::new(${rs(text)})`;const fs=inheritedSize(c,f);if(fs&&fs!==T.fs)s+=`.size(${fl(fs)})`;if(p.bold)s+='.strong()';if(p.italic)s+='.italics()';if(p.fontMono)s+='.monospace()';if(p.underline)s+='.underline()';if(p.strike)s+='.strikethrough()';const fc=col32(p.foreColor);if(fc)s+=`.color(${fc})`;return s};
  const DP={MenuStrip:0,ToolStrip:1,StatusStrip:1};
  function children(key,cv,ind){
   const list=(kids.get(key)||[]).filter(c=>!C[c.type].annot);
@@ -1527,10 +1568,34 @@ function genForm(f,used){
   if(it.chk!==undefined){const fv=field(prefix+'_'+stripAmp(it.text),'bool',String(!!it.chk));E(ind,`ui.checkbox(&mut ${fv}, ${rs(t)});`);return}
   let b=`egui::Button::new(${rs(t)})`;if(it.key)b+=`.shortcut_text(${rs(it.key)})`;
   E(ind,`if ui.add_enabled(${it.dis?'false':'true'}, ${b}).clicked() {`);E(ind+1,`// TODO: ação do menu "${stripAmp(it.text).replace(/"/g,"'")}"`);E(ind+1,'ui.close_menu();');E(ind,'}')})}
+ /* um item de barra (sintaxe comum) como widget egui; st = barra de status (Texto sozinho é rótulo) */
+ const barCode=(it,j,key,st)=>{const en=!it.dis;const add=w=>en?`ui.add(${w})`:`ui.add_enabled(false, ${w})`;const tip=it.tip?`.on_hover_text(${rs(it.tip)})`:'';
+  if(it.k==='sep'){E(j,'ui.separator();');return}
+  if(it.k==='progress'){E(j,`ui.add(egui::ProgressBar::new(${fl(it.value/100)}).desired_width(100.0).show_percentage());`);return}
+  if(it.k==='combo'){E(j,`egui::ComboBox::from_id_salt(${rs(key)}).selected_text(${rs(it.text)}).width(110.0).show_ui(ui, |ui| {`);E(j+1,'// TODO: opções');E(j,'});');return}
+  if(it.k==='text'){const fv=field(key+'_texto','String','String::new()');E(j,`${add(`egui::TextEdit::singleline(&mut ${fv}).hint_text(${rs(it.text)}).desired_width(140.0)`)};`);return}
+  if(it.k==='check'){const fv=field(key+'_'+snake(it.text||'marcado'),'bool',it.checked?'true':'false');E(j,`${add(`egui::Checkbox::new(&mut ${fv}, ${rs(it.text)})`)}${tip};`);return}
+  if(it.k==='icons'){it.list.forEach((b,n)=>barCode({k:'button',icon:b.icon,text:'',on:b.on,dis:it.dis,tip:''},j,key+'_'+n,false));return}
+  const label=emo(it.icon,it.text);const img=xicon(it.icon)?`${iconImg(it.icon,used)}.fit_to_exact_size(egui::vec2(16.0, 16.0))`:'';
+  const hover=tip||(!it.text&&it.icon?`.on_hover_text(${rs(xicon(it.icon)?iconLabel(it.icon):it.icon)})`:'');
+  if(st&&!it.on){if(img)E(j,`ui.add(${img});`);E(j,`${add(`egui::Label::new(${rs(img?it.text:label)})`)}${hover};`);return}
+  if(it.on){const fv=field(key+'_'+snake(it.text||it.icon||'ativo'),'bool','true');const w=img?(it.text?`egui::Button::image_and_text(${img}, ${rs(it.text)}).selected(${fv})`:`egui::Button::image(${img}).selected(${fv})`):`egui::SelectableLabel::new(${fv}, ${rs(label)})`;
+   E(j,`if ${add(w)}${hover}.clicked() {`);E(j+1,`${fv} = !${fv};`);E(j,'}');return}
+  const w=img?(it.text?`egui::Button::image_and_text(${img}, ${rs(it.text)})`:`egui::Button::image(${img})`):`egui::Button::new(${rs(label)})`;
+  E(j,`if ${add(w)}${hover}.clicked() {`);E(j+1,`// TODO: ${(it.text||it.icon).replace(/\n/g,' ')}`);E(j,'}')};
  function ctrl(c,r,ind){const p=c.p,id=snake(c.name);FONT=cfont(c,f);
   E(ind,`// ${c.name} (${c.type})`);cmt(ind,'Interação: ',p.notes);
   if(p.visible===false){E(ind,'// Visible = false: não desenhado.');return}
   let i=ind;if(p.enabled===false){E(i,'ui.add_enabled_ui(false, |ui| {');i++}
+  const bcol=col32(p.borderColor),bwv=(p.borderWidth!==undefined&&p.borderWidth!=='')?num(p.borderWidth):null,radv=(p.radius!==undefined&&p.radius!=='')?num(p.radius):null,opv=(p.opacity!==undefined&&p.opacity!=='')?Math.max(0,Math.min(100,num(p.opacity)))/100:null;
+  const styled=!!(bcol||bwv!==null||radv!==null||p.fontMono||(opv!==null&&opv<1));
+  if(styled){E(i,'ui.scope(|ui| {');i++;
+   if(opv!==null&&opv<1)E(i,`ui.multiply_opacity(${fl(opv)});`);
+   if(p.fontMono)E(i,'ui.style_mut().override_text_style = Some(egui::TextStyle::Monospace);');
+   if(bcol||bwv!==null||radv!==null){E(i,'let v = ui.visuals_mut();');E(i,'for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active] {');
+    if(bcol||bwv!==null)E(i+1,`w.bg_stroke = egui::Stroke::new(${fl(bwv??1)}, ${bcol||'w.bg_stroke.color'});`);
+    if(radv!==null)E(i+1,`w.corner_radius = egui::CornerRadius::same(${Math.round(radv)});`);
+    E(i,'}')}}
   const tip=p.tooltip?`.on_hover_text(${rs(p.tooltip)})`:'';
   const clicked=(expr)=>{if(p.notes||c.type==='Button'||c.type==='LinkLabel'){E(i,`if ${expr}${tip}.clicked() {`);E(i+1,`// TODO: ${(p.notes||'ação de '+c.name).split('\n')[0]}`);E(i,'}')}else E(i,`${expr}${tip};`)};
   const lay=(al,mid)=>al==='Centro'?'egui::Layout::centered_and_justified(egui::Direction::TopDown)':al==='Direita'?(mid?'egui::Layout::right_to_left(egui::Align::Center)':'egui::Layout::top_down(egui::Align::Max)'):(mid?'egui::Layout::left_to_right(egui::Align::Center)':'egui::Layout::top_down(egui::Align::Min)');
@@ -1604,41 +1669,39 @@ function genForm(f,used){
    if(p.border==='Simples'){E(i,`ui.painter().rect_stroke(${c1}, 0.0, stroke(ui), egui::StrokeKind::Inside);`);E(i,`ui.painter().rect_stroke(${c2}, 0.0, stroke(ui), egui::StrokeKind::Inside);`)}
    [[0,c1],[1,c2]].forEach(([k,cv])=>{if(kids.has(c.id+':'+k)){E(i,`clip(ui, ${cv}, |ui| {`);children(c.id+':'+k,cv,i+1);E(i,'});')}});break}
   case 'MenuStrip':E(i,`ui.painter().rect_filled(${r}, 0.0, ui.visuals().faint_bg_color);`);E(i,`at(ui, ${r}, |ui| {`);E(i+1,'egui::menu::bar(ui, |ui| {');parseTree(p.items).forEach((it,k)=>{if(it.sep)return;E(i+2,`ui.menu_button(${rs(emo(it.icon,stripAmp(it.text)))}, |ui| {`);if(it.kids.length)menuItems(it.kids,i+3,id+'_'+k);else E(i+3,`// TODO: menu "${stripAmp(it.text)}" sem itens`);E(i+2,'});')});E(i+1,'});');E(i,'});');break;
-  case 'Ribbon':{used.ribbon=true;const tabs=ribbonParse(p.items);const fv=field(c.name+'_aba','usize',String(clamp(num(p.selectedTab),0,Math.max(0,tabs.length-1))));
+  case 'Ribbon':{used.ribbon=true;const o=rbOpts(p);const tabs=ribbonParse(p.items,o.tabs);
    const R=(x,y,w,h)=>`egui::Rect::from_min_size(${r}.min + egui::vec2(${fl(x)}, ${fl(y)}), egui::vec2(${fl(w)}, ${fl(h)}))`;
-   E(i,`// Faixa de opções (estilo Office): abas em ${fv}; cada aba desenha os seus grupos.`);
    E(i,`ui.painter().rect_filled(${r}, 0.0, ui.visuals().faint_bg_color);`);
-   E(i,`ui.painter().rect_filled(egui::Rect::from_min_max(${r}.min + egui::vec2(2.0, ${fl(RB_TAB)}), ${r}.max - egui::vec2(2.0, 2.0)), 6.0, ui.visuals().panel_fill);`);
-   E(i,`ui.painter().rect_stroke(egui::Rect::from_min_max(${r}.min + egui::vec2(2.0, ${fl(RB_TAB)}), ${r}.max - egui::vec2(2.0, 2.0)), 6.0, stroke(ui), egui::StrokeKind::Inside);`);
-   E(i,`at(ui, ${R(6,0,c.w-12,RB_TAB)}, |ui| ui.horizontal_centered(|ui| {`);tabs.forEach((t,k)=>E(i+1,`ui.selectable_value(&mut ${fv}, ${k}, ${rs(t.text)});`));E(i,'}));');
-   const btn=(j,e,icon,text,grande,key)=>{const tog=e.on?field(id+'_'+snake(text||icon||'b')+'_'+key,'bool','true'):'';
-    const img=xicon(icon)?`Some(${iconImg(icon,used)})`:'None';const sym=xicon(icon)?'':(icon?(EMO[icon]||''):'');
-    E(j,`if botao_faixa(ui, ${R(e.x,e.y,e.w,e.h)}, ${img}, ${rs(sym)}, ${rs(text)}, ${grande}, ${tog||'false'})${!text&&icon?`.on_hover_text(${rs(xicon(icon)?iconLabel(icon):icon)})`:''}.clicked() {`);
-    E(j+1,tog?`${tog} = !${tog};`:`// TODO: ${text||icon}`);E(j,'}')};
-   const tv=uniq(rnames,'aba_'+id);E(i,`let ${tv} = ${fv};`);E(i,`match ${tv} {`);
-   tabs.forEach((t,k)=>{const L=ribbonLayout(t,c.h);E(i+1,`${k} => {`);E(i+2,`// Aba "${t.text}"`);const j=i+2;
+   let fv='';if(o.tabs){fv=field(c.name+'_aba','usize',String(clamp(num(p.selectedTab),0,Math.max(0,tabs.length-1))));
+    E(i,`// Faixa de opções (estilo Office): abas em ${fv}; cada aba desenha os seus grupos.`);
+    E(i,`ui.painter().rect_filled(egui::Rect::from_min_max(${r}.min + egui::vec2(2.0, ${fl(RB_TAB)}), ${r}.max - egui::vec2(2.0, 2.0)), 6.0, ui.visuals().panel_fill);`);
+    E(i,`ui.painter().rect_stroke(egui::Rect::from_min_max(${r}.min + egui::vec2(2.0, ${fl(RB_TAB)}), ${r}.max - egui::vec2(2.0, 2.0)), 6.0, stroke(ui), egui::StrokeKind::Inside);`);
+    E(i,`at(ui, ${R(6,0,c.w-12,RB_TAB)}, |ui| ui.horizontal_centered(|ui| {`);tabs.forEach((t,k)=>E(i+1,`ui.selectable_value(&mut ${fv}, ${k}, ${rs(t.text)});`));E(i,'}));')}
+   else E(i,`// Barra de grupos (faixa de opções sem abas)`);
+   const btn=(j,e,icon,text,grande,key,only)=>{const tog=e.on?field(id+'_'+snake(text||icon||'b')+'_'+key,'bool','true'):'';
+    const img=xicon(icon)?`Some(${iconImg(icon,used)})`:'None';const sym=xicon(icon)?'':(icon?(EMO[icon]||''):'');const tipT=e.tip||(only||!text?(xicon(icon)?iconLabel(icon):text||icon):'');
+    const call=`botao_faixa(ui, ${R(e.x,e.y,e.w,e.h)}, ${img}, ${rs(sym)}, ${rs(only?'':text)}, ${grande}, ${tog||'false'})${tipT?`.on_hover_text(${rs(tipT)})`:''}`;
+    if(e.dis){E(j,`ui.add_enabled_ui(false, |ui| {`);E(j+1,`${call};`);E(j,'});');return}
+    E(j,`if ${call}.clicked() {`);E(j+1,tog?`${tog} = !${tog};`:`// TODO: ${text||icon}`);E(j,'}')};
+   const tabBody=(t,k,j)=>{const L=ribbonLayout(t,c.h,o);
     L.els.forEach((e,q)=>{const key=k+'_'+q;
      if(e.k==='sep'){E(j,`ui.painter().vline(${r}.left() + ${fl(e.x)}, (${r}.top() + ${fl(e.y+2)})..=(${r}.top() + ${fl(e.y+e.h-2)}), stroke(ui));`);return}
      if(e.k==='text'){const f=field(id+'_texto_'+key,'String','String::new()');E(j,`ui.put(${R(e.x,e.y+2,e.w,e.h-4)}, egui::TextEdit::singleline(&mut ${f}).hint_text(${rs(e.text)}));`);return}
      if(e.k==='combo'){E(j,`at(ui, ${R(e.x,e.y,e.w,e.h)}, |ui| egui::ComboBox::from_id_salt(${rs(id+'_'+key)}).selected_text(${rs(e.text)}).width(${fl(e.w-8)}).show_ui(ui, |ui| {`);E(j+1,'// TODO: opções');E(j,'}));');return}
-     if(e.k==='icons'){e.list.forEach((b,n)=>btn(j,{x:e.x+n*24,y:e.y,w:24,h:e.h,on:b.on},b.icon,'',false,key+'_'+n));return}
-     btn(j,e,e.icon,e.text,e.k==='big',key)});
-    L.groups.forEach(g=>{E(j,`ui.painter().text(egui::pos2(${r}.left() + ${fl(g.x+g.w/2)}, ${r}.bottom() - ${fl(RB_LBL/2+3)}), egui::Align2::CENTER_CENTER, ${rs(g.text)}, egui::FontId::proportional(12.0), ui.visuals().weak_text_color());`);
-     E(j,`ui.painter().vline(${r}.left() + ${fl(g.x+g.w+2)}, (${r}.top() + ${fl(RB_TAB+6)})..=(${r}.bottom() - 8.0), stroke(ui));`)});
-    E(i+1,'}')});E(i+1,'_ => {}');E(i,'}');break}
-  case 'ToolStrip':case 'StatusStrip':{const st=c.type==='StatusStrip';E(i,`ui.painter().rect_filled(${r}, 0.0, ui.visuals().faint_bg_color);`);[String(p.items??'').split('\n')].forEach((rowItems,ri)=>{
+     if(e.k==='check'){const f=field(id+'_'+snake(e.text||'marcado')+'_'+key,'bool',e.checked?'true':'false');E(j,`ui.put(${R(e.x,e.y,e.w,e.h)}, egui::Checkbox::new(&mut ${f}, ${rs(e.text)}));`);return}
+     if(e.k==='progress'){E(j,`ui.put(${R(e.x,e.y+e.h/2-7,e.w-4,14)}, egui::ProgressBar::new(${fl(e.value/100)}));`);return}
+     if(e.k==='icons'){e.list.forEach((b,n)=>btn(j,{x:e.x+n*24,y:e.y,w:24,h:e.h,on:b.on,dis:e.dis},b.icon,'',false,key+'_'+n,true));return}
+     btn(j,e,e.icon,e.text,e.k==='big',key,e.only)});
+    L.groups.forEach(g=>{if(o.labels)E(j,`ui.painter().text(egui::pos2(${r}.left() + ${fl(g.x+g.w/2)}, ${r}.bottom() - ${fl(RB_LBL/2+3)}), egui::Align2::CENTER_CENTER, ${rs(g.text)}, egui::FontId::proportional(12.0), ui.visuals().weak_text_color());`);
+     E(j,`ui.painter().vline(${r}.left() + ${fl(g.x+g.w+2)}, (${r}.top() + ${fl(L.top+2)})..=(${r}.bottom() - ${o.labels?'8.0':'4.0'}), stroke(ui));`)})};
+   if(!o.tabs){tabBody(tabs[0],0,i);break}
+   const tv=uniq(rnames,'aba_'+id);E(i,`let ${tv} = ${fv};`);E(i,`match ${tv} {`);
+   tabs.forEach((t,k)=>{E(i+1,`${k} => {`);E(i+2,`// Aba "${t.text}"`);tabBody(t,k,i+2);E(i+1,'}')});E(i+1,'_ => {}');E(i,'}');break}
+  case 'ToolStrip':case 'StatusStrip':{const st=c.type==='StatusStrip';E(i,`ui.painter().rect_filled(${r}, 0.0, ui.visuals().faint_bg_color);`);
+   const its=barItems(p.items);const L2=its.filter(x=>!x.right),R2=its.filter(x=>x.right);
    E(i,`at(ui, ${r}, |ui| ui.horizontal_centered(|ui| {`);E(i+1,'ui.add_space(4.0);');
-   const L2=[],R2=[];rowItems.forEach(raw=>{let t=raw.trim();if(!t)return;if(st&&t.startsWith('>'))R2.push(t.slice(1).trim());else L2.push(t)});
-   const item=(t,j,k)=>{let m;if(t==='|'||t==='-'){E(j,'ui.separator();');return}
-    if(m=t.match(/^\[progress\s+(\d+)\]$/i)){E(j,`ui.add(egui::ProgressBar::new(${fl(clamp(+m[1],0,100)/100)}).desired_width(100.0));`);return}
-    if(m=t.match(/^\[v\s+(.*)\]$/)){E(j,`egui::ComboBox::from_id_salt(${rs(id+'_'+k)}).selected_text(${rs(m[1])}).width(110.0).show_ui(ui, |ui| {`);E(j+1,'// TODO: opções');E(j,'});');return}
-    if(m=t.match(/^\[(.*)\]$/)){const fv=field(id+'_texto_'+k,'String','String::new()');E(j,`ui.add(egui::TextEdit::singleline(&mut ${fv}).hint_text(${rs(m[1])}).desired_width(150.0));`);return}
-    let on=false;if(t.startsWith('*')){on=true;t=t.slice(1).trim()}let icon='';if(m=t.match(/^@([\w-]+)\s*/)){icon=m[1];t=t.slice(m[0].length)}const label=emo(icon,t);
-    if(st){E(j,`ui.label(${rs(label)});`);return}
-    if(on){const fv=field(id+'_'+(t||icon),'bool','true');E(j,`ui.toggle_value(&mut ${fv}, ${rs(label)});`);return}
-    const btn=xicon(icon)?`ui.add(egui::Button::image_and_text(${iconImg(icon,used)}.fit_to_exact_size(egui::vec2(16.0, 16.0)), ${rs(t)}))`:`ui.button(${rs(label)})`;E(j,`if ${btn}${!t&&icon?`.on_hover_text(${rs(xicon(icon)?iconLabel(icon):icon)})`:''}.clicked() {`);E(j+1,`// TODO: ${t||icon}`);E(j,'}')};
-   L2.forEach((t,k)=>item(t,i+1,ri+'_'+k));if(R2.length){E(i+1,'ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {');E(i+2,'ui.add_space(8.0);');[...R2].reverse().forEach((t,k)=>item(t,i+2,'r'+k));E(i+1,'});')}
-   E(i,'}));')});break}
+   L2.forEach((t,k)=>barCode(t,i+1,id+'_'+k,st));if(R2.length){E(i+1,'ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {');E(i+2,'ui.add_space(8.0);');[...R2].reverse().forEach((t,k)=>barCode(t,i+2,id+'_d'+k,st));E(i+1,'});')}
+   E(i,'}));');break}
   case 'ContextMenu':{const mn=uniq(new Set(methods.map(m=>m.n)),'menu_'+id);const body=[];const save=out.length;menuItems(parseTree(p.items),2,id);const lines_=out.splice(save);methods.push({n:mn,lines:lines_});
    E(i,`// Menu de contexto: anexe a um controle com  resposta.context_menu(|ui| self.${mn}(ui));`);break}
   case 'NavigationView':{const its=items().filter(o=>!o.sep);const fv=field(c.name,'usize',String(Math.max(0,its.findIndex(o=>o.sel))));E(i,`ui.painter().rect_filled(${r}, 0.0, ${bg||'ui.visuals().faint_bg_color'});`);
@@ -1669,6 +1732,7 @@ function genForm(f,used){
   case 'TableLayout':{if(bg)E(i,`ui.painter().rect_filled(${r}, 0.0, ${bg});`);if(p.border==='Simples')E(i,`ui.painter().rect_stroke(${r}, 0.0, stroke(ui), egui::StrokeKind::Inside);`);
    const cv=uniq(rnames,'c_'+id);E(i,`let ${cv} = ${r};`);if(kids.has(c.id+':0')){E(i,`clip(ui, ${cv}, |ui| {`);children(c.id+':0',cv,i+1);E(i,'});')}break}
   default:E(i,`// ${c.type}: sem equivalente direto em egui.`)}
+  if(styled)E(p.enabled===false?ind+1:ind,'});');
   if(p.enabled===false)E(ind,'});')}
  const pv=col32(f.back);
  E(1,'pub fn ui(&mut self, ctx: &egui::Context) {');E(2,`ctx.set_visuals(egui::Visuals::${T===THEMES.dark||T===THEMES.blueprint?'dark':'light'}());`);
@@ -1898,6 +1962,194 @@ fn ellipse(r: egui::Rect) -> Vec<egui::Pos2> {
         })
         .collect()
 }`;
+/* ================= exportar para site (HTML + Bootstrap 5) =================
+   Cada tela vira uma página (ou seção) com componentes do Bootstrap 5.3.
+   Layout "resp": encaixes (Dock) viram flexbox (Top = cabeçalho, Bottom = rodapé,
+   Left/Right = barras laterais que se empilham no celular, Fill = conteúdo) e os
+   controles soltos viram a grade do Bootstrap (.row/.col-md-N), cortando o desenho
+   em faixas e colunas. Layout "fixo": posições absolutas, igual ao designer. */
+const BS_VER='5.3.9';
+function genHTML(forms,o={}){const mode=o.mode==='fixo'?'fixo':'resp',frame=o.frame==='janela'?'janela':'pagina';
+ const T0=T,FONT0=FONT,FG0=FG,X0=X,LAYF0=LAYF;let uidN=0;const nid=pre=>pre+'-'+(++uidN);
+ const dark=o.theme?o.theme==='escuro':[THEMES.dark,THEMES.blueprint].includes(theme(forms[0]));
+ const A=v=>esc(v);
+ const svgIcon=(n,s=16)=>{if(!n)return'';const d=ICONS[n];
+  if(d)return `<svg class="fd-i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  const xi=xicon(n);if(!xi)return'';return xiconSVG(xi,'currentColor').replace(/<svg\b/,`<svg class="fd-i" width="${s}" height="${s}" aria-hidden="true"`)};
+ const amp=t=>String(t??'').replace(/&(?=\S)/g,'');
+ const styleOf=c=>{const p=c.p,f=LAYF,st=[];if(p.foreColor)st.push('color:'+p.foreColor);if(p.backColor)st.push('background-color:'+p.backColor);
+  const fs=num(p.fontSize);if(fs)st.push(`font-size:${fs}px`);if(p.bold)st.push('font-weight:600');if(p.italic)st.push('font-style:italic');
+  const dec=[p.underline?'underline':'',p.strike?'line-through':''].filter(Boolean).join(' ');if(dec)st.push('text-decoration:'+dec);
+  if(p.fontMono)st.push('font-family:var(--bs-font-monospace)');
+  if(p.borderColor||(p.borderWidth!==undefined&&p.borderWidth!==''))st.push(`border:${num(p.borderWidth,1)}px solid ${p.borderColor||'var(--bs-border-color)'}`);
+  if(p.radius!==undefined&&p.radius!==''&&c.type!=='PictureBox'&&c.type!=='Panel')st.push(`border-radius:${num(p.radius)}px`);
+  if(p.opacity!==undefined&&p.opacity!=='')st.push('opacity:'+clamp(num(p.opacity),0,100)/100);return st};
+ const st=arr=>arr.length?` style="${A(arr.join(';'))}"`:'';
+ /* ---------- uma tela ---------- */
+ function page(f,idx){LAYF=f;T=theme(f);FONT={f:T.font,s:num(f.fontSize)||T.fs};FG=T.text;X={hot:[],popups:[],exporting:true,design:false,ox:0,oy:0};
+  const skip=c=>!C[c.type]||c.p.visible===false||!!C[c.type].annot;
+  const lay=layout(f,{skip,allTabs:true});const {L,clients,kids,root}=lay;const fixed=mode==='fixo';
+  const tall=new Set(['ListBox','CheckedListBox','DataGridView','ListView','TreeView','Chart','PictureBox','Canvas','WebBrowser','MonthCalendar','Shape','Line','ScrollBar']);
+  const svgOf=(c,r)=>{FONT=cfont(c,f);FG=c.p.foreColor||T.text;const s=renderCtrl(c,{x:0,y:0,w:r.w,h:r.h});return s.replace(/^<svg x="[^"]*" y="[^"]*"/,`<svg class="d-block mw-100" viewBox="0 0 ${R1(r.w)} ${R1(r.h)}"`)};
+  /* conteúdo de um contêiner (chave pai:aba) num retângulo cl */
+  function slot(key,cl){const list=(kids.get(key)||[]).filter(c=>L.has(c.id));if(!list.length)return'';
+   if(fixed)return `<div class="position-relative" style="height:${R1(cl.h)}px">${list.map(c=>{const r=L.get(c.id);return `<div class="position-absolute" style="left:${R1(r.x-cl.x)}px;top:${R1(r.y-cl.y)}px;width:${R1(r.w)}px;height:${R1(r.h)}px">${comp(c,r)}</div>`}).join('')}</div>`;
+   return docks(list,cl)}
+  /* responsivo: encaixes em flexbox + grade para os soltos */
+  function docks(list,cl){const DP={MenuStrip:0,ToolStrip:1,StatusStrip:1};
+   const owner=byIdF(f,list[0].parent);const arranged=owner&&C[owner.type]?.arrange;
+   const dk=arranged?[]:list.filter(c=>c.dock&&c.dock!=='None'&&c.dock!=='Fill').sort((p,q)=>(DP[p.type]??2)-(DP[q.type]??2)||list.indexOf(p)-list.indexOf(q));
+   const fill=arranged?[]:list.filter(c=>c.dock==='Fill'),free=list.filter(c=>!dk.includes(c)&&!fill.includes(c));
+   const center=()=>{let h='';if(free.length){const a=areaOf(free,cl);h+=`<div class="fd-area${dk.length||fill.length?' p-3':''}">${grid(free,a)}</div>`}
+    fill.forEach(c=>{h+=`<div class="flex-grow-1 d-flex flex-column fd-fill">${comp(c,L.get(c.id))}</div>`});return h};
+   const build=i=>{if(i>=dk.length)return center();const c=dk[i],r=L.get(c.id),me=comp(c,r),rest=build(i+1);
+    const box=(c.dock==='Top'||c.dock==='Bottom')?`<div class="fd-dock flex-shrink-0">${me}</div>`:`<aside class="fd-side flex-shrink-0" style="--fd-w:${R1(r.w)}px">${me}</aside>`;
+    const inner=`<div class="flex-grow-1 d-flex flex-column min-w-0">${rest}</div>`;
+    if(c.dock==='Top')return box+inner;if(c.dock==='Bottom')return inner+box;
+    return `<div class="d-flex flex-column flex-md-row flex-grow-1">${c.dock==='Left'?box+inner:inner+box}</div>`};
+   return dk.length||fill.length?`<div class="d-flex flex-column flex-grow-1 h-100">${build(0)}</div>`:grid(free,{x:cl.x,w:cl.w})}
+  const areaOf=(list,cl)=>({x:cl.x,w:cl.w});
+  /* corte XY: faixas horizontais, depois colunas; cada coluna vira .col-md-N */
+  function grid(list,area){const items=list.map(c=>({c,r:L.get(c.id)})).sort((a,b)=>a.r.y-b.r.y||a.r.x-b.r.x);
+   const bands=[];for(const it of items){const b=bands[bands.length-1];if(b&&it.r.y<b.bot-2){b.items.push(it);b.bot=Math.max(b.bot,it.r.y+it.r.h)}else bands.push({items:[it],bot:it.r.y+it.r.h})}
+   return bands.map(b=>row(b.items,area)).join('')}
+  function row(items,area){const cols=[];[...items].sort((a,b)=>a.r.x-b.r.x).forEach(it=>{const k=cols[cols.length-1];if(k&&it.r.x<k.right-2){k.items.push(it);k.x=Math.min(k.x,it.r.x);k.right=Math.max(k.right,it.r.x+it.r.w)}else cols.push({items:[it],x:it.r.x,right:it.r.x+it.r.w})});
+   const W=Math.max(1,area.w);let prev=0;const leaf=cols.every(k=>k.items.length===1);
+   const html=cols.map((k,n)=>{let s0=clamp(Math.round(12*(k.x-area.x)/W),0,11),e0=clamp(Math.round(12*(k.right-area.x)/W),s0+1,12);if(s0<prev)s0=prev;if(e0<=s0)e0=Math.min(12,s0+1);
+    const off=s0-prev;prev=e0;const cls=`col-12 col-md-${e0-s0}${off>0?' offset-md-'+off:''}`;
+    let inner;if(k.items.length===1)inner=comp(k.items[0].c,k.items[0].r);
+    else{const sub=k.items.map(i=>i.r);const ys=k.items.every((a,i)=>k.items.every((b,j)=>i===j||a.r.y+a.r.h<=b.r.y+2||b.r.y+b.r.h<=a.r.y+2));
+     if(ys)inner=grid(k.items.map(i=>i.c),{x:k.x,w:k.right-k.x});
+     else{const x0=Math.min(...sub.map(r=>r.x)),y0=Math.min(...sub.map(r=>r.y)),h0=Math.max(...sub.map(r=>r.y+r.h))-y0;
+      inner=`<div class="position-relative" style="height:${R1(h0)}px">${k.items.map(i=>`<div class="position-absolute" style="left:${R1(i.r.x-x0)}px;top:${R1(i.r.y-y0)}px;width:${R1(i.r.w)}px;height:${R1(i.r.h)}px">${comp(i.c,i.r)}</div>`).join('')}</div>`}}
+    return `<div class="${cls}">${inner}</div>`}).join('');
+   return `<div class="row g-2 mb-2${leaf?' align-items-center':''}">${html}</div>`}
+  /* tamanho do elemento: no fixo ocupa a caixa; no responsivo mantém a altura dos altos */
+  const sz=(c,r,base=[])=>{const s=[...base];if(fixed){s.push('width:100%','height:100%')}else if(tall.has(c.type)||C[c.type].clients&&c.type!=='TableLayout')s.push((C[c.type].clients?'min-height:':'height:')+R1(r.h)+'px');return s};
+  const attrs=(c,extra='')=>{const p=c.p;let a='';if(p.tooltip)a+=` title="${A(p.tooltip)}"`;return a+extra};
+  const dis=c=>c.p.enabled===false?' disabled':'';
+  const note=c=>c.p.notes?`<!-- ${c.name}: ${String(c.p.notes).replace(/--/g,'—').replace(/\n/g,' ')} -->`:'';
+  const alignCls=a=>a==='Centro'?' text-center':a==='Direita'?' text-end':'';
+  function barHTML(items,o2={}){const one=it=>{const d=it.dis?' disabled':'',t=it.tip?` title="${A(it.tip)}"`:'';
+    if(it.k==='sep')return '<div class="vr mx-1"></div>';
+    if(it.k==='progress')return `<div class="progress" style="width:100px;height:10px" role="progressbar" aria-valuenow="${it.value}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:${it.value}%"></div></div>`;
+    if(it.k==='text')return `<input type="text" class="form-control form-control-sm" style="width:150px" placeholder="${A(it.text)}"${d}>`;
+    if(it.k==='combo')return `<select class="form-select form-select-sm" style="width:auto"${d}><option>${esc(it.text)}</option></select>`;
+    if(it.k==='check'){const id=nid('chk');return `<div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="${id}"${it.checked?' checked':''}${d}><label class="form-check-label" for="${id}">${esc(it.text)}</label></div>`}
+    if(it.k==='icons')return `<div class="btn-group btn-group-sm" role="group">${it.list.map(b=>`<button type="button" class="btn btn-light${b.on?' active':''}" aria-label="${A(b.icon)}"${d}>${svgIcon(b.icon)}</button>`).join('')}</div>`;
+    if(o2.status&&!it.on&&!it.icon)return `<span class="${it.dis?'text-body-secondary':''}"${t}>${esc(it.text)}</span>`;
+    const big=(o2.big||it.big)&&!o2.status;
+    return `<button type="button" class="btn btn-${o2.status?'link link-body-emphasis px-1 py-0 text-decoration-none':'light'} btn-sm${it.on?' active':''}${big?' d-flex flex-column align-items-center px-2':''}"${t}${it.text?'':` aria-label="${A(it.tip||it.icon)}"`}${d}>${svgIcon(it.icon,big?24:16)}${it.text?(big?`<span class="small">${esc(it.text)}</span>`:`${it.icon?' ':''}${esc(it.text)}`):''}</button>`};
+   const L1=items.filter(i=>!i.right),R=items.filter(i=>i.right);
+   return L1.map(one).join('')+(R.length?`<div class="ms-auto d-flex gap-1 align-items-center">${R.map(one).join('')}</div>`:'')}
+  function menuItems(list){return list.map(n=>{if(n.sep)return '<li><hr class="dropdown-divider"></li>';
+    const key=n.key?`<span class="ms-auto ps-4 small text-body-secondary">${esc(n.key)}</span>`:'';
+    const chk=n.chk!==undefined?(n.chk?'✓ ':'<span class="d-inline-block" style="width:1em"></span>'):'';
+    const it=`<li><a class="dropdown-item d-flex align-items-center gap-2${n.dis?' disabled':''}${n.sel?' active':''}" href="#">${chk}${svgIcon(n.icon)}<span>${esc(amp(n.text))}</span>${n.kids.length?'<span class="ms-auto">›</span>':key}</a></li>`;
+    return n.kids.length?it+`<li><ul class="list-unstyled ps-3">${menuItems(n.kids)}</ul></li>`:it}).join('')}
+  function tree(list){return `<ul class="list-unstyled ps-3 mb-0">${list.map(n=>{const lab=`${svgIcon(n.icon)} <span class="${n.sel?'bg-primary-subtle rounded px-1':''}">${esc(n.text)}</span>`;
+    return n.kids.length?`<li><details${n.collapsed?'':' open'}><summary>${lab}</summary>${tree(n.kids)}</details></li>`:`<li class="ps-3">${lab}</li>`}).join('')}</ul>`}
+  function comp(c,r){const p=c.p,d=C[c.type];const S0=styleOf(c);let h='';const SB=fixed?S0.concat(['height:100%','padding-top:0','padding-bottom:0']):S0;
+   switch(c.type){
+   case 'Button':h=`<button type="button" class="btn ${p.primary?'btn-primary':'btn-outline-secondary'}${p.pressed?' active':''} w-100${alignCls(p.align)}"${st(sz(c,r,S0))}${attrs(c)}${dis(c)}>${svgIcon(p.icon)}${p.icon&&p.text?' ':''}${esc(p.text)}</button>`;break;
+   case 'Label':h=`<div class="${p.border?'border rounded px-2 py-1':''}${alignCls(p.align)}${fixed?' d-flex align-items-'+(p.valign==='Topo'?'start':p.valign==='Baixo'?'end':'center'):''}"${st(sz(c,r,S0))}${attrs(c)}>${fixed&&p.align?`<span class="w-100">${esc(p.text)}</span>`:esc(p.text)}</div>`;break;
+   case 'LinkLabel':h=`<a href="#" class="d-block${alignCls(p.align)}"${st(S0)}${attrs(c)}>${esc(p.text)}</a>`;break;
+   case 'TextBox':{const cl='form-control'+alignCls(p.align),ro=p.readOnly?' readonly':'',ph=p.placeholder?` placeholder="${A(p.placeholder)}"`:'';
+    const el=p.multiline?`<textarea class="${cl}"${st(sz(c,r,S0).concat(fixed?[]:[`height:${R1(r.h)}px`]))}${ph}${ro}${dis(c)}${attrs(c)}>${esc(p.text)}</textarea>`:`<input type="${p.password?'password':'text'}" class="${cl}" value="${A(p.text)}"${ph}${ro}${dis(c)}${attrs(c)}${st(sz(c,r,S0))}>`;
+    h=p.icon&&!p.multiline?`<div class="input-group${fixed?' h-100':''}"><span class="input-group-text">${svgIcon(p.icon)}</span>${el}</div>`:el;break}
+   case 'CheckBox':case 'RadioButton':case 'ToggleSwitch':{const id=nid('c'),tp=c.type==='RadioButton'?'radio':'checkbox';
+    h=`<div class="form-check${c.type==='ToggleSwitch'?' form-switch':''} mb-0"${st(S0)}${attrs(c)}><input class="form-check-input" type="${tp}" id="${id}"${tp==='radio'?` name="g-${A(c.parent||'raiz')}-${c.tab||0}"`:''}${c.type==='ToggleSwitch'?' role="switch"':''}${p.checked?' checked':''}${dis(c)}><label class="form-check-label" for="${id}">${esc(p.text)}</label></div>`;break}
+   case 'ComboBox':{const its=lines(p.items);h=`<select class="form-select${alignCls(p.align)}"${st(sz(c,r,S0))}${attrs(c)}${dis(c)}>${its.includes(p.text)?'':`<option selected disabled>${esc(p.text)}</option>`}${its.map(t=>`<option${t===p.text?' selected':''}>${esc(t)}</option>`).join('')}</select>`;break}
+   case 'ListBox':h=`<div class="list-group overflow-auto"${st(sz(c,r,S0))}${attrs(c)}>${lines(p.items).map(t=>{const sel=t.startsWith('*');return `<button type="button" class="list-group-item list-group-item-action${sel?' active':''}"${dis(c)}>${esc(sel?t.slice(1):t)}</button>`}).join('')}</div>`;break;
+   case 'CheckedListBox':h=`<div class="list-group overflow-auto"${st(sz(c,r,S0))}${attrs(c)}>${lines(p.items).map(t=>{const m=t.match(/^\[([xX ])\]\s*(.*)$/);const on=m&&m[1]!==' ';return `<label class="list-group-item"><input class="form-check-input me-2" type="checkbox"${on?' checked':''}${dis(c)}>${esc(m?m[2]:t)}</label>`}).join('')}</div>`;break;
+   case 'NumericUpDown':h=`<input type="number" class="form-control${alignCls(p.align)}" value="${A(num(p.text))}"${st(sz(c,r,S0))}${attrs(c)}${dis(c)}>`;break;
+   case 'DateTimePicker':{const m=String(p.text||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);h=`<input type="date" class="form-control" value="${m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:''}"${st(sz(c,r,S0))}${attrs(c)}${dis(c)}>`;break}
+   case 'TrackBar':h=`<input type="range" class="form-range" min="${A(num(p.min,0))}" max="${A(num(p.max,100))}" value="${A(num(p.value))}"${st(S0)}${attrs(c)}${dis(c)}>`;break;
+   case 'ProgressBar':{const v=clamp(num(p.value),0,100);h=`<div class="progress${fixed?' h-100':''}" role="progressbar" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="100"${st(S0)}${attrs(c)}><div class="progress-bar" style="width:${v}%">${p.showText?v+'%':''}</div></div>`;break}
+   case 'PictureBox':{const fit={Zoom:'contain',Stretch:'fill',Cover:'cover',Normal:'none'}[p.sizeMode||'Zoom'];const rad=num(p.radius);const S1=sz(c,r,S0.concat(rad?[`border-radius:${rad}px`]:[]));
+    h=p.image?`<img src="${A(p.image)}" alt="${A(p.text||c.name)}" class="d-block w-100" style="${A(S1.concat(['object-fit:'+fit]).join(';'))}"${attrs(c)}>`:`<div class="bg-body-secondary text-body-secondary d-flex align-items-center justify-content-center rounded"${st(S1)}${attrs(c)}>${esc(p.text||'Imagem')}</div>`;break}
+   case 'Avatar':{const ini=String(p.text||'').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('');const s=Math.min(r.w,r.h);h=`<div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-semibold" style="width:${R1(s)}px;height:${R1(s)}px;${A(S0.join(';'))}" title="${A(p.tooltip||p.text)}">${esc(ini)}</div>`;break}
+   case 'Icon':h=`<span class="d-inline-flex"${st(S0)}${attrs(c)}>${svgIcon(p.icon,Math.round(Math.min(r.w,r.h)))}</span>`;break;
+   case 'Panel':{const cl=clients.get(c.id)?.[0];const b=p.border==='Simples'?' border':p.border==='3D'?' border border-2':'';const rad=num(p.radius);
+    h=`<div class="fd-panel${b}${p.shadow?' shadow':''}${fixed?'':' d-flex flex-column'}"${st(sz(c,r,S0.concat(rad?[`border-radius:${rad}px`]:[])))}${attrs(c)}>${cl?slot(c.id+':0',cl):''}</div>`;break}
+   case 'GroupBox':{const cl=clients.get(c.id)?.[0];h=`<fieldset class="border rounded px-2 pb-2${fixed?' h-100':''}"${st(sz(c,r,S0))}${attrs(c)}><legend class="float-none w-auto px-1 fs-6 mb-0">${esc(p.text)}</legend>${cl?slot(c.id+':0',cl):''}</fieldset>`;break}
+   case 'Expander':{const cl=clients.get(c.id)?.[0];h=`<details class="fd-exp${p.border!==false?' border rounded':''}"${p.open===false?'':' open'}${st(S0)}${attrs(c)}><summary class="px-2 py-1 fw-semibold">${esc(p.text)}</summary><div class="p-2">${cl?slot(c.id+':0',cl):''}</div></details>`;break}
+   case 'TabControl':{const g=tabGeom(c),sel=clamp(num(p.selectedTab),0,Math.max(0,g.tabs.length-1)),cls=clients.get(c.id)||[],base=nid('tab');
+    const nav=`<ul class="nav ${g.side?'nav-pills flex-column flex-nowrap':'nav-tabs'}" role="tablist"${g.side?` style="min-width:${R1(g.sw)}px"`:''}>${g.tabs.map((t,k)=>`<li class="nav-item" role="presentation"><button class="nav-link${k===sel?' active':''}${g.side?' text-start w-100':''}" data-bs-toggle="tab" data-bs-target="#${base}-${k}" type="button" role="tab"${g.only&&t.icon?` title="${A(t.text)}" aria-label="${A(t.text)}"`:''}>${svgIcon(t.icon)}${g.only&&t.icon?'':(t.icon?' ':'')+esc(t.text)}</button></li>`).join('')}</ul>`;
+    const panes=`<div class="tab-content flex-grow-1 overflow-auto p-2${g.side?' border rounded':' border border-top-0 rounded-bottom'}">${g.tabs.map((t,k)=>{const q=cls.find(x=>x.tab===k);return `<div class="tab-pane fade${k===sel?' show active':''}" id="${base}-${k}" role="tabpanel">${q?slot(c.id+':'+k,q):''}</div>`}).join('')}</div>`;
+    h=`<div class="d-flex ${g.side?'gap-2'+(g.pos==='Direita'?' flex-row-reverse':''):'flex-column'}"${st(sz(c,r,S0))}${attrs(c)}>${nav}${panes}</div>`;break}
+   case 'SplitContainer':{const cls=clients.get(c.id)||[],v=p.orientation!=='Horizontal',d0=num(p.split,100);
+    h=`<div class="d-flex${v?' flex-column flex-md-row':' flex-column'}${p.border==='Simples'?' border rounded':''}"${st(sz(c,r,S0))}${attrs(c)}><div class="fd-split" style="--fd-w:${R1(d0)}px">${cls[0]?slot(c.id+':0',cls[0]):''}</div><div class="${v?'vr d-none d-md-block':'border-top'}"></div><div class="flex-grow-1 min-w-0">${cls[1]?slot(c.id+':1',cls[1]):''}</div></div>`;break}
+   case 'TableLayout':{const cl=clients.get(c.id)?.[0];h=`<div class="${p.border==='Simples'?'border rounded ':''}p-2"${st(S0)}${attrs(c)}>${cl?(fixed?slot(c.id+':0',cl):grid((kids.get(c.id+':0')||[]).filter(x=>L.has(x.id)),{x:cl.x,w:cl.w})):''}</div>`;break}
+   case 'MenuStrip':h=`<nav class="navbar navbar-expand bg-body-tertiary border-bottom py-0"${st(SB)}${attrs(c)}><div class="container-fluid px-1"><ul class="navbar-nav">${parseTree(p.items).map(n=>n.kids.length?`<li class="nav-item dropdown"><a class="nav-link dropdown-toggle py-1${n.dis?' disabled':''}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">${svgIcon(n.icon)}${n.icon?' ':''}${esc(amp(n.text))}</a><ul class="dropdown-menu">${menuItems(n.kids)}</ul></li>`:`<li class="nav-item${n.right?' ms-auto':''}"><a class="nav-link py-1${n.dis?' disabled':''}" href="#">${svgIcon(n.icon)}${n.icon?' ':''}${esc(amp(n.text))}</a></li>`).join('')}</ul></div></nav>`;break;
+   case 'ContextMenu':h=`<ul class="dropdown-menu show position-static shadow-sm"${st(S0)}${attrs(c)}>${menuItems(parseTree(p.items))}</ul>`;break;
+   case 'ToolStrip':h=`<div class="btn-toolbar flex-nowrap overflow-auto gap-1 align-items-center bg-body-tertiary border-bottom px-1 py-1" role="toolbar"${st(SB)}${attrs(c)}>${barHTML(barItems(p.items),{big:p.style==='Grande'})}</div>`;break;
+   case 'StatusStrip':h=`<footer class="d-flex flex-wrap gap-2 align-items-center bg-body-tertiary border-top px-2 py-1 small"${st(SB)}${attrs(c)}>${barHTML(barItems(p.items),{status:true})}</footer>`;break;
+   case 'Ribbon':{const o2=rbOpts(p),tabs=ribbonParse(p.items,o2.tabs),sel=clamp(num(p.selectedTab),0,Math.max(0,tabs.length-1)),base=nid('rb');
+    const group=g=>{const its=g.items.map(barItem);return `<div class="fd-rg d-flex flex-column border-end px-2"><div class="fd-rgi" style="--fd-rows:${o2.rows}">${its.map(it=>{const big=it.big&&!o2.only;const one=barHTML([{...it,right:false,text:o2.only&&!big&&it.k==='button'?'':it.text,tip:it.tip||(o2.only?it.text:'')}],{big});return `<div class="${big?'fd-big':''}">${one}</div>`}).join('')}</div>${o2.labels&&g.text?`<div class="small text-body-secondary text-center mt-auto">${esc(g.text)}</div>`:''}</div>`};
+    const pane=t=>`<div class="d-flex align-items-stretch overflow-auto py-1">${t.groups.map(group).join('')}</div>`;
+    h=o2.tabs?`<div class="bg-body-tertiary border-bottom"${st(S0)}${attrs(c)}><ul class="nav nav-tabs px-2 pt-1" role="tablist">${tabs.map((t,k)=>`<li class="nav-item"><button class="nav-link py-1${k===sel?' active':''}" data-bs-toggle="tab" data-bs-target="#${base}-${k}" type="button" role="tab">${esc(amp(t.text))}</button></li>`).join('')}</ul><div class="tab-content bg-body">${tabs.map((t,k)=>`<div class="tab-pane${k===sel?' show active':''}" id="${base}-${k}" role="tabpanel">${pane(t)}</div>`).join('')}</div></div>`
+     :`<div class="bg-body-tertiary border-bottom"${st(S0)}${attrs(c)}>${pane(tabs[0]||{groups:[]})}</div>`;break}
+   case 'NavigationView':{const v=p.orientation!=='Horizontal',its=lines(p.items);
+    h=`<nav class="${v?'d-flex flex-column p-2 bg-body-tertiary h-100':'bg-body-tertiary px-2'}"${st(sz(c,r,S0))}${attrs(c)}>${p.header?`<div class="fw-semibold px-2 py-1">${esc(p.header)}</div>`:''}<ul class="nav ${v?'nav-pills flex-column':'nav-underline'}">${its.map(t=>{const sel=t.startsWith('*');const n=tabParse(sel?t.slice(1):t);return `<li class="nav-item"><a class="nav-link d-flex align-items-center gap-2${sel?' active':''}" href="#"${p.compact?` title="${A(n.text)}"`:''}>${svgIcon(n.icon)}${p.compact&&n.icon?'':`<span>${esc(n.text)}</span>`}</a></li>`}).join('')}</ul></nav>`;break}
+   case 'DataGridView':case 'ListView':{const cols=parseCols(p.columns),rows=lines(p.rows);
+    if(c.type==='ListView'&&p.view&&p.view!=='Detalhes'){const big=p.view==='Ícones grandes';h=`<div class="${big?'d-flex flex-wrap gap-3 p-2':'list-group'} overflow-auto border rounded"${st(sz(c,r,S0))}${attrs(c)}>${rows.map(rw=>{const sel=rw.startsWith('*');const cells=splitRow(sel?rw.slice(1):rw);const n=tabParse(cells[0]||'');
+      return big?`<div class="text-center${sel?' bg-primary-subtle rounded':''}" style="width:84px">${svgIcon(n.icon,32)}<div class="small text-break">${esc(n.text)}</div></div>`:`<div class="list-group-item${sel?' active':''}">${svgIcon(n.icon)} ${esc(n.text)}</div>`}).join('')}</div>`;break}
+    const cell=v=>{const m=String(v).match(/^\[([xX ])\]$/);if(m)return `<input class="form-check-input" type="checkbox"${m[1]!==' '?' checked':''} disabled>`;const n=tabParse(v);return svgIcon(n.icon)+(n.icon?' ':'')+esc(n.text)};
+    const hdr=c.type==='DataGridView'&&p.rowHeaders!==false;
+    h=`<div class="table-responsive border rounded"${st(sz(c,r,S0))}${attrs(c)}><table class="table table-sm table-hover mb-0${c.type==='DataGridView'&&p.alt!==false?' table-striped':''}${p.gridLines!==false&&c.type==='DataGridView'||p.gridLines?' table-bordered':''}"><thead class="table-light sticky-top"><tr>${hdr?'<th style="width:24px"></th>':''}${cols.map(k=>`<th${k.w?` style="width:${k.w}px"`:''}>${esc(k.name)}</th>`).join('')}</tr></thead><tbody>${rows.map(rw=>{const sel=rw.startsWith('*');const cells=splitRow(sel?rw.slice(1):rw);return `<tr${sel?' class="table-active"':''}>${hdr?`<th>${sel?'▸':''}</th>`:''}${cols.map((k,j)=>`<td>${cell(cells[j]??'')}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;break}
+   case 'TreeView':h=`<div class="fd-tree border rounded overflow-auto py-1"${st(sz(c,r,S0))}${attrs(c)}>${tree(parseTree(p.items))}</div>`;break;
+   case 'WebBrowser':h=`<iframe src="${A(p.url||'about:blank')}" title="${A(c.name)}" class="w-100 border rounded"${st(sz(c,r,S0))}></iframe>`;break;
+   default:/* Chart, MonthCalendar, Canvas, Shape, Line, ScrollBar...: o mesmo desenho do designer, em SVG */
+    h=`<div${st(S0.filter(x=>/^opacity/.test(x)))}${attrs(c)}>${svgOf(c,r)}</div>`}
+   if(c.p.enabled===false&&!/disabled/.test(h))h=`<div class="opacity-50 pe-none" aria-disabled="true">${h}</div>`;
+   return note(c)+h}
+  /* raiz da tela */
+  const body=slot('root',root);const title=f.title||f.name;const bg=f.back?` style="background-color:${A(f.back)}"`:'';
+  if(frame==='janela')return `<section class="fd-page py-4" id="${A(snake(f.name)||'tela'+idx)}"><div class="card shadow-sm mx-auto overflow-hidden" style="${fixed?`width:${R1(f.w)}px`:`max-width:${R1(f.w)}px`}"><div class="card-header d-flex align-items-center gap-2">${svgIcon(f.icon)}${esc(title)}</div><div class="card-body p-0 d-flex flex-column" style="${fixed?'':'min-'}height:${R1(f.h)}px${f.back?';background-color:'+A(f.back):''}">${body}</div></div></section>`;
+  return `<section class="fd-page d-flex flex-column min-vh-100" id="${A(snake(f.name)||'tela'+idx)}"${bg}>${fixed?`<div class="mx-auto" style="width:${R1(f.w)}px">${body}</div>`:body}</section>`}
+ let pages='';try{pages=forms.map(page).join('\n')}finally{T=T0;FONT=FONT0;FG=FG0;X=X0;LAYF=LAYF0}
+ const multi=forms.length>1;const name=String(PJ.name||forms[0].title||forms[0].name||'Site');
+ const nav=multi?`<nav class="navbar navbar-expand bg-body-secondary border-bottom"><div class="container-fluid"><span class="navbar-brand">${esc(name)}</span><ul class="navbar-nav">${forms.map((f,i)=>`<li class="nav-item"><a class="nav-link" href="#${A(snake(f.name)||'tela'+i)}">${esc(f.title||f.name)}</a></li>`).join('')}</ul></div></nav>`:'';
+ return `<!doctype html>
+<html lang="pt-BR" data-bs-theme="${dark?'dark':'light'}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(name)}</title>
+<!-- Gerado pelo Forms Designer em ${new Date().toLocaleDateString('pt-BR')} · Bootstrap ${BS_VER} -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@${BS_VER}/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+.fd-i{display:inline-block;vertical-align:-.15em;flex-shrink:0}
+.fd-side{width:100%}@media (min-width:768px){.fd-side{width:var(--fd-w)}.fd-split{width:var(--fd-w);flex-shrink:0}}
+.fd-side>*{height:100%}.fd-fill>*{flex-grow:1}.min-w-0{min-width:0}
+.fd-rgi{display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--fd-rows),auto);gap:2px;align-items:center}
+.fd-rgi>.fd-big{grid-row:span var(--fd-rows)}.fd-rgi>.fd-big>.btn{height:100%}
+.fd-exp>summary{cursor:pointer}.fd-tree summary{list-style-position:inside}
+</style>
+</head>
+<body>
+${nav}${pages}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@${BS_VER}/dist/js/bootstrap.bundle.min.js"><\/script>${multi?`
+<script>
+/* várias telas: mostra a do endereço (#nome) ou a primeira */
+const fdShow=()=>{const ps=[...document.querySelectorAll('.fd-page')];const t=ps.find(p=>'#'+p.id===location.hash)||ps[0];ps.forEach(p=>p.classList.toggle('d-none',p!==t))};
+addEventListener('hashchange',fdShow);fdShow();
+<\/script>`:''}
+</body>
+</html>
+`}
+function byIdF(f,id){return id?f.controls.find(c=>c.id===id):null}
+function htmlDialog(){const multi=PJ.forms.length>1;
+ modal('Gerar site (HTML + Bootstrap 5)',`<div class="grid2" style="margin-bottom:10px"><label for="hw">Telas</label><select id="hw"><option value="0">Somente a atual (${esc(form().name)})</option><option value="1"${multi?' selected':''}>Todas (${PJ.forms.length}) — uma página com navegação</option></select>
+<label for="hm">Layout</label><select id="hm"><option value="resp">Responsivo (grade do Bootstrap)</option><option value="fixo">Posições fixas (igual ao designer)</option></select>
+<label for="hf">Moldura</label><select id="hf"><option value="pagina">Página inteira (site)</option><option value="janela">Janela (cartão centralizado)</option></select>
+<label for="ht">Tema</label><select id="ht"><option value="">Do formulário</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></div>
+<div class="help">Página HTML pronta, com Bootstrap ${BS_VER} pelo CDN. No layout responsivo, Dock vira cabeçalho, rodapé e barras laterais (flexbox) e os controles soltos viram linhas e colunas da grade (.row / .col-md-N), que se empilham no celular. Menus viram navbar com dropdowns, abas viram nav-tabs ou nav-pills, a faixa de opções vira grupos de botões e gráficos e desenhos saem em SVG.</div>
+<textarea id="hcode" spellcheck="false" readonly style="min-height:360px"></textarea>`,
+ [['Ver no navegador',()=>{const u=URL.createObjectURL(new Blob([$('#hcode').value],{type:'text/html'}));window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000);return true}],['Baixar index.html',async()=>{await saveFile('index.html',$('#hcode').value);return true}],['Copiar HTML',async()=>{try{await navigator.clipboard.writeText($('#hcode').value);toast('HTML copiado')}catch(e){$('#hcode').select();toast('Selecionado — use Ctrl+C')}return true},true]]);
+ const fill=()=>{const all=$('#hw').value==='1';$('#hcode').value=genHTML(all?PJ.forms:[form()],{mode:$('#hm').value,frame:$('#hf').value,theme:$('#ht').value});renderStage()};
+ ['#hw','#hm','#hf','#ht'].forEach(k=>$(k).onchange=fill);fill()}
 function eguiDialog(){const multi=PJ.forms.length>1;
  modal('Gerar código egui (Rust)',`<div class="grid2" style="margin-bottom:10px"><label for="egw">Telas</label><select id="egw"><option value="0">Somente a atual (${esc(form().name)})</option><option value="1"${multi?' selected':''}>Todas (${PJ.forms.length})</option></select></div>
 <div class="help">Projeto eframe 0.31 completo: crie com <b>cargo new meu_app</b>, cole em <b>src/main.rs</b> e adicione a dependência do Cargo.toml abaixo. Cada tela vira uma struct com o estado dos campos e um método <b>ui()</b>.</div>
@@ -2022,7 +2274,7 @@ window.addEventListener('beforeunload',e=>{if(clDirty()&&!CL.auto){e.preventDefa
 if(location.protocol!=='file:')cloudInit();
 
 loadIconPacks();
-window.__fd={CL,genEgui,xicon,iconPicker,importIcons,PJ:()=>PJ,S,CMD,renderAll,specMD,exportSVG,form};
+window.__fd={C,genHTML,CL,genEgui,xicon,iconPicker,importIcons,PJ:()=>PJ,S,CMD,renderAll,specMD,exportSVG,form};
 
 CMD.newProject=suiteNewDialog;
 /* parâmetros vindos do outro editor: ?novo=vazio|exemplo · ?abrir=caminho/na/nuvem · ?arquivo=1 */

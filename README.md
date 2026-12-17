@@ -56,16 +56,29 @@ protegida pelo Cloudflare Access (só eu entro).
   Office: abas no topo e grupos de botões com o nome embaixo), abas da
   TabControl à esquerda ou à direita, com ícones (`@icone Texto`) e a opção
   de mostrar só os ícones e o contêiner Expander (seção
-  colapsável, que vira acordeão quando empilhada com Dock Top). O `ratatui.html` também ganhou aqui a
+  colapsável, que vira acordeão quando empilhada com Dock Top), uma sintaxe
+  única de itens para ToolStrip, StatusStrip e Faixa de opções (`[Texto]` =
+  caixa de texto, `[v Texto]` = combo, `[x] Texto` = caixa de seleção,
+  `[progress N]`, `@a @b` = fileira de ícones, prefixos `>` direita, `*` ligado,
+  `~` desabilitado, `^` grande), a Faixa de opções sem abas (só os grupos, em 1
+  a 4 linhas, com ou sem nome dos grupos), estilo em todos os controles (cor e
+  espessura da borda, cantos, opacidade, fonte monoespaçada, sublinhado,
+  tachado) e Arquivo › "Gerar site (HTML + Bootstrap)": página com Bootstrap
+  pelo CDN, em layout responsivo (Dock vira cabeçalho, rodapé e barras
+  laterais; os controles soltos viram `.row`/`.col-md-N`) ou em posições
+  fixas. Um controle novo solto num contêiner menor que ele é encolhido para
+  caber. O `ratatui.html` também ganhou aqui a
   TableLayout e o "Formulário" (no código gerado viram `Layout` com
   `Constraint` e a função `celula`) o Expander (seção colapsável) e
-  abas verticais no Tabs (à esquerda ou à direita). Ao trocar um desses arquivos por uma
+  abas verticais no Tabs (à esquerda ou à direita), a mesma sintaxe de itens
+  na StatusBar e os estilos Sublinhado e Tachado. Ao trocar um desses arquivos por uma
   versão nova do projeto original, essas mudanças precisam ser refeitas.
 - Ícones no modo egui: o campo Ícone abre uma galeria com prévia, busca e
   filtro por pacote, e importa SVG do usuário (guardados no projeto, em
   `icons`). Os pacotes do repositório `iconografo` ficam em
-  `pagina/designer/icones/` (`iconografo.json`, da pasta `pack/compativel`, e
-  `designio.json`, da pasta `designio/svg`). Para atualizá-los:
+  `pagina/designer/icones/` (`iconografo.json`, da pasta `pack/compativel` ou
+  `versoes-antigas/pack-geogebra/compativel`, e `designio.json`, da pasta
+  `designio/svg` mais os ícones de programa de `designio/arquivos`). Para atualizá-los:
   `python3 ferramentas/icones_iconografo.py /caminho/do/iconografo`. No código
   egui gerado, esses ícones vão embutidos como constantes e usam
   `egui_extras` com a feature `svg`.
