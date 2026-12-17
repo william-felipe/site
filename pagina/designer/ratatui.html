@@ -355,7 +355,7 @@ function wrapLines(str,width,wrap){const out=[];for(const raw of String(str??'')
  let cur='';for(const word of raw.split(/\s+/).filter(Boolean)){if(!cur)cur=word;else if(strW(cur)+1+strW(word)<=width)cur+=' '+word;else{out.push(cur);cur=word}
   while(strW(cur)>width&&width>0){const h=fitW(cur,width);out.push(h);cur=cur.slice(h.length)}}out.push(cur)}return out}
 /* estilo de um widget a partir das propriedades comuns */
-const pst=p=>({fg:p.fg||null,bg:p.bg||null,m:(p.bold?MB:0)|(p.italic?MI:0)|(p.dim?MD:0)|(p.underline?MU:0)|(p.reversed?MR:0)});
+const pst=p=>({fg:p.fg||null,bg:p.bg||null,m:(p.bold?MB:0)|(p.italic?MI:0)|(p.dim?MD:0)|(p.underline?MU:0)|(p.reversed?MR:0)|(p.strike?MX:0)});
 const S_=(fg,bg,m)=>({fg:fg||null,bg:bg||null,m:m||0});
 
 /* ================= blocos (bordas e títulos) ================= */
@@ -729,9 +729,22 @@ def('MenuBar',{cat:'Menus e barras',icon:'xmenu',w:80,h:1,dock:'Top',def:{items:
   its.forEach((it,i)=>{const t=' '+it.text+' ';const w=strW(stripAmp(t));const isOpen=open[0]===i;const st=isOpen?{fg:p.hlfg||null,bg:p.hlbg||null,m:p.hlbold?MB:0}:null;if(isOpen)paint({x,y:r.y,w,h:1},st);
    accelText(x,r.y,t,st,isOpen?null:{fg:p.keyfg||null},r.x+r.w-x);const x0=x;hot(c,x0,r.y,w,1,()=>{c.p.open=isOpen?'':String(i)},{design:true});
    if(isOpen&&it.kids.length)X.popups.push(()=>menuPopup(c,it.kids,x0,r.y+1,open.slice(1),[i],p));x+=w+1})},focus:true});
+/* itens da StatusBar com a mesma sintaxe das barras do egui: > direita · * ativo · ~ desabilitado · | separador
+   [Texto] campo · [v Texto] combo · [x] Texto caixa · [progress 60] barra. Viram texto com marcação de cor. */
+function sbItem(raw){let t=String(raw??'').trim();const it={right:false,on:false,dis:false};
+ for(;;){const ch=t[0];if(t.length>1&&(ch==='>'||ch==='*'||ch==='~')){if(ch==='>')it.right=true;else if(ch==='*')it.on=true;else it.dis=true;t=t.slice(1).trim()}else break}
+ const esc_=x=>String(x).replace(/[{}]/g,'');let m,mk;
+ if(t==='|'||/^-{1,3}$/.test(t))mk='│';
+ else if(m=t.match(/^\[progress\s+(\d+)\]$/i)){const v=clamp(+m[1],0,100),n=Math.round(v/10);mk=`{LightGreen:${'█'.repeat(n)}}{DarkGray:${'░'.repeat(10-n)}} ${v}%`}
+ else if(m=t.match(/^\[([xX ])\]\s*(.*)$/))mk=(m[1]===' '?'☐ ':'{LightGreen:☑} ')+m[2];
+ else if(m=t.match(/^\[v\s+(.*)\]$/))mk=`{White/DarkGray: ${esc_(m[1])} ▾ }`;
+ else if(m=t.match(/^\[(.*)\]$/)){const ph=esc_(m[1]);mk=`{Gray/DarkGray: ${ph}${' '.repeat(Math.max(2,12-strW(ph)))}}`}
+ else mk=t;
+ if(it.on)mk=`{+r:${plainMk(mk)}}`;else if(it.dis)mk=`{DarkGray:${plainMk(mk)}}`;
+ return {...it,mk}}
 def('StatusBar',{cat:'Menus e barras',icon:'xstatus',w:80,h:1,dock:'Bottom',def:{items:'{Black/LightGreen+b: NORMAL }\nmain.rs\n>UTF-8\n>Ln 12, Col 4',fg:'White',bg:'DarkGray',sep:'│'},desc:'Barra de status no rodapé. Itens com > no início ficam à direita.',
- props:[P('items','Seções','list',{cat:'Dados',help:'Uma seção por linha. ">" no início alinha à direita.\n'+MK_HELP}),P('sep','Separador','text',{cat:'Aparência'})],
- render:(c,r,p)=>{paint(r,pst(p));const its=rawItems(p.items).map(l=>l.trim());const L=its.filter(s=>!s.startsWith('>')),R=its.filter(s=>s.startsWith('>')).map(s=>s.slice(1).trim());
+ props:[P('items','Seções','list',{cat:'Dados',help:'Uma seção por linha, com a mesma sintaxe das barras do modo egui. Prefixos: > alinha à direita · * ativo (invertido) · ~ desabilitado (cinza)\n| → separador · [Texto] → campo · [v Texto] → combo · [x] Texto ou [ ] Texto → caixa de seleção · [progress 60] → barra de progresso\n'+MK_HELP}),P('sep','Separador','text',{cat:'Aparência'})],
+ render:(c,r,p)=>{paint(r,pst(p));const its=rawItems(p.items).map(sbItem);const L=its.filter(s=>!s.right).map(s=>s.mk),R=its.filter(s=>s.right).map(s=>s.mk);
   const segW=s=>wrapStyled(s,0,false)[0].reduce((a,q)=>a+chW(q.ch),0);let x=r.x;L.forEach((s,i)=>{if(i)x+=text(x,r.y,p.sep||' ',{m:MD});const cells=wrapStyled(' '+s+' ',0,false)[0];drawStyledLine({x,w:r.x+r.w-x},r.y,cells,null,'Left');x+=segW(' '+s+' ')});
   const rw=R.reduce((a,s,i)=>a+segW(' '+s+' ')+(i?strW(p.sep||' '):0),0);x=r.x+r.w-rw;R.forEach((s,i)=>{if(i)x+=text(x,r.y,p.sep||' ',{m:MD});drawStyledLine({x,w:r.x+r.w-x},r.y,wrapStyled(' '+s+' ',0,false)[0],null,'Left');x+=segW(' '+s+' ')})}});
 
@@ -751,6 +764,7 @@ const COMMON=[
  P('dock','Encaixe (Dock)','select',{cat:'Layout',root:true,options:Object.keys(DOCKS),labels:DOCKS,desc:'Encaixa o widget numa borda do contêiner (ocupando a largura ou a altura toda) ou faz ele preencher o espaço que sobrou. No código vira Layout com Constraint::Length / Fill.'}),
  P('fg','Cor do texto','color',{cat:'Estilo'}),P('bg','Fundo','color',{cat:'Estilo'}),
  P('bold','Negrito','bool',{cat:'Estilo'}),P('italic','Itálico','bool',{cat:'Estilo'}),P('dim','Esmaecido','bool',{cat:'Estilo'}),P('reversed','Invertido','bool',{cat:'Estilo'}),
+ P('underline','Sublinhado','bool',{cat:'Estilo'}),P('strike','Tachado','bool',{cat:'Estilo',desc:'Modifier::CROSSED_OUT (nem todo terminal mostra).'}),
  P('visible','Visível','bool',{cat:'Comportamento',def:true,desc:'Invisível aparece apagado no designer e some no teste, na exportação e no código.'}),
  P('notes','Notas de interação','area',{cat:'Anotações',desc:'O que acontece ao interagir com este widget (teclas, validação, navegação). Vai para a especificação e para um comentário no código gerado.'})];
 const BLOCK_PROPS=[P('title','Título','text',{cat:'Bloco',desc:'Título na borda de cima. Use espaços nas pontas para afastá-lo dos traços (ex.: " Lista ").'}),
@@ -955,7 +969,7 @@ function onUp(e){if(!D)return;const f=form();const d=D;D=null;try{stage.releaseP
   if(def.preset){setTool(null);formPresetDialog(tg,r.w<10&&r.h<3?null:{x:r.x-cl.x,y:r.y-cl.y,w:r.w,h:r.h},d.start);renderOverlay();return}
   beginChange();
   let w=r.w,h=r.h;if(w<=2&&h<=1){w=def.w;h=def.h}
-  const c=mk(d.type,r.x-cl.x,r.y-cl.y,w,h);c.name=nextName(d.type);if(tg){c.parent=tg.id;c.tab=tg.tab}delete c.kids;delete c.ktab;
+  const c=mk(d.type,r.x-cl.x,r.y-cl.y,w,h);c.name=nextName(d.type);if(tg){c.parent=tg.id;c.tab=tg.tab;fitIn(c,cl)}delete c.kids;delete c.ktab;
   f.controls.push(c);tableReorder(c,d.start);S.sel=[c.id];if(!e.shiftKey)setTool(null);changed();return}
  if(d.mode==='band'){const r=cellRect(d.start,d.cur);if(r.w>1||r.h>1){const ids=LAY.order.filter(id=>{const q=LAY.L.get(id);return q.x>=r.x&&q.y>=r.y&&q.x+q.w<=r.x+r.w&&q.y+q.h<=r.y+r.h});const top=ids.filter(id=>{let p=byId(id).parent;while(p){if(ids.includes(p))return false;p=byId(p)?.parent}return true});S.sel=d.add?[...new Set([...S.sel,...top])]:top}
   renderOverlay();renderOutline();renderProps();renderStatus();return}
@@ -980,11 +994,13 @@ function tableReorder(c,pt,skip=new Set()){const f=form();if(!isArranged(c)||(c.
  const sibs=f.controls.filter(x=>x!==c&&!skip.has(x.id)&&x.parent===c.parent&&(x.tab||0)===(c.tab||0)&&!(x.dock&&x.dock!=='None')&&!C[x.type]?.annot);
  let before=null;for(const sb of sibs){const r=LAY.L.get(sb.id);if(!r)continue;if(pt.y<r.y||(pt.y<r.y+r.h&&pt.x<r.x+r.w/2)){before=sb;break}}
  f.controls.splice(f.controls.indexOf(c),1);if(before)f.controls.splice(f.controls.indexOf(before),0,c);else{const last=sibs[sibs.length-1];f.controls.splice(last?f.controls.indexOf(last)+1:f.controls.length,0,c)}}
+/* controle novo dentro de um contêiner: cabe na área dele (as partes de fora seriam cortadas) */
+function fitIn(c,cl){if(!cl)return;const W=Math.floor(cl.w),H=Math.floor(cl.h);if(W<1||H<1)return;if(c.x+c.w>W)c.x=Math.max(0,W-c.w);if(c.w>W-c.x)c.w=Math.max(1,W-c.x);if(c.y+c.h>H)c.y=Math.max(0,H-c.h);if(c.h>H-c.y)c.h=Math.max(1,H-c.y)}
 function addControl(type,pt){const f=form();const def=C[type];let tg=null,cl=LAY.root;if(pt){tg=containerAt(pt,[]);if(tg)cl=tg.client}
  if(def.preset){setTool(null);formPresetDialog(tg,null,pt);return}
  beginChange();
  let x,y;if(pt){x=Math.round(pt.x-cl.x-def.w/2);y=Math.round(pt.y-cl.y-def.h/2)}else{const n=f.controls.filter(c=>!c.parent).length;x=2+(n%8)*2;y=1+(n%8)}
- const c=mk(type,Math.max(0,x),Math.max(0,y));c.name=nextName(type);delete c.kids;delete c.ktab;if(tg){c.parent=tg.id;c.tab=tg.tab}f.controls.push(c);if(pt)tableReorder(c,pt);S.sel=[c.id];setTool(null);changed();toast(`${type} adicionado: ${c.name}`,1400)}
+ const c=mk(type,Math.max(0,x),Math.max(0,y));c.name=nextName(type);delete c.kids;delete c.ktab;if(tg){c.parent=tg.id;c.tab=tg.tab;fitIn(c,cl)}f.controls.push(c);if(pt)tableReorder(c,pt);S.sel=[c.id];setTool(null);changed();toast(`${type} adicionado: ${c.name}`,1400)}
 
 /* ================= "Formulário": TableLayout com rótulo + campo por linha ================= */
 const FIELD_KINDS={'texto':['Input',{placeholder:''}],'texto longo':['TextArea',{text:''},5],'senha':['Input',{password:true,placeholder:''}],'lista':['Select',{items:'*Opção 1\nOpção 2\nOpção 3'}],'número':['Input',{placeholder:'0'}],'numero':['Input',{placeholder:'0'}],'data':['Input',{placeholder:'dd/mm/aaaa'}],'sim/não':['Checkbox',{text:'',checked:false}],'sim/nao':['Checkbox',{text:'',checked:false}]};
@@ -1581,7 +1597,7 @@ function genScreenR(s,ctx){const f=s.f,I='    ';
    extraFns.push(`/// O que cada item dos menus de ${n} faz.\nfn ${n}_acao(menu: usize, item: usize) -> Acao {\n    match (menu, item) {\n${acts.map(a=>'        '+a.replace(/\n/g,'\n        ')).join('\n')}\n        _ => Acao::Nada,\n    }\n}`);
    clickArms.push(`Id::${v} => {\n    if i >= ITEM_DE_MENU {\n        let m = self.${n}.unwrap_or(0);\n        self.${n} = None;\n        return ${n}_acao(m, i - ITEM_DE_MENU);\n    }\n    self.${n} = if self.${n} == Some(i) { None } else { Some(i) };\n    self.${n}_item = 0;\n}`);
    keyArms.push(`Id::${v} => {\n    let total = ${n.toUpperCase()}_ITENS.len();\n    match k.code {\n        KeyCode::Left => { self.${n}_item = 0; self.${n} = Some(self.${n}.unwrap_or(0).checked_sub(1).unwrap_or(total - 1)); return Acao::Nada; }\n        KeyCode::Right => { self.${n}_item = 0; self.${n} = Some((self.${n}.unwrap_or(0) + 1) % total); return Acao::Nada; }\n        KeyCode::Esc if self.${n}.is_some() => { self.${n} = None; return Acao::Nada; }\n        KeyCode::Up | KeyCode::Down => {\n            let m = self.${n}.unwrap_or(0);\n            self.${n} = Some(m);\n            let itens = ${n.toUpperCase()}_ITENS[m];\n            let mut j = self.${n}_item;\n            for _ in 0..itens.len() {\n                j = if k.code == KeyCode::Up { j.checked_sub(1).unwrap_or(itens.len() - 1) } else { (j + 1) % itens.len() };\n                if itens[j].0 != "-" && itens[j].2 {\n                    break;\n                }\n            }\n            self.${n}_item = j;\n            return Acao::Nada;\n        }\n        KeyCode::Enter => {\n            if let Some(m) = self.${n} {\n                self.${n} = None;\n                return ${n}_acao(m, self.${n}_item);\n            }\n            self.${n} = Some(0);\n            return Acao::Nada;\n        }\n        _ => {}\n    }\n}`);break}
-  case 'StatusBar':{const its=rawItems(p.items).map(l=>l.trim());const L=its.filter(x=>!x.startsWith('>')),R=its.filter(x=>x.startsWith('>')).map(x=>x.slice(1).trim());
+  case 'StatusBar':{const its=rawItems(p.items).map(sbItem);const L=its.filter(x=>!x.right).map(x=>x.mk),R=its.filter(x=>x.right).map(x=>x.mk);if(rawItems(p.items).some(l=>/\[(?!progress\s|[xX ]\])[^\]]*\]/.test(l)))out.push(`${ind}// campos [..] da barra de status são desenhados como texto fixo; troque por um estado String se forem editáveis`);
    const mk=arr=>{const sp=[];arr.forEach((x,i)=>{if(i)sp.push(`Span::styled(${rs(p.sep||' ')}, Style::new().add_modifier(Modifier::DIM))`);sp.push(...spanList(' '+x+' '))});return `Line::from(vec![${sp.join(', ')}])`};
    out.push(`${ind}frame.render_widget(Paragraph::new(${mk(L)})${styleCall(st)}, ${A});`);if(R.length)out.push(`${ind}frame.render_widget(Paragraph::new(${mk(R)}).alignment(Alignment::Right), ${A});`);break}
   default:out.push(`${ind}// (${t} não gera código)`)}
