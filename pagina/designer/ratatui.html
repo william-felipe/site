@@ -669,11 +669,25 @@ function colWidths(cols,avail,sp){const n=cols.length;let rest=avail-sp*(n-1);co
  return cols.map((c,i)=>c.w?ws[i]:Math.max(0,Math.floor(rest/(nf||1))+(i===cols.findLastIndex(q=>!q.w)?rest-Math.floor(rest/(nf||1))*nf:0)))}
 function parseColsT(s){return String(s??'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^(.*?):(\d+)(%?)$/);return m?{name:m[1],w:+m[2],pct:!!m[3]}:{name:x,w:0}})}
 const splitCells=r=>String(r).split(',').map(x=>x.trim());
-def('Table',{cat:'Listas e dados',icon:'xgrid',w:50,h:10,block:' Tabela ',def:{columns:'PID:6, Nome:14, CPU:6, Memória',rows:'4121, postgres, 12%, 512 MB\n*4180, nginx, 3%, 64 MB\n4202, redis, 1%, 128 MB\n4250, worker, 25%, 300 MB',hsym:'',colsp:1,hfg:'Yellow',hbg:'',hbold:true,hmargin:0,hlfg:'',hlbg:'DarkGray',hlbold:true,zebra:false},desc:'Tabela com cabeçalho e linhas (Table). Larguras: "Nome:20" fixa, "Nome:30%" percentual, sem número = preenche.',
+const rtDtOn=p=>!!(p.search||p.colFilter||p.sortable||int(p.pageSize)>0||p.allowAdd||p.allowEdit||p.allowDelete);
+function rtDtRender(c,r,p){const inn=drawBlock(p,r);const cols=parseColsT(p.columns);if(!cols.length)return;const rows=flatItems(p.rows);const si=selIdx(rows);const dim={fg:'DarkGray'};let y=inn.y;const end=inn.y+inn.h;
+ if((p.search||p.allowAdd||p.allowEdit||p.allowDelete)&&y<end){let x=inn.x;const b=(t,on)=>{x+=text(x,y,t,on?{m:MR}:dim)+1};if(p.allowAdd)b(' n Novo ',true);if(p.allowEdit)b(' e Editar ',si>=0);if(p.allowDelete)b(' Del Excluir ',si>=0);
+  if(p.search){const w=Math.min(22,inn.x+inn.w-x);if(w>4)text(inn.x+inn.w-w,y,'/ Buscar…',dim,w)}y++}
+ const ws=colWidths(cols,inn.w-2,int(p.colsp,1));const xs=[];{let x=inn.x+2;ws.forEach(w=>{xs.push(x);x+=w+int(p.colsp,1)})}
+ if(y<end){paint({x:inn.x,y,w:inn.w,h:1},{fg:p.hfg||null,bg:p.hbg||null,m:p.hbold?MB:0});cols.forEach((q,i)=>text(xs[i],y,q.name,null,ws[i]));y++}
+ if(p.colFilter&&y<end){cols.forEach((q,i)=>text(xs[i],y,'filtrar',dim,ws[i]));y++}
+ const room=Math.max(1,end-y-1),ps=int(p.pageSize)>0?Math.min(int(p.pageSize),room):room;const shown=rows.slice(0,ps);
+ shown.forEach((rw,i)=>{const yy=y+i;if(p.zebra&&i%2)paint({x:inn.x,y:yy,w:inn.w,h:1},{bg:lum(T.bg)>.5?'#ececec':'#2a2a2a'});if(i===si){paint({x:inn.x,y:yy,w:inn.w,h:1},hlSt(p));text(inn.x,yy,'▶',null,1)}
+  splitCells(rw.text).forEach((t,k)=>{if(k<ws.length)text(xs[k],yy,t==='[x]'||t==='[X]'?'☑':t==='[ ]'?'☐':t,null,ws[k])});hot(c,inn.x,yy,inn.w,1,()=>{c.p.rows=setSel(c.p.rows,i)})});
+ if(end-1>y){text(inn.x,end-1,rows.length?`1 a ${shown.length} de ${rows.length}`:'Nenhum registro',dim);const pg=`◀ 1/${Math.max(1,Math.ceil(rows.length/ps))} ▶`;text(inn.x+inn.w-strW(pg),end-1,pg,null)}}
+def('Table',{cat:'Listas e dados',icon:'xgrid',w:50,h:10,block:' Tabela ',def:{columns:'PID:6, Nome:14, CPU:6, Memória',rows:'4121, postgres, 12%, 512 MB\n*4180, nginx, 3%, 64 MB\n4202, redis, 1%, 128 MB\n4250, worker, 25%, 300 MB',hsym:'',colsp:1,hfg:'Yellow',hbg:'',hbold:true,hmargin:0,hlfg:'',hlbg:'DarkGray',hlbold:true,zebra:false,search:true,sortable:true,allowAdd:true,allowEdit:true,allowDelete:true,pageSize:0},desc:'Tabela com cabeçalho e linhas (Table). Larguras: "Nome:20" fixa, "Nome:30%" percentual, sem número = preenche.',
  props:[P('columns','Colunas','text',{cat:'Dados',desc:'Separe por vírgula. "Nome:20" = largura fixa; "Nome:30%" = percentual; sem número = divide o resto.'}),P('rows','Linhas','list',{cat:'Dados',help:'Uma linha por registro, células separadas por vírgula. * no início marca a linha selecionada.'}),
   P('colsp','Espaço entre colunas','num',{cat:'Aparência'}),P('hfg','Cabeçalho: cor','color',{cat:'Cabeçalho'}),P('hbg','Cabeçalho: fundo','color',{cat:'Cabeçalho'}),P('hbold','Cabeçalho: negrito','bool',{cat:'Cabeçalho'}),P('hmargin','Cabeçalho: linhas em branco abaixo','num',{cat:'Cabeçalho'}),
-  P('hsym','Símbolo do selecionado','text',{cat:'Destaque'}),...HL('','DarkGray',true),P('zebra','Linhas alternadas (zebra)','bool',{cat:'Aparência'})],
- render:(c,r,p)=>{const inn=drawBlock(p,r);const cols=parseColsT(p.columns);if(!cols.length)return;const rows=flatItems(p.rows);const si=selIdx(rows);const sym=p.hsym||'';const sw=si>=0?strW(sym):0;
+  P('hsym','Símbolo do selecionado','text',{cat:'Destaque'}),...HL('','DarkGray',true),P('zebra','Linhas alternadas (zebra)','bool',{cat:'Aparência'}),
+  P('search','Busca (tecla /)','bool',{cat:'Tabela de dados',desc:'Filtra as linhas pelo texto, em todas as colunas.'}),P('colFilter','Filtro por coluna (tecla f)','bool',{cat:'Tabela de dados'}),
+  P('sortable','Ordenar (teclas 1-9 ou clique no cabeçalho)','bool',{cat:'Tabela de dados'}),P('pageSize','Linhas por página (0 = as que couberem)','num',{cat:'Tabela de dados'}),
+  P('allowAdd','Adicionar linhas (tecla n)','bool',{cat:'Tabela de dados'}),P('allowEdit','Editar linhas (e ou Enter)','bool',{cat:'Tabela de dados'}),P('allowDelete','Excluir linhas (Del, com confirmação)','bool',{cat:'Tabela de dados'})],
+ render:(c,r,p)=>{if(rtDtOn(p))return rtDtRender(c,r,p);const inn=drawBlock(p,r);const cols=parseColsT(p.columns);if(!cols.length)return;const rows=flatItems(p.rows);const si=selIdx(rows);const sym=p.hsym||'';const sw=si>=0?strW(sym):0;
   const ws=colWidths(cols,inn.w-sw,int(p.colsp,1));const drawRow=(cells,y,st)=>{let x=inn.x+sw;cells.forEach((t,i)=>{if(i<ws.length){text(x,y,t,st,ws[i]);x+=ws[i]+int(p.colsp,1)}})};
   paint({x:inn.x,y:inn.y,w:inn.w,h:1},{fg:p.hfg||null,bg:p.hbg||null,m:p.hbold?MB:0});drawRow(cols.map(c=>c.name),inn.y,null);
   const top=inn.y+1+int(p.hmargin);rows.forEach((rw,i)=>{const y=top+i;if(y>=inn.y+inn.h)return;if(p.zebra&&i%2)paint({x:inn.x,y,w:inn.w,h:1},{bg:lum(T.bg)>.5?'#ececec':'#2a2a2a'});
@@ -1518,7 +1532,7 @@ function genRatatui(forms){
  o+=`${I}${I}match self.tela {\n${scr.map(s=>`${I}${I}${I}Tela::${s.variant} => self.${s.mod}.tecla(k),`).join('\n')}\n${I}${I}}\n${I}}\n\n`;
  o+=`${I}fn clique(&mut self, coluna: u16, linha: u16) -> Acao {\n${I}${I}match self.tela {\n${scr.map(s=>`${I}${I}${I}Tela::${s.variant} => self.${s.mod}.clique(coluna, linha),`).join('\n')}\n${I}${I}}\n${I}}\n}\n\n`;
  o+=bodies.join('\n');
- o+=HELP_LAYOUT;if(ctx.need.tabela)o+=HELP_TABELA;if(ctx.need.abas)o+=HELP_ABAS;if(ctx.need.campo)o+=HELP_CAMPO;if(ctx.need.arvore)o+=HELP_ARVORE;
+ o+=HELP_LAYOUT;if(ctx.need.tabela)o+=HELP_TABELA;if(ctx.need.abas)o+=HELP_ABAS;if(ctx.need.dados)o+=HELP_DADOS;if(ctx.need.campo)o+=HELP_CAMPO;if(ctx.need.arvore)o+=HELP_ARVORE;
  return o}
 const cargoToml=()=>`[package]\nname = "${snake(PJ.name||'meu_app').replace(/_/g,'-')}"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nratatui = "0.30"\n`;
 
@@ -1526,7 +1540,7 @@ function genScreenR(s,ctx){const f=s.f,I='    ';
  const names=new Map(),used=new Set(['foco','ordem','alvos','area','resto']);
  const nm=c=>{if(names.has(c.id))return names.get(c.id);let n=snake(c.name||c.type);while(used.has(n))n+='_';used.add(n);names.set(c.id,n);return n};
  const kids=new Map();f.controls.forEach(c=>{if(!C[c.type]||c.p.visible===false||C[c.type].annot)return;const k=pkey(c);if(!kids.has(k))kids.set(k,[]);kids.get(k).push(c)});
- const fields=[],inits=[],ids=[],popups=[],keyArms=[],clickArms=[],closers=[],extraFns=[];let firstFocus=null,initFocus=null;
+ const fields=[],inits=[],ids=[],popups=[],keyArms=[],clickArms=[],closers=[],extraFns=[],captures=[];let firstFocus=null,initFocus=null;
  const idOf=c=>pascal(nm(c));
  let firstPlain=null;const addId=(c)=>{const v=idOf(c);if(!ids.includes(v))ids.push(v);if(!firstFocus)firstFocus=v;if(!firstPlain&&c.type!=='MenuBar')firstPlain=v;if(c.p.focused&&!initFocus)initFocus=v;return v};
  const scrVariant=id=>ctx.scr.find(x=>x.f.id===id)?.variant;
@@ -1646,7 +1660,16 @@ function genScreenR(s,ctx){const f=s.f,I='    ';
    if(p.scrollbar)out.push(`${ind}let mut ${n}_barra = ScrollbarState::new(${n}_total).position(self.${n}.selected().unwrap_or(0));`,`${ind}frame.render_stateful_widget(Scrollbar::new(ScrollbarOrientation::VerticalRight), ${A}.inner(Margin { vertical: 1, horizontal: 0 }), &mut ${n}_barra);`);
    out.push(`${ind}for i in 0..${n}_inner.height as usize {`,`${I2}let idx = self.${n}.offset() + i;`,`${I2}if idx < ${n}_total {`,`${I2}${I}self.alvos.push((em(${n}_inner, 0, i as u16, ${n}_inner.width, 1), Id::${v}, idx));`,`${I2}}`,`${ind}}`);
    clickArms.push(`Id::${v} => self.${n}.select(Some(i)),`);keyArms.push(`Id::${v} => match k.code {\n    KeyCode::Up => { let i = self.${n}.selected().map_or(0, |i| i.saturating_sub(1)); self.${n}.select(Some(i)); return Acao::Nada; }\n    KeyCode::Down => { let i = self.${n}.selected().map_or(0, |i| (i + 1).min(${Math.max(0,its.length-1)})); self.${n}.select(Some(i)); return Acao::Nada; }\n    KeyCode::Enter => {\n        // TODO: abrir o item selecionado de ${n}\n        return Acao::Nada;\n    }\n    _ => {}\n},`);break}
-  case 'Table':{const v=addId(c);const cols=parseColsT(p.columns);const rows=flatItems(p.rows);const si=selIdx(rows);fields.push(`${n}: TableState,`);inits.push(`${n}: TableState::default()${si>=0?`.with_selected(Some(${si}))`:''},`);const fv=foc(v);
+  case 'Table':if(rtDtOn(p)){ctx.need.dados=true;const v=addId(c);const cols=parseColsT(p.columns);const rows=flatItems(p.rows);const si=selIdx(rows);
+   fields.push(`${n}: TabelaDados,`);inits.push(`${n}: TabelaDados::nova(\n    &[${cols.map(q=>rs(q.name)).join(', ')}],\n    vec![\n${rows.map(r=>{const cells=splitCells(r.text);while(cells.length<cols.length)cells.push('');return `        vec![${cells.slice(0,cols.length).map(x=>rs(x)+'.to_string()').join(', ')}],`}).join('\n')}\n    ],\n    ${si<0?'None':`Some(${si})`},\n    OpcoesTabela { busca: ${!!p.search}, filtros: ${!!p.colFilter}, ordenar: ${!!p.sortable}, por_pagina: ${Math.max(0,int(p.pageSize))}, adicionar: ${!!p.allowAdd}, editar: ${!!p.allowEdit}, excluir: ${!!p.allowDelete} },\n),`);
+   const fv=foc(v);const wexpr=cols.map(q=>q.w?(q.pct?`Constraint::Percentage(${q.w})`:`Constraint::Length(${q.w})`):'Constraint::Fill(1)');
+   const b=blk(fv);if(b)out.push(`${ind}let ${n}_bloco = ${b};`,`${ind}let ${n}_inner = ${n}_bloco.inner(${A});`,`${ind}frame.render_widget(${n}_bloco, ${A});`);else out.push(`${ind}let ${n}_inner = ${A};`);
+   const hst={fg:p.hfg,bg:p.hbg,m:p.hbold?MB:0};
+   out.push(`${ind}let ${n}_estilo = EstiloTabela { cabecalho: ${rstyle(hst)}, destaque: ${rstyle(hlSt(p))}, zebra: ${!!p.zebra}, espaco: ${u16(p.colsp??1)} };`,`${ind}for (r, i) in self.${n}.desenhar(frame.buffer_mut(), ${n}_inner, &[${wexpr.join(', ')}], &${n}_estilo, ${fv}) {`,`${I2}self.alvos.push((r, Id::${v}, i));`,`${ind}}`);
+   popups.push([`for (r, i) in self.${n}.desenhar_janela(frame, ${A}) {`,`${I}self.alvos.push((r, Id::${v}, i));`,'}']);
+   captures.push(`if self.${n}.capturando() && self.${n}.tecla(k) {\n    return Acao::Nada;\n}`);
+   clickArms.push(`Id::${v} => self.${n}.clicar(i),`);keyArms.push(`Id::${v} => {\n    if self.${n}.tecla(k) {\n        return Acao::Nada;\n    }\n}`);break}
+  {const v=addId(c);const cols=parseColsT(p.columns);const rows=flatItems(p.rows);const si=selIdx(rows);fields.push(`${n}: TableState,`);inits.push(`${n}: TableState::default()${si>=0?`.with_selected(Some(${si}))`:''},`);const fv=foc(v);
    const wexpr=cols.map(q=>q.w?(q.pct?`Constraint::Percentage(${q.w})`:`Constraint::Length(${q.w})`):'Constraint::Fill(1)');
    out.push(`${ind}let ${n}_linhas = [\n${rows.map((r,i)=>{const cells=splitCells(r.text);while(cells.length<cols.length)cells.push('');let e=`Row::new([${cells.slice(0,cols.length).map(rs).join(', ')}])`;if(r.dis)e+='.style(Style::new().fg(Color::DarkGray))';else if(p.zebra&&i%2)e+='.style(Style::new().bg(Color::Indexed(236)))';return I2+e+','}).join('\n')}\n${ind}];`,`${ind}let ${n}_total = ${n}_linhas.len();`);
    const b=blk(fv);if(b)out.push(`${ind}let ${n}_bloco = ${b};`,`${ind}let ${n}_inner = ${n}_bloco.inner(${A});`);else out.push(`${ind}let ${n}_inner = ${A};`);
@@ -1724,7 +1747,7 @@ function genScreenR(s,ctx){const f=s.f,I='    ';
  o+=`${I}impl Estado {\n${I2}pub fn desenhar(&mut self, frame: &mut Frame) {\n${I3}let area = frame.area();\n${I3}self.alvos.clear();\n${I3}self.ordem.clear();\n\n${body.map(l=>I+l).join('\n')}\n`;
  if(popups.length)o+='\n'+popups.map(pp=>pp.map(l=>I3+l).join('\n')).join('\n')+'\n';
  o+=`${I2}}\n\n`;
- o+=`${I2}pub fn tecla(&mut self, k: KeyEvent) -> Acao {\n${I3}match k.code {\n${I3}${I}KeyCode::Tab => return self.mover_foco(1),\n${I3}${I}KeyCode::BackTab => return self.mover_foco(-1),\n${I3}${I}_ => {}\n${I3}}\n`;
+ o+=`${I2}pub fn tecla(&mut self, k: KeyEvent) -> Acao {\n${captures.map(a=>a.split('\n').map(l=>I3+l).join('\n')).join('\n')}${captures.length?'\n':''}${I3}match k.code {\n${I3}${I}KeyCode::Tab => return self.mover_foco(1),\n${I3}${I}KeyCode::BackTab => return self.mover_foco(-1),\n${I3}${I}_ => {}\n${I3}}\n`;
  if(keyArms.length)o+=`${I3}if let Some(id) = self.foco {\n${I3}${I}match id {\n${keyArms.map(a=>a.split('\n').map(l=>I3+I2+l).join('\n')).join('\n')}\n${ids.length>new Set(keyArms.map(a=>a.match(/^Id::(\w+)/)[1])).size?`${I3}${I2}_ => {}\n`:''}${I3}${I}}\n${I3}}\n`;
  o+=`${I3}match k.code {\n${I3}${I}KeyCode::Char('q') | KeyCode::Esc => Acao::Sair,\n${I3}${I}_ => Acao::Nada,\n${I3}}\n${I2}}\n\n`;
  o+=`${I2}pub fn clique(&mut self, coluna: u16, linha: u16) -> Acao {\n${I3}let pos = Position::new(coluna, linha);\n${I3}let achado = self.alvos.iter().rev().find(|(r, _, _)| r.contains(pos)).copied();\n${I3}let alvo = achado.map(|(_, id, _)| id);\n`;
@@ -1779,6 +1802,490 @@ fn em(area: Rect, x: u16, y: u16, w: u16, h: u16) -> Rect {
 /// Linha do meio de uma área (para centralizar texto na vertical).
 fn linha_meio(r: Rect) -> Rect {
     Rect { y: r.y + r.height.saturating_sub(1) / 2, height: r.height.min(1), ..r }
+}
+`;
+const HELP_DADOS=`
+// ---------- tabela de dados (busca, filtros, ordenação, páginas, incluir/editar/excluir) ----------
+
+/// O que a tabela oferece ao usuário.
+#[derive(Clone, Copy)]
+pub struct OpcoesTabela {
+    pub busca: bool,
+    pub filtros: bool,
+    pub ordenar: bool,
+    /// Linhas por página (0 = as que couberem).
+    pub por_pagina: usize,
+    pub adicionar: bool,
+    pub editar: bool,
+    pub excluir: bool,
+}
+
+/// Cores da tabela.
+pub struct EstiloTabela {
+    pub cabecalho: Style,
+    pub destaque: Style,
+    pub zebra: bool,
+    pub espaco: u16,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum ModoTabela {
+    Normal,
+    Busca,
+    Filtro(usize),
+    Formulario,
+    Excluir,
+}
+
+/// Dados e estado de uma tabela. Células "[x]" e "[ ]" são caixas de seleção.
+/// Teclas: ↑↓ linha, PgUp/PgDn página, / busca, f filtros, 1-9 ordena pela coluna,
+/// n novo, e ou Enter edita, Del exclui.
+pub struct TabelaDados {
+    pub colunas: Vec<String>,
+    pub linhas: Vec<Vec<String>>,
+    pub busca: String,
+    pub filtros: Vec<String>,
+    /// Coluna ordenada e se é crescente.
+    pub ordem: Option<(usize, bool)>,
+    pub pagina: usize,
+    /// Índice em linhas da linha selecionada.
+    pub selecionada: Option<usize>,
+    pub opcoes: OpcoesTabela,
+    modo: ModoTabela,
+    edicao: Option<usize>,
+    campos: Vec<String>,
+    campo: usize,
+    por_pagina: usize,
+}
+
+fn e_caixa(c: &str) -> bool {
+    matches!(c, "[x]" | "[X]" | "[ ]")
+}
+
+impl TabelaDados {
+    pub fn nova(colunas: &[&str], linhas: Vec<Vec<String>>, selecionada: Option<usize>, opcoes: OpcoesTabela) -> Self {
+        Self {
+            colunas: colunas.iter().map(|c| c.to_string()).collect(),
+            filtros: vec![String::new(); colunas.len()],
+            linhas,
+            busca: String::new(),
+            ordem: None,
+            pagina: 0,
+            selecionada,
+            opcoes,
+            modo: ModoTabela::Normal,
+            edicao: None,
+            campos: Vec::new(),
+            campo: 0,
+            por_pagina: 1,
+        }
+    }
+
+    /// Índices das linhas que passam na busca e nos filtros, na ordem escolhida.
+    pub fn visiveis(&self) -> Vec<usize> {
+        let busca = self.busca.to_lowercase();
+        let mut v: Vec<usize> = (0..self.linhas.len())
+            .filter(|&i| {
+                let l = &self.linhas[i];
+                (busca.is_empty() || l.iter().any(|c| c.to_lowercase().contains(&busca)))
+                    && self.filtros.iter().enumerate().all(|(k, f)| {
+                        f.is_empty() || l.get(k).is_some_and(|c| c.to_lowercase().contains(&f.to_lowercase()))
+                    })
+            })
+            .collect();
+        if let Some((col, crescente)) = self.ordem {
+            v.sort_by(|&a, &b| {
+                let x = self.linhas[a].get(col).map(String::as_str).unwrap_or("");
+                let y = self.linhas[b].get(col).map(String::as_str).unwrap_or("");
+                let o = match (x.replace(',', ".").parse::<f64>(), y.replace(',', ".").parse::<f64>()) {
+                    (Ok(p), Ok(q)) => p.partial_cmp(&q).unwrap_or(std::cmp::Ordering::Equal),
+                    _ => x.to_lowercase().cmp(&y.to_lowercase()),
+                };
+                if crescente { o } else { o.reverse() }
+            });
+        }
+        v
+    }
+
+    /// true enquanto a tabela usa todas as teclas (busca, filtro, formulário ou confirmação).
+    pub fn capturando(&self) -> bool {
+        self.modo != ModoTabela::Normal
+    }
+
+    fn ordenar_por(&mut self, k: usize) {
+        if !self.opcoes.ordenar || k >= self.colunas.len() {
+            return;
+        }
+        self.ordem = match self.ordem {
+            Some((c, true)) if c == k => Some((k, false)),
+            Some((c, false)) if c == k => None,
+            _ => Some((k, true)),
+        };
+    }
+
+    fn abrir_formulario(&mut self, linha: Option<usize>) {
+        let n = self.colunas.len();
+        self.campos = match linha {
+            Some(i) => {
+                let mut l = self.linhas[i].clone();
+                l.resize(n, String::new());
+                l
+            }
+            None => (0..n)
+                .map(|k| {
+                    let caixa = self.linhas.first().and_then(|l| l.get(k)).is_some_and(|c| e_caixa(c));
+                    if caixa { "[ ]".to_string() } else { String::new() }
+                })
+                .collect(),
+        };
+        self.edicao = linha;
+        self.campo = 0;
+        self.modo = ModoTabela::Formulario;
+    }
+
+    fn salvar(&mut self) {
+        let campos = std::mem::take(&mut self.campos);
+        match self.edicao {
+            Some(i) if i < self.linhas.len() => self.linhas[i] = campos,
+            _ => {
+                self.linhas.push(campos);
+                self.selecionada = Some(self.linhas.len() - 1);
+                self.pagina = usize::MAX;
+            }
+        }
+        self.modo = ModoTabela::Normal;
+    }
+
+    fn mover(&mut self, passo: isize) {
+        let v = self.visiveis();
+        if v.is_empty() {
+            return;
+        }
+        let atual = self.selecionada.and_then(|s| v.iter().position(|&i| i == s));
+        let novo = match atual {
+            Some(p) => (p as isize + passo).clamp(0, v.len() as isize - 1) as usize,
+            None => 0,
+        };
+        self.selecionada = Some(v[novo]);
+        self.pagina = novo / self.por_pagina.max(1);
+    }
+
+    /// Trata uma tecla. Devolve true se a tecla foi usada pela tabela.
+    pub fn tecla(&mut self, k: KeyEvent) -> bool {
+        let n = self.colunas.len();
+        match self.modo {
+            ModoTabela::Formulario => {
+                let caixa = e_caixa(&self.campos[self.campo]);
+                match k.code {
+                    KeyCode::Esc => self.modo = ModoTabela::Normal,
+                    KeyCode::Enter => self.salvar(),
+                    KeyCode::Up | KeyCode::BackTab => self.campo = (self.campo + n - 1) % n,
+                    KeyCode::Down | KeyCode::Tab => self.campo = (self.campo + 1) % n,
+                    KeyCode::Char(' ') if caixa => {
+                        let c = &mut self.campos[self.campo];
+                        *c = if c == "[ ]" { "[x]" } else { "[ ]" }.to_string();
+                    }
+                    KeyCode::Char(c) if !caixa => self.campos[self.campo].push(c),
+                    KeyCode::Backspace if !caixa => {
+                        self.campos[self.campo].pop();
+                    }
+                    _ => {}
+                }
+                true
+            }
+            ModoTabela::Excluir => {
+                if matches!(k.code, KeyCode::Char('s' | 'S' | 'y' | 'Y') | KeyCode::Enter) {
+                    if let Some(i) = self.selecionada.filter(|&i| i < self.linhas.len()) {
+                        self.linhas.remove(i);
+                    }
+                    self.selecionada = None;
+                }
+                self.modo = ModoTabela::Normal;
+                true
+            }
+            ModoTabela::Busca => {
+                match k.code {
+                    KeyCode::Esc => {
+                        self.busca.clear();
+                        self.modo = ModoTabela::Normal;
+                    }
+                    KeyCode::Enter | KeyCode::Tab => self.modo = ModoTabela::Normal,
+                    KeyCode::Backspace => {
+                        self.busca.pop();
+                    }
+                    KeyCode::Char(c) => self.busca.push(c),
+                    _ => {}
+                }
+                self.pagina = 0;
+                true
+            }
+            ModoTabela::Filtro(col) => {
+                match k.code {
+                    KeyCode::Esc | KeyCode::Enter => self.modo = ModoTabela::Normal,
+                    KeyCode::Tab | KeyCode::Right => self.modo = ModoTabela::Filtro((col + 1) % n),
+                    KeyCode::BackTab | KeyCode::Left => self.modo = ModoTabela::Filtro((col + n - 1) % n),
+                    KeyCode::Backspace => {
+                        self.filtros[col].pop();
+                    }
+                    KeyCode::Char(c) => self.filtros[col].push(c),
+                    _ => {}
+                }
+                self.pagina = 0;
+                true
+            }
+            ModoTabela::Normal => {
+                let o = OpcoesTabela { ..self.opcoes };
+                match k.code {
+                    KeyCode::Up => self.mover(-1),
+                    KeyCode::Down => self.mover(1),
+                    KeyCode::Home => self.mover(isize::MIN / 2),
+                    KeyCode::End => self.mover(isize::MAX / 2),
+                    KeyCode::PageUp => self.mover(-(self.por_pagina as isize)),
+                    KeyCode::PageDown => self.mover(self.por_pagina as isize),
+                    KeyCode::Char('/') if o.busca => self.modo = ModoTabela::Busca,
+                    KeyCode::Char('f') if o.filtros => self.modo = ModoTabela::Filtro(0),
+                    KeyCode::Char(c @ '1'..='9') if o.ordenar => self.ordenar_por(c as usize - '1' as usize),
+                    KeyCode::Char('n') | KeyCode::Insert if o.adicionar => self.abrir_formulario(None),
+                    KeyCode::Char('e') | KeyCode::Enter if o.editar && self.selecionada.is_some() => {
+                        self.abrir_formulario(self.selecionada)
+                    }
+                    KeyCode::Delete | KeyCode::Char('x') if o.excluir && self.selecionada.is_some() => {
+                        self.modo = ModoTabela::Excluir
+                    }
+                    _ => return false,
+                }
+                true
+            }
+        }
+    }
+
+    /// Trata um clique num alvo devolvido por desenhar / desenhar_janela.
+    pub fn clicar(&mut self, alvo: usize) {
+        match alvo {
+            i if i < 1_000_000 => self.selecionada = Some(i),
+            i if i < 2_000_000 => self.ordenar_por(i - 1_000_000),
+            2_000_000 if self.opcoes.adicionar => self.abrir_formulario(None),
+            2_000_001 if self.selecionada.is_some() => self.abrir_formulario(self.selecionada),
+            2_000_002 if self.selecionada.is_some() => self.modo = ModoTabela::Excluir,
+            2_000_003 => self.modo = ModoTabela::Busca,
+            i if (2_100_000..2_200_000).contains(&i) => self.modo = ModoTabela::Filtro(i - 2_100_000),
+            3_000_000 => self.pagina = self.pagina.saturating_sub(1),
+            3_000_001 => self.pagina += 1,
+            4_000_000 => self.salvar(),
+            4_000_001 => self.modo = ModoTabela::Normal,
+            i if (4_100_000..4_200_000).contains(&i) => {
+                self.campo = i - 4_100_000;
+                if e_caixa(&self.campos[self.campo]) {
+                    let c = &mut self.campos[self.campo];
+                    *c = if c == "[ ]" { "[x]" } else { "[ ]" }.to_string();
+                }
+            }
+            5_000_000 => {
+                if let Some(i) = self.selecionada.filter(|&i| i < self.linhas.len()) {
+                    self.linhas.remove(i);
+                }
+                self.selecionada = None;
+                self.modo = ModoTabela::Normal;
+            }
+            5_000_001 => self.modo = ModoTabela::Normal,
+            _ => {}
+        }
+    }
+
+    /// Desenha a tabela em area e devolve as áreas clicáveis (área, alvo).
+    pub fn desenhar(&mut self, buf: &mut Buffer, area: Rect, larguras: &[Constraint], e: &EstiloTabela, foco: bool) -> Vec<(Rect, usize)> {
+        let mut alvos = Vec::new();
+        let o = OpcoesTabela { ..self.opcoes };
+        let fraco = Style::new().fg(Color::DarkGray);
+        let barra = o.busca || o.adicionar || o.editar || o.excluir;
+        let mut y = area.y;
+        let fim_y = area.bottom();
+        if barra && y < fim_y {
+            let mut x = area.x;
+            let sel = self.selecionada.is_some();
+            let mut botao = |x: &mut u16, texto: &str, ativo: bool, alvo: usize, alvos: &mut Vec<(Rect, usize)>| {
+                let st = if ativo { Style::new().add_modifier(Modifier::REVERSED) } else { fraco };
+                let (nx, _) = buf.set_stringn(*x, y, texto, area.right().saturating_sub(*x) as usize, st);
+                alvos.push((Rect::new(*x, y, nx - *x, 1), alvo));
+                *x = nx + 1;
+            };
+            if o.adicionar {
+                botao(&mut x, " n Novo ", true, 2_000_000, &mut alvos);
+            }
+            if o.editar {
+                botao(&mut x, " e Editar ", sel, 2_000_001, &mut alvos);
+            }
+            if o.excluir {
+                botao(&mut x, " Del Excluir ", sel, 2_000_002, &mut alvos);
+            }
+            if o.busca {
+                let ativo = self.modo == ModoTabela::Busca;
+                let texto = if self.busca.is_empty() && !ativo {
+                    "/ Buscar…".to_string()
+                } else {
+                    format!("/ {}{}", self.busca, if ativo { "▏" } else { "" })
+                };
+                let w = 22.min(area.width.saturating_sub(x - area.x));
+                let r = Rect::new(area.right().saturating_sub(w), y, w, 1);
+                let st = if ativo { Style::new().add_modifier(Modifier::UNDERLINED) } else if self.busca.is_empty() { fraco } else { Style::new() };
+                buf.set_stringn(r.x, y, texto, w as usize, st);
+                alvos.push((r, 2_000_003));
+            }
+            y += 1;
+        }
+        let colunas = Layout::horizontal(larguras.to_vec())
+            .flex(Flex::Start)
+            .spacing(e.espaco)
+            .split(Rect::new(area.x + 2, y, area.width.saturating_sub(2), 1));
+        if y < fim_y {
+            buf.set_style(Rect::new(area.x, y, area.width, 1), e.cabecalho);
+            for (k, c) in colunas.iter().enumerate() {
+                let seta = match self.ordem {
+                    Some((col, true)) if col == k => " ▲",
+                    Some((col, false)) if col == k => " ▼",
+                    _ => "",
+                };
+                let nome = self.colunas.get(k).map(String::as_str).unwrap_or("");
+                buf.set_stringn(c.x, y, format!("{nome}{seta}"), c.width as usize, e.cabecalho);
+                alvos.push((Rect::new(c.x, y, c.width, 1), 1_000_000 + k));
+            }
+            y += 1;
+        }
+        if o.filtros && y < fim_y {
+            for (k, c) in colunas.iter().enumerate() {
+                let ativo = self.modo == ModoTabela::Filtro(k);
+                let f = &self.filtros[k];
+                let (texto, st) = if f.is_empty() && !ativo {
+                    ("filtrar".to_string(), fraco)
+                } else {
+                    (format!("{f}{}", if ativo { "▏" } else { "" }), Style::new().add_modifier(if ativo { Modifier::UNDERLINED } else { Modifier::empty() }))
+                };
+                buf.set_stringn(c.x, y, texto, c.width as usize, st);
+                alvos.push((Rect::new(c.x, y, c.width, 1), 2_100_000 + k));
+            }
+            y += 1;
+        }
+        let rodape = 1u16;
+        let altura = fim_y.saturating_sub(y + rodape).max(1) as usize;
+        let por = if o.por_pagina > 0 { o.por_pagina.min(altura) } else { altura };
+        self.por_pagina = por;
+        let v = self.visiveis();
+        let paginas = v.len().div_ceil(por).max(1);
+        self.pagina = self.pagina.min(paginas - 1);
+        let ini = (self.pagina * por).min(v.len());
+        let fim = (ini + por).min(v.len());
+        for (n, &i) in v[ini..fim].iter().enumerate() {
+            let ly = y + n as u16;
+            let linha = Rect::new(area.x, ly, area.width, 1);
+            let marcada = self.selecionada == Some(i);
+            if marcada {
+                buf.set_style(linha, e.destaque);
+                buf.set_stringn(area.x, ly, "▶", 1, e.destaque);
+            } else if e.zebra && n % 2 == 1 {
+                buf.set_style(linha, Style::new().bg(Color::Indexed(236)));
+            }
+            for (k, c) in colunas.iter().enumerate() {
+                let celula = self.linhas[i].get(k).map(String::as_str).unwrap_or("");
+                let texto = match celula {
+                    "[x]" | "[X]" => "☑",
+                    "[ ]" => "☐",
+                    t => t,
+                };
+                buf.set_stringn(c.x, ly, texto, c.width as usize, Style::new());
+            }
+            alvos.push((linha, i));
+        }
+        if v.is_empty() && y < fim_y {
+            buf.set_stringn(area.x + 2, y, "Nenhum registro encontrado", area.width.saturating_sub(2) as usize, fraco);
+        }
+        let ry = fim_y.saturating_sub(1);
+        if ry > y {
+            let info = if v.is_empty() {
+                "Nenhum registro".to_string()
+            } else {
+                format!("{} a {} de {}{}", ini + 1, fim, v.len(), if v.len() < self.linhas.len() { " (filtrado)" } else { "" })
+            };
+            buf.set_stringn(area.x, ry, info, area.width as usize, fraco);
+            let pag = format!("◀ {}/{} ▶", self.pagina + 1, paginas);
+            let w = pag.chars().count() as u16;
+            if area.width > w {
+                let px = area.right() - w;
+                buf.set_stringn(px, ry, pag, w as usize, if foco { Style::new() } else { fraco });
+                alvos.push((Rect::new(px, ry, 1, 1), 3_000_000));
+                alvos.push((Rect::new(area.right() - 1, ry, 1, 1), 3_000_001));
+            }
+        }
+        alvos
+    }
+
+    /// Janela de edição ou de confirmação, desenhada por cima de tudo.
+    pub fn desenhar_janela(&self, frame: &mut Frame, perto: Rect) -> Vec<(Rect, usize)> {
+        let mut alvos = Vec::new();
+        let tela = frame.area();
+        match self.modo {
+            ModoTabela::Formulario => {
+                let rotulo = self.colunas.iter().map(|c| c.chars().count()).max().unwrap_or(4) as u16 + 2;
+                let w = (rotulo + 30).min(tela.width.saturating_sub(2)).max(20);
+                let h = (self.colunas.len() as u16 + 4).min(tela.height);
+                let r = centro(perto, tela, w, h);
+                frame.render_widget(Clear, r);
+                let titulo = if self.edicao.is_some() { " Editar registro " } else { " Novo registro " };
+                let bloco = Block::bordered().border_type(BorderType::Rounded).title(titulo);
+                let dentro = bloco.inner(r);
+                frame.render_widget(bloco, r);
+                let buf = frame.buffer_mut();
+                for (k, nome) in self.colunas.iter().enumerate() {
+                    let y = dentro.y + k as u16;
+                    if y >= dentro.bottom() {
+                        break;
+                    }
+                    buf.set_stringn(dentro.x, y, nome, rotulo as usize, Style::new().fg(Color::Gray));
+                    let ativo = k == self.campo;
+                    let v = &self.campos[k];
+                    let texto = match v.as_str() {
+                        "[x]" | "[X]" => "☑".to_string(),
+                        "[ ]" => "☐".to_string(),
+                        t => format!("{t}{}", if ativo { "▏" } else { "" }),
+                    };
+                    let st = if ativo { Style::new().add_modifier(Modifier::REVERSED) } else { Style::new().add_modifier(Modifier::UNDERLINED) };
+                    let campo = Rect::new(dentro.x + rotulo, y, dentro.width.saturating_sub(rotulo), 1);
+                    buf.set_style(campo, st);
+                    buf.set_stringn(campo.x, y, texto, campo.width as usize, st);
+                    alvos.push((campo, 4_100_000 + k));
+                }
+                let y = dentro.bottom().saturating_sub(1);
+                let (x1, _) = buf.set_stringn(dentro.x, y, " Salvar (Enter) ", 16, Style::new().add_modifier(Modifier::REVERSED));
+                alvos.push((Rect::new(dentro.x, y, x1 - dentro.x, 1), 4_000_000));
+                let (x2, _) = buf.set_stringn(x1 + 1, y, " Cancelar (Esc) ", 16, Style::new());
+                alvos.push((Rect::new(x1 + 1, y, x2 - x1 - 1, 1), 4_000_001));
+            }
+            ModoTabela::Excluir => {
+                let r = centro(perto, tela, 34, 5);
+                frame.render_widget(Clear, r);
+                let bloco = Block::bordered().border_type(BorderType::Rounded).title(" Excluir ");
+                let dentro = bloco.inner(r);
+                frame.render_widget(bloco, r);
+                let buf = frame.buffer_mut();
+                buf.set_stringn(dentro.x, dentro.y, "Excluir a linha selecionada?", dentro.width as usize, Style::new());
+                let y = dentro.y + 2;
+                let (x1, _) = buf.set_stringn(dentro.x, y, " Sim (s) ", 9, Style::new().add_modifier(Modifier::REVERSED));
+                alvos.push((Rect::new(dentro.x, y, x1 - dentro.x, 1), 5_000_000));
+                let (x2, _) = buf.set_stringn(x1 + 1, y, " Não (n) ", 9, Style::new());
+                alvos.push((Rect::new(x1 + 1, y, x2 - x1 - 1, 1), 5_000_001));
+            }
+            _ => {}
+        }
+        alvos
+    }
+}
+
+/// Retângulo w×h centrado em perto, sem sair da tela.
+fn centro(perto: Rect, tela: Rect, w: u16, h: u16) -> Rect {
+    let w = w.min(tela.width);
+    let h = h.min(tela.height);
+    let x = (perto.x + perto.width / 2).saturating_sub(w / 2).clamp(tela.x, tela.right() - w);
+    let y = (perto.y + perto.height / 2).saturating_sub(h / 2).clamp(tela.y, tela.bottom() - h);
+    Rect::new(x, y, w, h)
 }
 `;
 const HELP_ABAS=`

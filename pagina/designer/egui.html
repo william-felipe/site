@@ -114,6 +114,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .icogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;max-height:52vh;overflow:auto;padding:2px}
 .icogrid.small{grid-template-columns:repeat(auto-fill,minmax(70px,1fr));max-height:30vh}
 .icotile{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel);cursor:pointer;color:inherit;font:inherit}
+.icogrid.sym{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}.icogrid .icogrp{grid-column:1/-1;font-weight:600;font-size:12px;margin-top:4px}.icoadd{margin-top:8px;display:flex;gap:6px;align-items:center}.icoadd input{width:120px}
 .icotile:hover{border-color:var(--accent,#0a64c8)}.icotile.on{outline:2px solid var(--accent,#0a64c8);outline-offset:-1px}
 .icotile .ip{display:grid;place-items:center;width:34px;height:34px;font-size:20px;color:var(--dim)}.icotile .in{font-size:11px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .icotile .idel{position:absolute;top:1px;right:4px;color:var(--dim);font-size:14px}.icotile .idel:hover{color:#c42b1c}
@@ -722,10 +723,26 @@ def('NavigationView',{cat:'Menus e barras',icon:'xnav',w:200,h:240,def:{items:'*
    s+=ico(it.icon||'grid',16,y+8,18,it.sel?T.selText:FG);if(!p.compact)s+=tx(46,y+17,it.text,{fill:it.sel?T.selText:FG});y+=38});return s}});
 
 /* dados */
-def('DataGridView',{cat:'Dados',icon:'xgrid',w:420,h:180,def:{columns:'ID:50,Nome,E-mail,Ativo:60',rows:'1,Ana Souza,ana@exemplo.com,[x]\n*2,Bruno Lima,bruno@exemplo.com,[x]\n3,Carla Dias,carla@exemplo.com,[ ]',rowHeaders:true,alt:true},
+def('DataGridView',{cat:'Dados',icon:'xgrid',w:460,h:240,def:{columns:'ID:50,Nome,E-mail,Ativo:60',rows:'1,Ana Souza,ana@exemplo.com,[x]\n*2,Bruno Lima,bruno@exemplo.com,[x]\n3,Carla Dias,carla@exemplo.com,[ ]',rowHeaders:true,alt:true,search:true,sortable:true,allowAdd:true,allowEdit:true,allowDelete:true,pageSize:10},
  desc:'Tabela de dados. Colunas separadas por vírgula ("Nome:120" define a largura). Linhas: uma por linha; * marca a selecionada; [x]/[ ] vira caixa de seleção.',
- props:[P('columns','Columns','text',{cat:'Dados'}),P('rows','Rows','list',{cat:'Dados',help:'Uma linha por linha, células separadas por vírgula.\n* no início = linha selecionada · [x] / [ ] = célula com caixa de seleção'}),P('rowHeaders','RowHeadersVisible','bool',{cat:'Aparência'}),P('alt','Linhas alternadas','bool',{cat:'Aparência'})],
- render:(c,w,h,p)=>gridRender(c,w,h,p,true)});
+ props:[P('columns','Columns','text',{cat:'Dados'}),P('rows','Rows','list',{cat:'Dados',help:'Uma linha por linha, células separadas por vírgula.\n* no início = linha selecionada · [x] / [ ] = célula com caixa de seleção'}),P('rowHeaders','RowHeadersVisible','bool',{cat:'Aparência'}),P('alt','Linhas alternadas','bool',{cat:'Aparência'}),
+  P('search','Caixa de busca','bool',{cat:'Tabela de dados',desc:'Filtra as linhas pelo texto digitado, em todas as colunas (como no DataTables).'}),P('colFilter','Filtro por coluna','bool',{cat:'Tabela de dados',desc:'Uma caixa de filtro embaixo de cada cabeçalho.'}),
+  P('sortable','Ordenar ao clicar no cabeçalho','bool',{cat:'Tabela de dados',desc:'Clique alterna crescente, decrescente e sem ordem. Números são comparados como números.'}),
+  P('pageSize','Linhas por página (0 = todas)','num',{cat:'Tabela de dados'}),
+  P('allowAdd','Adicionar linhas (botão Novo)','bool',{cat:'Tabela de dados'}),P('allowEdit','Editar linhas (botão e duplo clique)','bool',{cat:'Tabela de dados'}),P('allowDelete','Excluir linhas (com confirmação)','bool',{cat:'Tabela de dados'})],
+ render:(c,w,h,p)=>dtRender(c,w,h,p)});
+const dtOn=p=>!!(p.search||p.colFilter||p.sortable||num(p.pageSize)>0||p.allowAdd||p.allowEdit||p.allowDelete);
+function dtRender(c,w,h,p){if(!dtOn(p))return gridRender(c,w,h,p,true);
+ const bar=p.search||p.allowAdd||p.allowEdit||p.allowDelete,top=bar?32:0,ps=Math.max(0,Math.round(num(p.pageSize))),bot=ps>0?28:0;let s='';
+ const rows=String(p.rows??'').split('\n').filter(r=>r.trim());const shown=ps>0?rows.slice(0,ps):rows;
+ if(bar){let x=0;const b=(t,ic,on=true)=>{const bw=tw(t,FONT)+(ic?30:16);s+=face(x,3,bw,26,false)+(ic?ico(ic,x+7,9,14,on?FG:T.dim):'')+tx(x+(ic?25:8),16,t,{fill:on?FG:T.dim});x+=bw+4};
+  const sel=rows.some(r=>r.trim().startsWith('*'));if(p.allowAdd)b('+ Novo','');if(p.allowEdit)b('Editar','edit',sel);if(p.allowDelete)b('Excluir','trash',sel);
+  if(p.search){const sw=Math.min(180,w-x-4);if(sw>60){s+=field(w-sw,3,sw,26);s+=ico('search',w-sw+6,9,14,T.dim)+tx(w-sw+26,16,'Buscar…',{fill:T.dim})}}}
+ s+=`<g transform="translate(0,${top})">${gridRender(c,w,h-top-bot,{...p,rows:shown.join('\n')},true)}</g>`;
+ if(bot){const n=rows.length;s+=tx(2,h-bot/2+1,n?`Mostrando 1 a ${shown.length} de ${n}`:'Nenhum registro',{fill:T.dim});const pg=Math.max(1,Math.ceil(n/ps));let x=w;
+  const pb=(t,on,act)=>{const bw=Math.max(24,tw(t,FONT)+12);x-=bw+3;s+=act?rr(x,h-bot+3,bw,22,T.accent,'none',T.r):face(x,h-bot+3,bw,22,false);s+=tx(x+bw/2,h-bot+14,t,{anchor:'middle',fill:act?T.accentText:on?FG:T.dim})};
+  pb('»',pg>1);for(let k=Math.min(pg,5);k>=1;k--)pb(String(k),true,k===1);pb('«',false)}
+ return s}
 def('ListView',{cat:'Dados',icon:'xlv',w:360,h:170,def:{view:'Detalhes',columns:'Nome,Tamanho:80,Tipo:100',rows:'@folder Documentos,,Pasta\n*@file relatorio.pdf,240 KB,PDF\n@image foto.png,1,2 MB,Imagem',gridLines:false},
  desc:'Lista com modos de exibição (Detalhes, Ícones grandes, Lista).',
  props:[P('view','View','select',{options:['Detalhes','Ícones grandes','Lista'],cat:'Aparência'}),P('columns','Columns','text',{cat:'Dados'}),P('rows','Items','list',{cat:'Dados',help:'Uma linha por item, colunas separadas por vírgula. @icone no início da primeira célula. * = selecionado.'}),P('gridLines','GridLines','bool',{cat:'Aparência'})],
@@ -738,9 +755,10 @@ function gridRender(c,w,h,p,isGrid){
  let s=field(0,0,w,h,isGrid?(p.backColor||(T.mono?T.ctrl:T.ctrl2)):(p.backColor||T.ctrl));
  const widths=fitCols(cols,w-rh0-b*2);let x=b+rh0;
  s+=rf(b,b,w-2*b,hh,T.header);if(T.bevel){let xx=b+rh0;widths.forEach(cw=>{s+=bev(xx,b,cw,hh,true);xx+=cw});if(rh0)s+=bev(b,b,rh0,hh,true)}else s+=ln(b,b+hh-1,w-b,b+hh-1,T.border);
- cols.forEach((col,i)=>{s+=tx(x+6,b+hh/2,col.name,{font:{...FONT,b:!T.bevel}});x+=widths[i];if(!T.bevel)s+=ln(x-1,b,x-1,b+hh,T.grid)});
+ cols.forEach((col,i)=>{s+=tx(x+6,b+hh/2,col.name,{font:{...FONT,b:!T.bevel}});if(isGrid&&p.sortable&&widths[i]>tw(col.name,FONT)+24){s+=tri(x+widths[i]-10,b+hh/2-3,6,i===0?FG:T.dim,'up')+tri(x+widths[i]-10,b+hh/2+3,6,T.dim,'down')}x+=widths[i];if(!T.bevel)s+=ln(x-1,b,x-1,b+hh,T.grid)});
+ const fr=isGrid&&p.colFilter?rh+4:0;if(fr){let fx=b+rh0;s+=rf(b,b+hh,w-2*b,fr,T.header);widths.forEach(cw=>{s+=field(fx+2,b+hh+2,cw-4,fr-4)+tx(fx+7,b+hh+fr/2,'filtrar',{fill:T.dim,font:{...FONT,s:FONT.s-1}});fx+=cw})}
  const rows=String(p.rows??'').split('\n').filter(r=>r.trim());
- rows.forEach((r,ri)=>{let t=r.trim(),sel=false;if(t.startsWith('*')){sel=true;t=t.slice(1).trim()}const cells=splitRow(t);const y=b+hh+ri*rh;
+ rows.forEach((r,ri)=>{let t=r.trim(),sel=false;if(t.startsWith('*')){sel=true;t=t.slice(1).trim()}const cells=splitRow(t);const y=b+hh+fr+ri*rh;
   const bg=sel?T.sel:(p.alt&&ri%2?T.ctrl2:T.ctrl);s+=rf(b+rh0,y,w-2*b-rh0,rh,isGrid||sel?bg:'none');
   if(rh0){s+=rf(b,y,rh0,rh,T.header);if(T.bevel)s+=bev(b,y,rh0,rh,true);else s+=ln(b+rh0-1,y,b+rh0-1,y+rh,T.border);if(sel)s+=tri(b+rh0/2,y+rh/2,7,FG,'right')}
   let xx=b+rh0;cells.forEach((cell,ci)=>{if(ci>=widths.length)return;const cw=widths[ci];let m,txt=cell,icon='';
@@ -1336,8 +1354,8 @@ function renderProps(){const f=form();const cs=selCtrls();const c=cs[0]||null;co
     case 'menuopen':{const its=parseTree(c.p.items);const top=String(v??'').split('/')[0];ed=`<select id="${id}" data-k="${d.key}"><option value="">(fechado)</option>${its.map((it,i)=>`<option value="${i}"${top===String(i)?' selected':''}>${esc(stripAmp(it.text))}</option>`).join('')}</select>`;break}
     case 'image':ed=`<button class="mini" data-img="1">${v?'Trocar...':'Carregar...'}</button>${v?'<button class="mini" data-clear="image">Remover</button>':''}`;break;
     case 'strokes':ed=`<span class="cv">${(v||[]).length} traço(s)</span><button class="mini" data-draw="1">Desenhar</button>`;break;
-    case 'area':case 'list':h+=`<div class="prow tall"><label for="${id}" title="${esc(d.label)}">${esc(d.label)}${d.type==='list'?` <button class="mini" data-list="${d.key}">Editar...</button>`:''}</label><div class="ed"><textarea id="${id}" data-k="${d.key}" rows="${d.type==='list'?5:3}" spellcheck="false">${esc(v??'')}</textarea></div></div>`;return;
-    default:ed=`<input type="text" id="${id}" data-k="${d.key}" value="${esc(v??'')}">`}
+    case 'area':case 'list':h+=`<div class="prow tall"><label for="${id}" title="${esc(d.label)}">${esc(d.label)}${d.type==='list'?` <button class="mini" data-list="${d.key}">Editar...</button>`:''}${symBtn(d)}</label><div class="ed"><textarea id="${id}" data-k="${d.key}" rows="${d.type==='list'?5:3}" spellcheck="false">${esc(v??'')}</textarea></div></div>`;return;
+    default:ed=`<input type="text" id="${id}" data-k="${d.key}" value="${esc(v??'')}">${symBtn(d)}`}
    h+=`<div class="prow"><label for="${id}" title="${esc(d.label)}">${esc(d.label)}</label><div class="ed">${ed}</div></div>`})});
  const box=$('#props');const st=box.scrollTop;box.innerHTML=h;box.scrollTop=st;
  const cd=c?C[c.type]:null;$('#pdesc').innerHTML=isForm?`<b>Form</b>\nJanela/tela do aplicativo. Defina moldura, tamanho e tema.`:`<b>${c.type}</b>\n${esc(cd.desc||'')}`}
@@ -1356,7 +1374,10 @@ pbox.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
  if(b.dataset.clear){beginChange();if(cs.length)cs.forEach(c=>delete c.p[b.dataset.clear]);else form()[b.dataset.clear]='';changed()}
  if(b.dataset.list){const c=cs[0];openListEditor(c,propDefs(c).find(x=>x.key===b.dataset.list))}
  if(b.dataset.icon){const key=b.dataset.icon;const cur=cs.length?cs[0].p[key]:form()[key];iconPicker(cur,v=>{beginChange();if(cs.length)cs.forEach(c=>{if(v)c.p[key]=v;else delete c.p[key]});else form()[key]=v;changed()})}
+ if(b.dataset.sym){const key=b.dataset.sym;const el=pbox.querySelector(`[data-k="${key}"]`);if(!el)return;const sel=symCaret.key===key?symCaret:{s:el.value.length,e:el.value.length};
+  symbolPicker(g=>{const el1=pbox.querySelector(`[data-k="${key}"]`)||el;const v=el1.value;el1.value=v.slice(0,sel.s)+g+v.slice(sel.e);beginChange();applyProp(key,el1.value,el1);renderProps();symCaret={key,s:sel.s+g.length,e:sel.s+g.length};const el2=pbox.querySelector(`[data-k="${key}"]`);if(el2){el2.focus();try{el2.setSelectionRange(symCaret.s,symCaret.e)}catch(_){}}})}
  if(b.dataset.img)$('#fileImg').click();if(b.dataset.draw&&cs[0])startDraw(cs[0].id)});
+['keyup','mouseup','select','input','focusout'].forEach(t=>pbox.addEventListener(t,e=>{const el=e.target;if(el.dataset?.k&&(el.tagName==='TEXTAREA'||el.type==='text'))symCaret={key:el.dataset.k,s:el.selectionStart??el.value.length,e:el.selectionEnd??el.value.length}}));
 $('#fileImg').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{const cs=selCtrls();if(!cs[0])return;beginChange();cs[0].p.image=rd.result;changed()};rd.readAsDataURL(file);e.target.value=''});
 
 /* ================= status ================= */
@@ -1398,6 +1419,33 @@ function iconGridHTML(q,pack,cur,opt={}){const t=q.trim().toLowerCase();const no
  if(!list.length)h+=`<div class="help" style="grid-column:1/-1">Nenhum ícone encontrado.</div>`;else if(list.length>600)h+=`<div class="help" style="grid-column:1/-1">Mostrando 600 de ${list.length}; refine a busca.</div>`;return h}
 function packOptions(sel){const ps=[{id:'todos',nome:'Todos os pacotes'},...ICON_PACKS,{id:'meus',nome:'Meus ícones (deste projeto)'}];return ps.map(p=>`<option value="${p.id}"${p.id===sel?' selected':''}>${esc(p.nome)}</option>`).join('')}
 let lastPack='todos';
+const GL_UNI=[
+ ['Setas','←↑→↓↔↕↖↗↘↙⇐⇑⇒⇓⇔⇕↩↪↺↻⟲⟳➜➔➤⮕⬅⬆⬇◀▶▲▼◁▷△▽‹›«»⏎↵⇥⇤⇧⏏','esquerda cima direita baixo horizontal vertical noroeste nordeste sudeste sudoeste esquerda-dupla cima-dupla direita-dupla baixo-dupla horizontal-dupla vertical-dupla voltar avançar anti-horário horário desfazer refazer seta seta seta-cheia direita esquerda cima baixo triângulo-esquerda triângulo-direita triângulo-cima triângulo-baixo esquerda-vazado direita-vazado cima-vazado baixo-vazado aspas-esquerda aspas-direita aspas-duplas-esquerda aspas-duplas-direita enter enter tab tab-reverso shift ejetar'],
+ ['Marcas e estados','✓✔✗✘☐☑☒■□▪▫●○◉◎◌◐◑◒◓◆◇◈★☆✦✧✱✳⚑⚐⚠⚡⛔⊕⊖⊗⊘⊙','ok ok-cheio erro erro-cheio caixa caixa-marcada caixa-x quadrado quadrado-vazado quadradinho quadradinho-vazado círculo círculo-vazado alvo duplo-círculo pontilhado meia-esquerda meia-direita meia-baixo meia-cima losango losango-vazado losango-ponto estrela estrela-vazada brilho brilho-vazado asterisco asterisco-8 bandeira bandeira-vazada aviso raio proibido mais-círculo menos-círculo x-círculo barra-círculo ponto-círculo'],
+ ['Interface','☰⋮⋯…⌂⚙✎✏✉⌘⌥⌫⌦⎋⏻⏸⏹⏵⏴⏭⏮⏩⏪⌛⏳⏰⌚☎✂⎘⎙⌕⚲♪♫☀☁☂☃☾♥♦♣♠⚓⚖⚗⚛','menu mais-vertical mais-horizontal reticências casa engrenagem lápis lápis2 envelope comando opção apagar apagar-frente esc liga-desliga pausa parar play play-esquerda próximo anterior avançar retroceder ampulheta ampulheta-ativa despertador relógio telefone tesoura copiar imprimir buscar buscar2 nota-musical notas sol nuvem guarda-chuva boneco-de-neve lua coração ouros paus espadas âncora balança frasco átomo'],
+ ['Matemática e moeda','±×÷≈≠≤≥∞√∑∏∫∂∆∇∈∉∩∪⊂⊃∀∃¬∧∨°%‰$€£¥¢₿§¶©®™','mais-menos vezes dividir aproximado diferente menor-igual maior-igual infinito raiz soma produto integral derivada delta nabla pertence não-pertence interseção união subconjunto superconjunto para-todo existe não e ou grau porcento por-mil dólar euro libra iene centavo bitcoin seção parágrafo copyright registrado marca'],
+ ['Blocos e barras','█▓▒░▀▄▌▐▁▂▃▄▅▆▇▏▎▍▋▊▉⣿⠿⡇','cheio escuro médio claro metade-cima metade-baixo metade-esquerda metade-direita barra-1 barra-2 barra-3 barra-4 barra-5 barra-6 barra-7 fino-1 fino-2 fino-3 fino-5 fino-6 fino-7 braille-cheio braille-6 braille-coluna'],
+];
+const GL_EMOJI=['📁📂📄📝📋📌📎📊📈📉📅📆🗂💾💿📦📤📥📧💬🔔🔕🔍🔎🔒🔓🔑🔗🔧🔨⚙🧰🧪🐛🚀🔥⚡💡⭐🌟✅❌❗❓⏰⏳🕐🏠👤👥🌐💻🖥📱⌨🖱🎮🎵🎨📷🎬🛒💰💳📍🗑✏🔄🔃➕➖✖➗🟢🟡🔴🔵🟣🟠⚪⚫🟩🟥🟦🟨','pasta pasta-aberta arquivo nota prancheta alfinete clipe gráfico alta queda calendário calendário2 divisórias disquete cd pacote enviar receber email conversa sino sino-mudo lupa lupa-direita cadeado aberto chave link chave-inglesa martelo engrenagem caixa-de-ferramentas tubo-de-ensaio bug foguete fogo raio lâmpada estrela brilho ok erro exclamação interrogação despertador ampulheta relógio casa usuário usuários globo notebook monitor celular teclado mouse controle música paleta câmera filme carrinho dinheiro cartão local lixeira lápis atualizar sincronizar mais menos vezes dividir verde amarelo vermelho azul roxo laranja branco preto quadrado-verde quadrado-vermelho quadrado-azul quadrado-amarelo'];
+const SYM_KEYS=d=>['text','area','list'].includes(d.type||'text')&&!['name','notes','url','tooltipX'].includes(d.key);
+const symBtn=d=>SYM_KEYS(d)?`<button class="mini glb" data-sym="${d.key}" title="Inserir símbolo (✓ → ★ € …)" aria-label="Inserir símbolo">Ω</button>`:'';
+function allSymbols(){const out=[];for(const [g,chars,names] of GL_UNI){const ch=[...chars],nm=names.split(' ');ch.forEach((c,i)=>out.push({c,n:nm[i]||'',g}))}
+ {const ch=[...GL_EMOJI[0]],nm=GL_EMOJI[1].split(' ');ch.forEach((c,i)=>out.push({c,n:nm[i]||'',g:'Emoji'}))}
+ for(const m of PJ.symbols||[])out.push({c:m,n:'',g:'Meus símbolos'});return out}
+let lastSymGroup='';
+function symbolPicker(onPick){const groups=[...GL_UNI.map(x=>x[0]),'Emoji','Meus símbolos'];
+ modal('Inserir símbolo',`<div class="icobar"><input id="syq" type="search" placeholder="Buscar símbolo (seta, ok, euro, estrela…)" aria-label="Buscar símbolo"><select id="syg" aria-label="Grupo"><option value="">Todos</option>${groups.map(g=>`<option${g===lastSymGroup?' selected':''}>${esc(g)}</option>`).join('')}</select></div>
+<div class="help">Clique para inserir no texto, na posição do cursor. São caracteres Unicode: saem iguais no código egui, no HTML e na especificação.</div><div class="icogrid sym" id="syl"></div>
+<div class="icoadd"><b>Meus símbolos:</b> <input id="syadd" maxlength="8" placeholder="cole o caractere" aria-label="Caractere"> <button class="btn" id="syaddb">Adicionar</button></div>`,[['Cancelar']]);
+ const norm=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const draw=()=>{lastSymGroup=$('#syg').value;const t=norm($('#syq').value.trim());const list=allSymbols().filter(i=>(!lastSymGroup||i.g===lastSymGroup)&&(!t||norm(i.n+' '+i.g).includes(t)||i.c===$('#syq').value.trim()));let h='',g=null;
+  for(const i of list){if(i.g!==g)h+=`<div class="icogrp">${esc(i.g)}</div>`;g=i.g;h+=`<button class="icotile" data-c="${esc(i.c)}" title="${esc(i.n)} · ${[...i.c].map(x=>'U+'+x.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')).join(' ')}"><span class="ip">${esc(i.c)}</span><span class="in">${esc(i.n||i.c)}</span></button>`}
+  $('#syl').innerHTML=h||'<div class="help" style="grid-column:1/-1">Nenhum símbolo encontrado.</div>'};
+ draw();$('#syq').addEventListener('input',draw);$('#syg').addEventListener('change',draw);['syq','syadd'].forEach(id=>$('#'+id).addEventListener('keydown',e=>e.stopPropagation()));
+ $('#syl').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;closeModal();onPick(b.dataset.c)});
+ $('#syaddb').onclick=()=>{const v=$('#syadd').value.trim();if(!v)return;beginChange();PJ.symbols=[...new Set([...(PJ.symbols||[]),v])];changed();$('#syadd').value='';$('#syg').value='Meus símbolos';draw()};
+ setTimeout(()=>$('#syq').focus(),30)}
+let symCaret={key:null,s:0,e:0};
 function iconPicker(cur,onPick){
  modal('Escolher ícone',`<div class="icobar"><input id="icq" type="search" placeholder="Buscar ícone (nome, grupo)…" aria-label="Buscar ícone"><select id="icpk" aria-label="Pacote">${packOptions(lastPack)}</select><button class="btn" id="icimp">Importar SVG…</button></div>
 <div class="help">Clique num ícone para usar. "Importar SVG…" adiciona seus próprios ícones ao projeto (ficam salvos junto com ele, em "Meus ícones"). Em listas e menus, escreva @nome antes do texto.</div><div class="icogrid" id="icg"></div><div class="icoprev" id="icpv"></div>`,[['Cancelar']]);
@@ -1598,7 +1646,7 @@ function iconConst(n){return 'ICONE_'+String(n).replace(/[^\w]+/g,'_').toUpperCa
 function iconImg(n,used){(used.icons||(used.icons=new Set())).add(n);return `egui::Image::from_bytes(${rs('bytes://'+n+'.svg')}, ${iconConst(n)})`}
 function rawStr(t){let k=1;while(t.includes('"'+'#'.repeat(k)))k++;const h='#'.repeat(k);return `br${h}"${t}"${h}`}
 const EGUI_CARGO=icons=>`[dependencies]\neframe = "0.31"${icons?'\negui_extras = { version = "0.31", features = ["svg"] }':''}`;
-let lastIconsUsed=false;
+let lastIconsUsed=false,lastBoldUsed=false;
 function genEgui(forms){
  const used={chart:false,sketch:false,ellipse:false,icons:null};const parts=forms.map(f=>genForm(f,used));
  const first=forms[0];const date=new Date().toLocaleDateString('pt-BR');
@@ -1622,7 +1670,7 @@ function genEgui(forms){
  e(`            .with_title(${rs(first.title||first.name)}),`);
  e('        ..Default::default()');
  e('    };');
- e(`    eframe::run_native(${rs(PJ.name||first.title||'App')}, options, ${used.icons?'Box::new(|cc| {\n        egui_extras::install_image_loaders(&cc.egui_ctx);\n        Ok(Box::new(App::default()))\n    }))':'Box::new(|_cc| Ok(Box::new(App::default()))))'}`);
+ e(`    eframe::run_native(${rs(PJ.name||first.title||'App')}, options, ${used.icons||used.bold?`Box::new(|cc| {\n${used.icons?'        egui_extras::install_image_loaders(&cc.egui_ctx);\n':''}${used.bold?'        carregar_negrito(&cc.egui_ctx);\n':''}        Ok(Box::new(App::default()))\n    }))`:'Box::new(|_cc| Ok(Box::new(App::default()))))'}`);
  e('}');e('');
  e('/// Telas do aplicativo. Use `App::ir_para` para navegar entre elas.');
  e('#[derive(Clone, Copy, PartialEq, Eq, Debug)]');
@@ -1657,8 +1705,8 @@ function genEgui(forms){
  e('    }');e('}');
  parts.forEach(p=>{e('');L.push(p.code)});
  e('');e(HELPERS_BASE);
- if(used.chart)e(HELPER_CHART);if(used.ribbon)e(HELPER_RIBBON);if(used.tabs)e(HELPER_TABS);if(used.sketch)e(HELPER_SKETCH);if(used.ellipse)e(HELPER_ELLIPSE);
- lastIconsUsed=!!used.icons;if(used.icons){e('');e('// ---------- ícones SVG (pacotes do Iconógrafo/Desígnio e importados) ----------');for(const n of used.icons){const xi=xicon(n);e(`/// ${String(xi?.nome||n).replace(/\n/g,' ')}`);e(`const ${iconConst(n)}: &[u8] = ${rawStr(xi?(xi.codigo||xi.svg):'<svg xmlns="http://www.w3.org/2000/svg"/>')};`)}}
+ if(used.chart)e(HELPER_CHART);if(used.ribbon)e(HELPER_RIBBON);if(used.tabs)e(HELPER_TABS);if(used.fmt)e(HELPER_FMT);if(used.dt)e(HELPER_DT);if(used.bold)e(HELPER_BOLD);if(used.sketch)e(HELPER_SKETCH);if(used.ellipse)e(HELPER_ELLIPSE);
+ lastIconsUsed=!!used.icons;lastBoldUsed=!!used.bold;if(used.icons){e('');e('// ---------- ícones SVG (pacotes do Iconógrafo/Desígnio e importados) ----------');for(const n of used.icons){const xi=xicon(n);e(`/// ${String(xi?.nome||n).replace(/\n/g,' ')}`);e(`const ${iconConst(n)}: &[u8] = ${rawStr(xi?(xi.codigo||xi.svg):'<svg xmlns="http://www.w3.org/2000/svg"/>')};`)}}
  return L.join('\n')}
 
 function genForm(f,used){
@@ -1670,7 +1718,8 @@ function genForm(f,used){
  const radioGroups=new Map();
  const out=[];const E=(i,s)=>out.push('    '.repeat(i)+s);
  const cmt=(i,label,text)=>{if(!text)return;String(text).split('\n').forEach((l,k)=>E(i,`// ${k?'  ':label}${l}`))};
- const rtx=(c,text)=>{const p=effP(c,f);let s=`egui::RichText::new(${rs(text)})`;const fs=inheritedSize(c,f);if(fs&&fs!==T.fs)s+=`.size(${fl(fs)})`;if(p.bold)s+='.strong()';if(p.italic)s+='.italics()';if(p.fontMono)s+='.monospace()';if(p.underline)s+='.underline()';if(p.strike)s+='.strikethrough()';const fc=col32(p.foreColor);if(fc)s+=`.color(${fc})`;return s};
+ const tmods=c=>{const p=effP(c,f);let s='';if(p.bold){used.bold=true;s+='.strong().family(egui::FontFamily::Name("negrito".into()))'}if(p.italic)s+='.italics()';if(p.underline)s+='.underline()';if(p.strike)s+='.strikethrough()';return s};
+ const rtx=(c,text)=>{const p=effP(c,f);let s=`egui::RichText::new(${rs(text)})`;const fs=inheritedSize(c,f);if(fs&&fs!==T.fs)s+=`.size(${fl(fs)})`;if(p.bold&&!p.fontMono){used.bold=true;s+='.strong().family(egui::FontFamily::Name("negrito".into()))'}else if(p.bold)s+='.strong()';if(p.italic)s+='.italics()';if(p.fontMono)s+='.monospace()';if(p.underline)s+='.underline()';if(p.strike)s+='.strikethrough()';const fc=col32(p.foreColor);if(fc)s+=`.color(${fc})`;return s};
  const DP={MenuStrip:0,ToolStrip:1,StatusStrip:1};
  function children(key,cv,ind){
   const list=(kids.get(key)||[]).filter(c=>!C[c.type].annot);
@@ -1731,24 +1780,26 @@ function genForm(f,used){
   if(bg&&BGP.has(c.type))E(i,`ui.painter().rect_filled(${r}, ${fl(radv??0)}, ${bg}); // BackColor`);
   const group=(inner)=>{E(i,`at(ui, ${r}, |ui| {`);E(i+1,`egui::Frame::group(ui.style()).show(ui, |ui| {`);E(i+2,`ui.set_min_size(${r}.size() - egui::vec2(14.0, 14.0));`);E(i+2,`ui.set_max_size(${r}.size() - egui::vec2(14.0, 14.0));`);inner(i+2);E(i+1,'});');E(i,'});')};
   const items=()=>flatItems(p.items);
+  const fmtLay=()=>{const q=effP(c,f);if(!(q.bold||q.italic||q.underline||q.strike))return '';used.fmt=true;if(q.bold)used.bold=true;const v=uniq(rnames,id+'_formato');E(i,`let mut ${v} = formato_campo(${!!q.bold}, ${!!q.italic}, ${!!q.underline}, ${!!q.strike});`);return `.layouter(&mut ${v})`};
+  const tm=tmods(c),rt=x=>tm?`egui::RichText::new(${x})${tm}`:x;
   switch(c.type){
   case 'Button':{const xi=xicon(p.icon);let b=xi?`egui::Button::image_and_text(${iconImg(p.icon,used)}.fit_to_exact_size(egui::vec2(16.0, 16.0)), ${rtx(c,stripAmp(p.text))}).min_size(${r}.size())`:`egui::Button::new(${rtx(c,emo(p.icon,stripAmp(p.text)))}).min_size(${r}.size())`;if(bg)b+=`.fill(${bg})`;else if(p.primary)b+='.fill(ui.visuals().selection.bg_fill)';if(p.pressed)b+='.selected(true)';clicked(`ui.put(${r}, ${b})`);break}
   case 'Label':{if(bg)E(i,`ui.painter().rect_filled(${r}, 0.0, ${bg});`);if(p.border)E(i,`ui.painter().rect_stroke(${r}, 0.0, stroke(ui), egui::StrokeKind::Inside);`);
    const mid=p.valign==='Meio'||(p.valign!=='Topo'&&!String(p.text||'').includes('\n')&&c.h<FONT.s*2.6+8);E(i,`at(ui, ${r}, |ui| ui.with_layout(${lay(p.align,mid)}, |ui| ui.add(egui::Label::new(${rtx(c,stripAmp(p.text))}).wrap())));`);break}
   case 'LinkLabel':clicked(`at(ui, ${r}, |ui| ui.with_layout(${lay(p.align,true)}, |ui| ui.link(${rtx(c,stripAmp(p.text))})).inner)`);break;
-  case 'TextBox':{const fv=field(c.name,'String',`${rs(p.text||'')}.to_owned()`);let t=`egui::TextEdit::${p.multiline?'multiline':'singleline'}(&mut ${fv})`;if(p.placeholder)t+=`.hint_text(${rs(p.placeholder)})`;if(p.align==='Centro'||p.align==='Direita')t+=`.horizontal_align(egui::Align::${p.align==='Centro'?'Center':'Max'})`;if(p.password)t+='.password(true)';if(p.readOnly)t+='.interactive(false)';if(p.multiline)t+=`.desired_rows(${Math.max(1,Math.floor((c.h-8)/(FONT.s*1.4)))})`;
+  case 'TextBox':{const fv=field(c.name,'String',`${rs(p.text||'')}.to_owned()`);let t=`egui::TextEdit::${p.multiline?'multiline':'singleline'}(&mut ${fv})`;if(p.placeholder)t+=`.hint_text(${rs(p.placeholder)})`;if(p.align==='Centro'||p.align==='Direita')t+=`.horizontal_align(egui::Align::${p.align==='Centro'?'Center':'Max'})`;if(p.password)t+='.password(true)';if(p.readOnly)t+='.interactive(false)';if(p.multiline)t+=`.desired_rows(${Math.max(1,Math.floor((c.h-8)/(FONT.s*1.4)))})`;t+=fmtLay();
    if(p.icon)E(i,`// Ícone "${p.icon}" à esquerda: egui não tem; use hint_text ou um Label ao lado.`);if(p.multiline&&p.scroll){E(i,`at(ui, ${r}, |ui| egui::ScrollArea::vertical().id_salt(${rs(id)}).show(ui, |ui| ui.add_sized(${r}.size() - egui::vec2(12.0, 0.0), ${t})));`)}else E(i,`ui.put(${r}, ${t})${tip};`);break}
   case 'CheckBox':case 'ToggleSwitch':{const fv=field(c.name,'bool',String(!!p.checked));if(c.type==='ToggleSwitch')E(i,'// ToggleSwitch: egui não tem interruptor nativo; veja o exemplo "toggle_switch" da egui demo.');
    const ex=`at(ui, ${r}, |ui| ui.with_layout(${p.align==='Centro'?'egui::Layout::top_down(egui::Align::Center)':lay(p.align||'Esquerda',true)}, |ui| ui.checkbox(&mut ${fv}, ${rtx(c,stripAmp(p.text))})).inner)`;if(p.notes){E(i,`if ${ex}${tip}.changed() {`);E(i+1,`// TODO: ${p.notes.split('\n')[0]}`);E(i,'}')}else E(i,`${ex}${tip};`);break}
   case 'RadioButton':{const k=pkey(c);if(!radioGroups.has(k)){const group=(kids.get(k)||[]).filter(o=>o.type==='RadioButton');const ini=Math.max(0,group.findIndex(o=>o.p.checked));radioGroups.set(k,{fv:field('opcao_'+(k==='root'?'grupo':snake(f.controls.find(o=>o.id===k.split(':')[0])?.name||'grupo')),'usize',String(ini)),group})}
    const g=radioGroups.get(k);const idx=g.group.indexOf(c);E(i,`at(ui, ${r}, |ui| ui.with_layout(${p.align==='Centro'?'egui::Layout::top_down(egui::Align::Center)':lay(p.align||'Esquerda',true)}, |ui| ui.radio_value(&mut ${g.fv}, ${idx}, ${rtx(c,stripAmp(p.text))})))${tip?'.inner'+tip:''};`);break}
   case 'ComboBox':{const its=items();let ini=its.findIndex(o=>o.text===p.text);if(ini<0)ini=its.findIndex(o=>o.sel);const fv=field(c.name,'Option<usize>',ini<0?'None':`Some(${ini})`);
-   E(i,`at(ui, ${r}, |ui| {`);E(i+1,`let itens = [${its.map(o=>rs(o.text)).join(', ')}];`);E(i+1,`egui::ComboBox::from_id_salt(${rs(id)})`);E(i+2,`.width(${r}.width() - 8.0)`);E(i+2,`.selected_text(${fv}.and_then(|k| itens.get(k).copied()).unwrap_or(${rs(p.text||'')}))`);
-   E(i+2,'.show_ui(ui, |ui| {');E(i+3,`for (k, item) in itens.iter().enumerate() {`);E(i+4,`ui.selectable_value(&mut ${fv}, Some(k), *item);`);E(i+3,'}');E(i+2,'});');E(i,'});');break}
-  case 'ListBox':{const its=items();const fv=field(c.name,'usize',String(Math.max(0,its.findIndex(o=>o.sel))));group(j=>{E(j,`let itens = [${its.map(o=>rs(emo(o.icon,o.text))).join(', ')}];`);E(j,`egui::ScrollArea::vertical().id_salt(${rs(id)}).auto_shrink([false; 2]).show(ui, |ui| {`);E(j+1,'for (k, item) in itens.iter().enumerate() {');E(j+2,`ui.selectable_value(&mut ${fv}, k, *item);`);E(j+1,'}');E(j,'});')});break}
-  case 'CheckedListBox':{const its=items();const fv=field(c.name,'Vec<bool>',`vec![${its.map(o=>String(!!o.chk)).join(', ')}]`);group(j=>{E(j,`let itens = [${its.map(o=>rs(o.text)).join(', ')}];`);E(j,`egui::ScrollArea::vertical().id_salt(${rs(id)}).auto_shrink([false; 2]).show(ui, |ui| {`);E(j+1,`for (k, item) in itens.iter().enumerate() {`);E(j+2,`ui.checkbox(&mut ${fv}[k], *item);`);E(j+1,'}');E(j,'});')});break}
+   E(i,`at(ui, ${r}, |ui| {`);E(i+1,`let itens = [${its.map(o=>rs(o.text)).join(', ')}];`);E(i+1,`egui::ComboBox::from_id_salt(${rs(id)})`);E(i+2,`.width(${r}.width() - 8.0)`);E(i+2,`.selected_text(${rt(`${fv}.and_then(|k| itens.get(k).copied()).unwrap_or(${rs(p.text||'')})`)})`);
+   E(i+2,'.show_ui(ui, |ui| {');E(i+3,`for (k, item) in itens.iter().enumerate() {`);E(i+4,`ui.selectable_value(&mut ${fv}, Some(k), ${rt('*item')});`);E(i+3,'}');E(i+2,'});');E(i,'});');break}
+  case 'ListBox':{const its=items();const fv=field(c.name,'usize',String(Math.max(0,its.findIndex(o=>o.sel))));group(j=>{E(j,`let itens = [${its.map(o=>rs(emo(o.icon,o.text))).join(', ')}];`);E(j,`egui::ScrollArea::vertical().id_salt(${rs(id)}).auto_shrink([false; 2]).show(ui, |ui| {`);E(j+1,'for (k, item) in itens.iter().enumerate() {');E(j+2,`ui.selectable_value(&mut ${fv}, k, ${rt('*item')});`);E(j+1,'}');E(j,'});')});break}
+  case 'CheckedListBox':{const its=items();const fv=field(c.name,'Vec<bool>',`vec![${its.map(o=>String(!!o.chk)).join(', ')}]`);group(j=>{E(j,`let itens = [${its.map(o=>rs(o.text)).join(', ')}];`);E(j,`egui::ScrollArea::vertical().id_salt(${rs(id)}).auto_shrink([false; 2]).show(ui, |ui| {`);E(j+1,`for (k, item) in itens.iter().enumerate() {`);E(j+2,`ui.checkbox(&mut ${fv}[k], ${rt('*item')});`);E(j+1,'}');E(j,'});')});break}
   case 'NumericUpDown':{const fv=field(c.name,'f64',fl(num(p.text)));E(i,`ui.put(${r}, egui::DragValue::new(&mut ${fv}).speed(1.0))${tip};`);break}
-  case 'DateTimePicker':{const fv=field(c.name,'String',`${rs(p.text||'')}.to_owned()`);E(i,'// Para um calendário de verdade use egui_extras::DatePickerButton (feature "datepicker").');E(i,`ui.put(${r}, egui::TextEdit::singleline(&mut ${fv}))${tip};`);break}
+  case 'DateTimePicker':{const fv=field(c.name,'String',`${rs(p.text||'')}.to_owned()`);E(i,'// Para um calendário de verdade use egui_extras::DatePickerButton (feature "datepicker").');E(i,`ui.put(${r}, egui::TextEdit::singleline(&mut ${fv})${fmtLay()})${tip};`);break}
   case 'MonthCalendar':{const [yy,mm]=String(p.month||MONTH).split('-').map(Number);const y=yy||2026,m=(mm||1)-1;const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();const fv=field(c.name,'u32',String(Math.round(num(p.day,1))));
    group(j=>{E(j,`ui.vertical_centered(|ui| ui.strong(${rs(MESES[m]+' '+y)}));`);E(j,`egui::Grid::new(${rs(id)}).num_columns(7).min_col_width(((${r}.width() - 40.0) / 7.0).max(16.0)).show(ui, |ui| {`);E(j+1,'for d in ["D", "S", "T", "Q", "Q", "S", "S"] { ui.weak(d); }');E(j+1,'ui.end_row();');
     E(j+1,`for _ in 0..${first} { ui.label(""); }`);E(j+1,`for d in 1..=${days}u32 {`);E(j+2,`ui.selectable_value(&mut ${fv}, d, d.to_string());`);E(j+2,`if (${first} + d) % 7 == 0 { ui.end_row(); }`);E(j+1,'}');E(j,'});')});break}
@@ -1832,6 +1883,11 @@ function genForm(f,used){
    else{E(i,`at(ui, ${r}.shrink(4.0), |ui| ui.vertical(|ui| {`);if(p.header)E(i+1,`ui.heading(${rs(p.header)});`);its.forEach((o,k)=>{E(i+1,`if ui.add_sized([${r}.width() - 8.0, 32.0], egui::SelectableLabel::new(${fv} == ${k}, ${rs(p.compact?(EMO[o.icon]||o.text):emo(o.icon,o.text))})).clicked() {`);E(i+2,`${fv} = ${k};`);E(i+1,'}')});E(i,'}));')}break}
   case 'DataGridView':case 'ListView':{const cols=parseCols(p.columns);const rows=String(p.rows??'').split('\n').filter(x=>x.trim()).map(x=>{let t=x.trim(),sel=false;if(t.startsWith('*')){sel=true;t=t.slice(1).trim()}return {sel,cells:splitRow(t)}});
    const fv=field(c.name+'_linha','usize',String(Math.max(0,rows.findIndex(o=>o.sel))));const cell=s=>{let m;if(/^\[(x|X| )\]$/.test(s))return s[1].toLowerCase()==='x'?'☑':'☐';if(m=s.match(/^@([\w-]+)\s*/))return emo(m[1],s.slice(m[0].length));return s};
+   if(c.type==='DataGridView'&&dtOn(p)){used.dt=true;const dcell=s=>/^\[(x|X| )\]$/.test(s)?s:cell(s);const k0=rows.findIndex(o=>o.sel);
+    const tv=field(c.name,'TabelaDados',`TabelaDados::new(\n            vec![\n${rows.map(rw=>`                vec![${cols.map((cl,ci)=>`${rs(dcell(rw.cells[ci]??''))}.to_owned()`).join(', ')}],`).join('\n')}\n            ],\n            ${k0<0?'None':`Some(${k0})`},\n        )`);
+    const ws=fitCols(cols,c.w-(p.rowHeaders?40:16)-cols.length*12);
+    group(j=>{E(j,'// Dados de exemplo do designer: troque por um Vec com os seus registros.');E(j,`tabela_dados(ui, ${rs(id)}, &[${cols.map((cl,ci)=>`(${rs(cl.name)}, ${fl(Math.max(30,ws[ci]))})`).join(', ')}], &mut ${tv}, &OpcoesTabela {`);
+     E(j+1,`busca: ${!!p.search}, filtros: ${!!p.colFilter}, ordenar: ${!!p.sortable}, por_pagina: ${Math.max(0,Math.round(num(p.pageSize)))},`);E(j+1,`adicionar: ${!!p.allowAdd}, editar: ${!!p.allowEdit}, excluir: ${!!p.allowDelete}, cabecalho_linhas: ${!!p.rowHeaders}, zebra: ${p.alt!==false},`);E(j,'});')});break}
    if(c.type==='ListView'&&p.view!=='Detalhes'){group(j=>{E(j,`egui::ScrollArea::vertical().id_salt(${rs(id)}).auto_shrink([false; 2]).show(ui, |ui| ui.${p.view==='Lista'?'vertical':'horizontal_wrapped'}(|ui| {`);rows.forEach((rw,k)=>{E(j+1,`if ui.selectable_label(${fv} == ${k}, ${rs(cell(rw.cells[0]||''))}).clicked() { ${fv} = ${k}; }`)});E(j,'}));')});break}
    group(j=>{E(j,'// Dados de exemplo do designer: troque por um Vec com os seus registros.');E(j,`egui::ScrollArea::both().id_salt(${rs(id)}).auto_shrink([false; 2]).show(ui, |ui| {`);E(j+1,`egui::Grid::new(${rs(id+'_grade')}).striped(true).num_columns(${cols.length}).spacing([12.0, 4.0]).show(ui, |ui| {`);
     cols.forEach(cl=>E(j+2,`ui.strong(${rs(cl.name)});`));E(j+2,'ui.end_row();');
@@ -1919,6 +1975,361 @@ fn clip<R>(ui: &mut egui::Ui, r: egui::Rect, add: impl FnOnce(&mut egui::Ui) -> 
 fn stroke(ui: &egui::Ui) -> egui::Stroke {
     ui.visuals().widgets.noninteractive.bg_stroke
 }`;
+const HELPER_DT=`
+// ---------- tabela de dados (busca, filtros, ordenação, páginas, incluir/editar/excluir) ----------
+/// O que a tabela oferece ao usuário.
+pub struct OpcoesTabela {
+    pub busca: bool,
+    pub filtros: bool,
+    pub ordenar: bool,
+    /// Linhas por página (0 = todas numa página só).
+    pub por_pagina: usize,
+    pub adicionar: bool,
+    pub editar: bool,
+    pub excluir: bool,
+    pub cabecalho_linhas: bool,
+    pub zebra: bool,
+}
+
+/// Dados e estado de uma tabela. Células "[x]" e "[ ]" viram caixas de seleção.
+#[derive(Default)]
+pub struct TabelaDados {
+    pub linhas: Vec<Vec<String>>,
+    pub busca: String,
+    pub filtros: Vec<String>,
+    /// Coluna ordenada e se é crescente.
+    pub ordem: Option<(usize, bool)>,
+    pub pagina: usize,
+    /// Índice em linhas da linha selecionada.
+    pub selecionada: Option<usize>,
+    edicao: Option<(Option<usize>, Vec<String>)>,
+    excluir: Option<usize>,
+}
+
+fn e_caixa(c: &str) -> bool {
+    matches!(c, "[x]" | "[X]" | "[ ]")
+}
+
+impl TabelaDados {
+    pub fn new(linhas: Vec<Vec<String>>, selecionada: Option<usize>) -> Self {
+        Self { linhas, selecionada, ..Default::default() }
+    }
+
+    /// Índices das linhas que passam na busca e nos filtros, na ordem escolhida.
+    pub fn visiveis(&self) -> Vec<usize> {
+        let busca = self.busca.to_lowercase();
+        let mut v: Vec<usize> = (0..self.linhas.len())
+            .filter(|&i| {
+                let l = &self.linhas[i];
+                (busca.is_empty() || l.iter().any(|c| c.to_lowercase().contains(&busca)))
+                    && self.filtros.iter().enumerate().all(|(k, f)| {
+                        f.is_empty() || l.get(k).is_some_and(|c| c.to_lowercase().contains(&f.to_lowercase()))
+                    })
+            })
+            .collect();
+        if let Some((col, crescente)) = self.ordem {
+            v.sort_by(|&a, &b| {
+                let x = self.linhas[a].get(col).map(String::as_str).unwrap_or("");
+                let y = self.linhas[b].get(col).map(String::as_str).unwrap_or("");
+                let o = match (x.replace(',', ".").parse::<f64>(), y.replace(',', ".").parse::<f64>()) {
+                    (Ok(p), Ok(q)) => p.partial_cmp(&q).unwrap_or(std::cmp::Ordering::Equal),
+                    _ => x.to_lowercase().cmp(&y.to_lowercase()),
+                };
+                if crescente { o } else { o.reverse() }
+            });
+        }
+        v
+    }
+
+    fn modelo(&self, n: usize) -> Vec<String> {
+        (0..n)
+            .map(|k| {
+                let caixa = self.linhas.first().and_then(|l| l.get(k)).is_some_and(|c| e_caixa(c));
+                if caixa { "[ ]".to_owned() } else { String::new() }
+            })
+            .collect()
+    }
+}
+
+/// Desenha a tabela de dados: barra (Novo, Editar, Excluir, busca), cabeçalhos que
+/// ordenam, filtros por coluna, as linhas da página e a paginação.
+pub fn tabela_dados(ui: &mut egui::Ui, id: &str, colunas: &[(&str, f32)], t: &mut TabelaDados, o: &OpcoesTabela) {
+    let n = colunas.len();
+    t.filtros.resize(n, String::new());
+    if t.selecionada.is_some_and(|s| s >= t.linhas.len()) {
+        t.selecionada = None;
+    }
+    if o.busca || o.adicionar || o.editar || o.excluir {
+        ui.horizontal(|ui| {
+            let sel = t.selecionada;
+            if o.adicionar && ui.button("➕ Novo").clicked() {
+                t.edicao = Some((None, t.modelo(n)));
+            }
+            if o.editar && ui.add_enabled(sel.is_some(), egui::Button::new("✏ Editar")).clicked() {
+                if let Some(s) = sel {
+                    t.edicao = Some((Some(s), t.linhas[s].clone()));
+                }
+            }
+            if o.excluir && ui.add_enabled(sel.is_some(), egui::Button::new("🗑 Excluir")).clicked() {
+                t.excluir = sel;
+            }
+            if o.busca {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let caixa = egui::TextEdit::singleline(&mut t.busca).hint_text("🔍 Buscar…").desired_width(170.0);
+                    if ui.add(caixa).changed() {
+                        t.pagina = 0;
+                    }
+                });
+            }
+        });
+    }
+    let vis = t.visiveis();
+    let por = if o.por_pagina == 0 { vis.len().max(1) } else { o.por_pagina };
+    let paginas = vis.len().div_ceil(por).max(1);
+    t.pagina = t.pagina.min(paginas - 1);
+    let ini = (t.pagina * por).min(vis.len());
+    let fim = (ini + por).min(vis.len());
+    let rodape = if o.por_pagina > 0 { 28.0 } else { 0.0 };
+    let altura = (ui.available_height() - rodape).max(40.0);
+    egui::ScrollArea::both()
+        .id_salt(id)
+        .max_height(altura)
+        .auto_shrink([false; 2])
+        .show(ui, |ui| {
+            egui::Grid::new((id, "grade"))
+                .striped(o.zebra)
+                .num_columns(n + o.cabecalho_linhas as usize)
+                .spacing([12.0, 4.0])
+                .show(ui, |ui| {
+                    if o.cabecalho_linhas {
+                        ui.label("");
+                    }
+                    for (k, (nome, largura)) in colunas.iter().enumerate() {
+                        let seta = match t.ordem {
+                            Some((c, true)) if c == k => " ⏶",
+                            Some((c, false)) if c == k => " ⏷",
+                            _ => "",
+                        };
+                        let rotulo = egui::RichText::new(format!("{nome}{seta}")).strong();
+                        let r = ui.add_sized([*largura, 18.0], egui::Button::new(rotulo).frame(false));
+                        if o.ordenar && r.on_hover_text("Ordenar").clicked() {
+                            t.ordem = match t.ordem {
+                                Some((c, true)) if c == k => Some((k, false)),
+                                Some((c, false)) if c == k => None,
+                                _ => Some((k, true)),
+                            };
+                        }
+                    }
+                    ui.end_row();
+                    if o.filtros {
+                        if o.cabecalho_linhas {
+                            ui.label("");
+                        }
+                        for k in 0..n {
+                            let caixa = egui::TextEdit::singleline(&mut t.filtros[k]).hint_text("filtrar").desired_width(colunas[k].1);
+                            if ui.add(caixa).changed() {
+                                t.pagina = 0;
+                            }
+                        }
+                        ui.end_row();
+                    }
+                    for &i in &vis[ini..fim] {
+                        let marcada = t.selecionada == Some(i);
+                        if o.cabecalho_linhas {
+                            ui.label(if marcada { "▶" } else { "" });
+                        }
+                        for k in 0..n {
+                            let celula = t.linhas[i].get(k).cloned().unwrap_or_default();
+                            let r = if e_caixa(&celula) {
+                                let mut v = celula != "[ ]";
+                                let r = ui.checkbox(&mut v, "");
+                                if r.changed() {
+                                    t.linhas[i].resize(n, String::new());
+                                    t.linhas[i][k] = if v { "[x]" } else { "[ ]" }.to_owned();
+                                }
+                                r
+                            } else {
+                                ui.selectable_label(marcada, celula)
+                            };
+                            if r.clicked() {
+                                t.selecionada = Some(i);
+                            }
+                            if o.editar && r.double_clicked() {
+                                t.edicao = Some((Some(i), t.linhas[i].clone()));
+                            }
+                        }
+                        ui.end_row();
+                    }
+                });
+            if vis.is_empty() {
+                ui.weak("Nenhum registro encontrado.");
+            }
+        });
+    if o.por_pagina > 0 {
+        ui.horizontal(|ui| {
+            if vis.is_empty() {
+                ui.weak("Nenhum registro");
+            } else {
+                ui.weak(format!("Mostrando {} a {} de {}", ini + 1, fim, vis.len()));
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.add_enabled(t.pagina + 1 < paginas, egui::Button::new("»")).clicked() {
+                    t.pagina += 1;
+                }
+                ui.label(format!("{} / {}", t.pagina + 1, paginas));
+                if ui.add_enabled(t.pagina > 0, egui::Button::new("«")).clicked() {
+                    t.pagina -= 1;
+                }
+            });
+        });
+    }
+    let (mut salvar, mut fechar) = (false, false);
+    if let Some((qual, campos)) = &mut t.edicao {
+        campos.resize(n, String::new());
+        let titulo = if qual.is_some() { "Editar registro" } else { "Novo registro" };
+        egui::Window::new(titulo)
+            .id(egui::Id::new((id, "edicao")))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ui.ctx(), |ui| {
+                egui::Grid::new((id, "formulario")).num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
+                    for (k, (nome, _)) in colunas.iter().enumerate() {
+                        ui.label(*nome);
+                        if e_caixa(&campos[k]) {
+                            let mut v = campos[k] != "[ ]";
+                            if ui.checkbox(&mut v, "").changed() {
+                                campos[k] = if v { "[x]" } else { "[ ]" }.to_owned();
+                            }
+                        } else {
+                            ui.add(egui::TextEdit::singleline(&mut campos[k]).desired_width(240.0));
+                        }
+                        ui.end_row();
+                    }
+                });
+                ui.separator();
+                ui.horizontal(|ui| {
+                    salvar = ui.button("Salvar").clicked();
+                    fechar = ui.button("Cancelar").clicked();
+                });
+            });
+    }
+    if salvar {
+        if let Some((qual, campos)) = t.edicao.take() {
+            match qual {
+                Some(i) if i < t.linhas.len() => t.linhas[i] = campos,
+                _ => {
+                    t.linhas.push(campos);
+                    t.selecionada = Some(t.linhas.len() - 1);
+                }
+            }
+        }
+    }
+    if fechar {
+        t.edicao = None;
+    }
+    if let Some(i) = t.excluir {
+        let mut resposta = None;
+        egui::Window::new("Excluir registro")
+            .id(egui::Id::new((id, "excluir")))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ui.ctx(), |ui| {
+                ui.label("Excluir a linha selecionada?");
+                ui.horizontal(|ui| {
+                    if ui.button("Excluir").clicked() {
+                        resposta = Some(true);
+                    }
+                    if ui.button("Cancelar").clicked() {
+                        resposta = Some(false);
+                    }
+                });
+            });
+        match resposta {
+            Some(true) => {
+                if i < t.linhas.len() {
+                    t.linhas.remove(i);
+                }
+                t.selecionada = None;
+                t.excluir = None;
+            }
+            Some(false) => t.excluir = None,
+            None => {}
+        }
+    }
+}
+`;
+const HELPER_BOLD=`
+/// Registra a família de fonte "negrito" (usada no texto em negrito). Se achar o
+/// arquivo negrito.ttf (no designer: Gerar código egui › Baixar negrito.ttf) na pasta
+/// do projeto, em fontes/ ou ao lado do executável, o negrito é de verdade; sem ele,
+/// o texto usa a fonte normal na cor forte do tema.
+fn carregar_negrito(ctx: &egui::Context) {
+    let mut fontes = egui::FontDefinitions::default();
+    let mut familia = fontes
+        .families
+        .get(&egui::FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
+    let mut caminhos = vec![
+        std::path::PathBuf::from("negrito.ttf"),
+        std::path::PathBuf::from("fontes/negrito.ttf"),
+        std::path::PathBuf::from("assets/negrito.ttf"),
+    ];
+    if let Some(pasta) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) {
+        caminhos.push(pasta.join("negrito.ttf"));
+    }
+    if let Some(dados) = caminhos.iter().find_map(|c| std::fs::read(c).ok()) {
+        fontes
+            .font_data
+            .insert("negrito".into(), std::sync::Arc::new(egui::FontData::from_owned(dados)));
+        familia.insert(0, "negrito".into());
+    }
+    fontes
+        .families
+        .insert(egui::FontFamily::Name("negrito".into()), familia);
+    ctx.set_fonts(fontes);
+}
+`;
+const HELPER_FMT=`
+/// Formata o texto de um campo (TextEdit): negrito, itálico, sublinhado e tachado.
+/// Negrito usa a família "negrito" registrada por carregar_negrito().
+fn formato_campo(
+    negrito: bool,
+    italico: bool,
+    sublinhado: bool,
+    tachado: bool,
+) -> impl FnMut(&egui::Ui, &str, f32) -> std::sync::Arc<egui::Galley> {
+    move |ui: &egui::Ui, texto: &str, largura: f32| {
+        let mut fonte = egui::FontSelection::Default.resolve(ui.style());
+        if negrito && fonte.family == egui::FontFamily::Proportional {
+            fonte.family = egui::FontFamily::Name("negrito".into());
+        }
+        let v = ui.visuals();
+        let cor = v.override_text_color.unwrap_or(if negrito {
+            v.strong_text_color()
+        } else {
+            v.widgets.inactive.text_color()
+        });
+        let mut formato = egui::TextFormat {
+            font_id: fonte,
+            color: cor,
+            italics: italico,
+            ..Default::default()
+        };
+        if sublinhado {
+            formato.underline = egui::Stroke::new(1.0, cor);
+        }
+        if tachado {
+            formato.strikethrough = egui::Stroke::new(1.0, cor);
+        }
+        let mut job = egui::text::LayoutJob::single_section(texto.to_owned(), formato);
+        job.wrap.max_width = largura;
+        ui.fonts(|f| f.layout_job(job))
+    }
+}
+`;
 const HELPER_TABS=`
 // ---------- abas (posição, estilo e alinhamento escolhidos no designer) ----------
 #[derive(Clone, Copy, PartialEq)]
@@ -2263,8 +2674,43 @@ fn ellipse(r: egui::Rect) -> Vec<egui::Pos2> {
    controles soltos viram a grade do Bootstrap (.row/.col-md-N), cortando o desenho
    em faixas e colunas. Layout "fixo": posições absolutas, igual ao designer. */
 const BS_VER='5.3.9';
+const DT_MODAL=`<div class="modal fade" id="fdDtModal" tabindex="-1" aria-hidden="true"><div class="modal-dialog"><form class="modal-content"><div class="modal-header"><h5 class="modal-title">Registro</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div><div class="modal-body"></div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary">Salvar</button></div></form></div></div>`;
+const DT_JS=`/* tabelas de dados: busca, filtros por coluna, ordenação, páginas, incluir/editar/excluir */
+(()=>{const md=document.getElementById('fdDtModal'),bm=md&&bootstrap.Modal.getOrCreateInstance(md);let cur=null;
+const isBox=v=>/^\\[[xX ]\\]$/.test(String(v));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.querySelectorAll('.fd-dt').forEach(el=>{const d=JSON.parse(el.querySelector('.fd-dt-data').textContent),o=d.opt;
+ const st={q:'',f:d.cols.map(()=>''),sort:null,page:0,sel:d.sel};
+ const tb=el.querySelector('tbody'),info=el.querySelector('.fd-dt-info'),pg=el.querySelector('.pagination');
+ const num=s=>/^\\s*-?[\\d.]*,?\\d+\\s*$/.test(s)?parseFloat(s.replace(/\\./g,'').replace(',','.')):NaN;
+ const vis=()=>{const q=st.q.toLowerCase();const v=d.rows.map((r,i)=>i).filter(i=>{const r=d.rows[i];return (!q||r.some(c=>String(c).toLowerCase().includes(q)))&&st.f.every((f,k)=>!f||String(r[k]??'').toLowerCase().includes(f.toLowerCase()))});
+  if(st.sort){const k=st.sort[0],asc=st.sort[1];v.sort((a,b)=>{const x=String(d.rows[a][k]??''),y=String(d.rows[b][k]??'');const nx=num(x),ny=num(y);const r=!isNaN(nx)&&!isNaN(ny)?nx-ny:x.localeCompare(y,'pt-BR',{sensitivity:'base'});return asc?r:-r})}return v};
+ const cell=v=>isBox(v)?'<input class="form-check-input" type="checkbox"'+(String(v)[1]!==' '?' checked':'')+' aria-label="Marcar">':esc(v);
+ function draw(){const v=vis(),per=o.page>0?o.page:Math.max(1,v.length),pages=Math.max(1,Math.ceil(v.length/per));st.page=Math.max(0,Math.min(st.page,pages-1));const a=st.page*per,b=Math.min(a+per,v.length);
+  tb.innerHTML=v.slice(a,b).map(i=>'<tr data-i="'+i+'"'+(i===st.sel?' class="table-active"':'')+'>'+(o.rh?'<th>'+(i===st.sel?'▸':'')+'</th>':'')+d.cols.map((c,k)=>'<td>'+cell(d.rows[i][k]??'')+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="'+(d.cols.length+(o.rh?1:0))+'" class="text-center text-body-secondary">Nenhum registro encontrado</td></tr>';
+  if(info)info.textContent=v.length?'Mostrando '+(a+1)+' a '+b+' de '+v.length+(v.length<d.rows.length?' (filtrado de '+d.rows.length+')':''):'Nenhum registro';
+  if(pg){const li=(p,t,on,act)=>'<li class="page-item'+(on?'':' disabled')+(act?' active':'')+'"><a class="page-link" href="#" data-p="'+p+'">'+t+'</a></li>';let h=li(st.page-1,'«',st.page>0);
+   for(let p=0;p<pages;p++){if(pages<=7||p===0||p===pages-1||Math.abs(p-st.page)<=1)h+=li(p,p+1,true,p===st.page);else if(Math.abs(p-st.page)===2)h+='<li class="page-item disabled"><span class="page-link">…</span></li>'}
+   pg.innerHTML=h+li(st.page+1,'»',st.page<pages-1)}
+  el.querySelectorAll('th[data-k]').forEach(th=>{const k=+th.dataset.k,s=th.querySelector('.fd-dt-ord');if(s)s.textContent=st.sort&&st.sort[0]===k?(st.sort[1]?' ▲':' ▼'):'';th.setAttribute('aria-sort',st.sort&&st.sort[0]===k?(st.sort[1]?'ascending':'descending'):'none')});
+  el.querySelectorAll('[data-a="edit"],[data-a="del"]').forEach(x=>x.disabled=st.sel==null)}
+ el.addEventListener('input',e=>{const t=e.target;if(t.matches('.fd-dt-q')){st.q=t.value;st.page=0;draw()}else if(t.dataset.f!=null){st.f[+t.dataset.f]=t.value;st.page=0;draw()}});
+ el.addEventListener('click',e=>{const t=e.target;const p=t.closest('[data-p]');if(p){e.preventDefault();if(!p.parentNode.classList.contains('disabled')){st.page=+p.dataset.p;draw()}return}
+  const th=t.closest('th[data-k]');if(th){if(o.sort){const k=+th.dataset.k;st.sort=!st.sort||st.sort[0]!==k?[k,true]:st.sort[1]?[k,false]:null;draw()}return}
+  const tr=t.closest('tbody tr[data-i]');if(tr){const i=+tr.dataset.i;if(t.type==='checkbox'){const k=[...tr.children].indexOf(t.closest('td'))-(o.rh?1:0);d.rows[i][k]=t.checked?'[x]':'[ ]'}st.sel=i;draw();return}
+  const b=t.closest('[data-a]');if(!b)return;if(b.dataset.a==='add')openForm(null);if(b.dataset.a==='edit'&&st.sel!=null)openForm(st.sel);
+  if(b.dataset.a==='del'&&st.sel!=null&&confirm('Excluir a linha selecionada?')){d.rows.splice(st.sel,1);st.sel=null;draw()}});
+ el.addEventListener('dblclick',e=>{const tr=e.target.closest('tbody tr[data-i]');if(tr&&o.edit)openForm(+tr.dataset.i)});
+ function openForm(i){cur={save:vals=>{if(i==null){d.rows.push(vals);st.sel=d.rows.length-1;st.page=1e9}else d.rows[i]=vals;draw()}};
+  md.querySelector('.modal-title').textContent=i==null?'Novo registro':'Editar registro';
+  const r=i==null?d.cols.map((c,k)=>isBox(d.rows[0]?d.rows[0][k]:'')?'[ ]':''):d.rows[i];
+  md.querySelector('.modal-body').innerHTML=d.cols.map((c,k)=>{const v=String(r[k]??''),id='fdDtF'+k;return isBox(v)?'<div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="'+id+'" data-k="'+k+'"'+(v[1]!==' '?' checked':'')+'><label class="form-check-label" for="'+id+'">'+esc(c)+'</label></div>':'<div class="mb-2"><label class="form-label small mb-1" for="'+id+'">'+esc(c)+'</label><input class="form-control" id="'+id+'" data-k="'+k+'" value="'+esc(v)+'"></div>'}).join('');
+  bm.show();setTimeout(()=>{const f=md.querySelector('.modal-body input');if(f)f.focus()},300)}
+ draw()});
+if(md)md.querySelector('form').addEventListener('submit',e=>{e.preventDefault();const vals=[...md.querySelectorAll('.modal-body [data-k]')].map(x=>x.type==='checkbox'?(x.checked?'[x]':'[ ]'):x.value);if(cur)cur.save(vals);bm.hide()});
+})();`;
 function genHTML(forms,o={}){const mode=o.mode==='fixo'?'fixo':'resp',frame=o.frame==='janela'?'janela':'pagina';
- const T0=T,FONT0=FONT,FG0=FG,X0=X,LAYF0=LAYF;let uidN=0;const nid=pre=>pre+'-'+(++uidN);
+ const T0=T,FONT0=FONT,FG0=FG,X0=X,LAYF0=LAYF;let uidN=0,dtUsed=false;const nid=pre=>pre+'-'+(++uidN);
  const dark=o.theme?o.theme==='escuro':[THEMES.dark,THEMES.blueprint].includes(theme(forms[0]));
  const A=v=>esc(v);
  const svgIcon=(n,s=16)=>{if(!n)return'';const d=ICONS[n];
@@ -2397,6 +2843,11 @@ function genHTML(forms,o={}){const mode=o.mode==='fixo'?'fixo':'resp',frame=o.fr
       return big?`<div class="text-center${sel?' bg-primary-subtle rounded':''}" style="width:84px">${svgIcon(n.icon,32)}<div class="small text-break">${esc(n.text)}</div></div>`:`<div class="list-group-item${sel?' active':''}">${svgIcon(n.icon)} ${esc(n.text)}</div>`}).join('')}</div>`;break}
     const cell=v=>{const m=String(v).match(/^\[([xX ])\]$/);if(m)return `<input class="form-check-input" type="checkbox"${m[1]!==' '?' checked':''} disabled>`;const n=tabParse(v);return svgIcon(n.icon)+(n.icon?' ':'')+esc(n.text)};
     const hdr=c.type==='DataGridView'&&p.rowHeaders!==false;
+    if(c.type==='DataGridView'&&dtOn(p)){dtUsed=true;const ps=Math.max(0,Math.round(num(p.pageSize)));let k0=-1;
+     const data=rows.map((rw,i)=>{const sel=rw.startsWith('*');if(sel)k0=i;const cells=splitRow(sel?rw.slice(1):rw);return cols.map((k,j)=>{const v=cells[j]??'';return /^\[[xX ]\]$/.test(v)?v:tabParse(v).text})});
+     const json=JSON.stringify({cols:cols.map(k=>k.name),rows:data,sel:k0<0?null:k0,opt:{sort:!!p.sortable,page:ps,edit:!!p.allowEdit,rh:hdr}}).replace(/</g,'\\u003c');
+     const bar=p.search||p.allowAdd||p.allowEdit||p.allowDelete;
+     h=`<div class="fd-dt d-flex flex-column"${st(fixed?sz(c,r,S0):S0)}${attrs(c)}>${bar?`<div class="d-flex flex-wrap gap-2 align-items-center mb-2">${p.allowAdd?'<button type="button" class="btn btn-sm btn-primary" data-a="add">+ Novo</button>':''}${p.allowEdit?`<button type="button" class="btn btn-sm btn-outline-secondary" data-a="edit" disabled>${svgIcon('edit')} Editar</button>`:''}${p.allowDelete?`<button type="button" class="btn btn-sm btn-outline-danger" data-a="del" disabled>${svgIcon('trash')} Excluir</button>`:''}${p.search?'<input type="search" class="form-control form-control-sm ms-auto fd-dt-q" style="max-width:220px" placeholder="Buscar…" aria-label="Buscar">':''}</div>`:''}<div class="table-responsive border rounded flex-grow-1"><table class="table table-sm table-hover mb-0${p.alt!==false?' table-striped':''} table-bordered"><thead class="table-light sticky-top"><tr>${hdr?'<th style="width:24px"></th>':''}${cols.map((k,j)=>`<th data-k="${j}"${p.sortable?' role="button"':''}${k.w?` style="width:${k.w}px"`:''}>${esc(k.name)}<span class="fd-dt-ord"></span></th>`).join('')}</tr>${p.colFilter?`<tr>${hdr?'<th></th>':''}${cols.map((k,j)=>`<th class="fw-normal"><input class="form-control form-control-sm" data-f="${j}" placeholder="filtrar" aria-label="Filtrar ${A(k.name)}"></th>`).join('')}</tr>`:''}</thead><tbody></tbody></table></div><div class="d-flex flex-wrap align-items-center gap-2 mt-2 small"><span class="text-body-secondary fd-dt-info"></span>${ps>0?'<nav class="ms-auto" aria-label="Páginas"><ul class="pagination pagination-sm mb-0"></ul></nav>':''}</div><script type="application/json" class="fd-dt-data">${json}<\/script></div>`;break}
     h=`<div class="table-responsive border rounded"${st(sz(c,r,S0))}${attrs(c)}><table class="table table-sm table-hover mb-0${c.type==='DataGridView'&&p.alt!==false?' table-striped':''}${p.gridLines!==false&&c.type==='DataGridView'||p.gridLines?' table-bordered':''}"><thead class="table-light sticky-top"><tr>${hdr?'<th style="width:24px"></th>':''}${cols.map(k=>`<th${k.w?` style="width:${k.w}px"`:''}>${esc(k.name)}</th>`).join('')}</tr></thead><tbody>${rows.map(rw=>{const sel=rw.startsWith('*');const cells=splitRow(sel?rw.slice(1):rw);return `<tr${sel?' class="table-active"':''}>${hdr?`<th>${sel?'▸':''}</th>`:''}${cols.map((k,j)=>`<td>${cell(cells[j]??'')}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>`;break}
    case 'TreeView':h=`<div class="fd-tree border rounded overflow-auto py-1"${st(sz(c,r,S0))}${attrs(c)}>${tree(parseTree(p.items))}</div>`;break;
    case 'WebBrowser':h=`<iframe src="${A(p.url||'about:blank')}" title="${A(c.name)}" class="w-100 border rounded"${st(sz(c,r,S0))}></iframe>`;break;
@@ -2446,7 +2897,11 @@ function genHTML(forms,o={}){const mode=o.mode==='fixo'?'fixo':'resp',frame=o.fr
 </head>
 <body>
 ${nav}${pages}
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@${BS_VER}/dist/js/bootstrap.bundle.min.js"><\/script>${multi?`
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@${BS_VER}/dist/js/bootstrap.bundle.min.js"><\/script>${dtUsed?`
+${DT_MODAL}
+<script>
+${DT_JS}
+<\/script>`:''}${multi?`
 <script>
 /* várias telas: mostra a do endereço (#nome) ou a primeira */
 const fdShow=()=>{const ps=[...document.querySelectorAll('.fd-page')];const t=ps.find(p=>'#'+p.id===location.hash)||ps[0];ps.forEach(p=>p.classList.toggle('d-none',p!==t))};
@@ -2470,9 +2925,9 @@ function eguiDialog(){const multi=PJ.forms.length>1;
  modal('Gerar código egui (Rust)',`<div class="grid2" style="margin-bottom:10px"><label for="egw">Telas</label><select id="egw"><option value="0">Somente a atual (${esc(form().name)})</option><option value="1"${multi?' selected':''}>Todas (${PJ.forms.length})</option></select></div>
 <div class="help">Projeto eframe 0.31 completo: crie com <b>cargo new meu_app</b>, cole em <b>src/main.rs</b> e adicione a dependência do Cargo.toml abaixo. Cada tela vira uma struct com o estado dos campos e um método <b>ui()</b>.</div>
 <textarea id="egcode" spellcheck="false" readonly style="min-height:340px"></textarea>
-<div class="help" style="margin-top:8px">Cargo.toml</div><textarea id="egcargo" spellcheck="false" readonly style="min-height:120px"></textarea>`,
- [['Baixar Cargo.toml',async()=>{await saveFile('Cargo.toml',$('#egcargo').value);return true}],['Baixar main.rs',async()=>{await saveFile('main.rs',$('#egcode').value);return true}],['Copiar main.rs',async()=>{try{await navigator.clipboard.writeText($('#egcode').value);toast('Código copiado')}catch(e){$('#egcode').select();toast('Selecionado — use Ctrl+C')}return true},true]]);
- const fill=()=>{const all=$('#egw').value==='1';const code=genEgui(all?PJ.forms:[form()]);renderStage();$('#egcode').value=code;const crate=snake(PJ.name||'meu_app').replace(/^_+/,'')||'meu_app';$('#egcargo').value=`[package]\nname = "${crate}"\nversion = "0.1.0"\nedition = "2021"\n\n${EGUI_CARGO(lastIconsUsed)}\n`};
+<div class="help" id="egbold" style="margin-top:8px;display:none">Este código usa <b>negrito</b>: baixe <b>negrito.ttf</b> (Liberation Sans Bold, licença SIL OFL) e ponha na pasta do projeto ou ao lado do executável. Sem o arquivo, o negrito aparece só com a cor mais forte.</div><div class="help" style="margin-top:8px">Cargo.toml</div><textarea id="egcargo" spellcheck="false" readonly style="min-height:120px"></textarea>`,
+ [['Baixar negrito.ttf',async()=>{try{const r=await fetch('fontes/negrito.ttf');if(!r.ok)throw 0;await saveFile('negrito.ttf',await r.blob())}catch(e){toast('Não foi possível baixar a fonte')}return true}],['Baixar Cargo.toml',async()=>{await saveFile('Cargo.toml',$('#egcargo').value);return true}],['Baixar main.rs',async()=>{await saveFile('main.rs',$('#egcode').value);return true}],['Copiar main.rs',async()=>{try{await navigator.clipboard.writeText($('#egcode').value);toast('Código copiado')}catch(e){$('#egcode').select();toast('Selecionado — use Ctrl+C')}return true},true]]);
+ const fill=()=>{const all=$('#egw').value==='1';const code=genEgui(all?PJ.forms:[form()]);renderStage();$('#egcode').value=code;$('#egbold').style.display=lastBoldUsed?'':'none';const crate=snake(PJ.name||'meu_app').replace(/^_+/,'')||'meu_app';$('#egcargo').value=`[package]\nname = "${crate}"\nversion = "0.1.0"\nedition = "2021"\n\n${EGUI_CARGO(lastIconsUsed)}\n`};
  $('#egw').onchange=fill;fill()}
 
 /* ================= abrir projeto ================= */
