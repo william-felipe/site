@@ -497,16 +497,19 @@ def('Block',{cat:'Layout',icon:'xpanel',w:30,h:10,block:' Bloco ',desc:'Moldura 
 const effH=c=>c.type==='Expander'&&c.p.open===false?Math.min(c.h,1):c.h;
 const EXP_SYM={'▼ ▶':['▼','▶'],'▾ ▸':['▾','▸'],'- +':['-','+'],'[-] [+]':['[-]','[+]']};
 def('Expander',{cat:'Layout',icon:'xtree',w:40,h:8,def:{text:'Seção',open:true,border:true,btype:'Rounded',bc:'DarkGray',hfg:'LightCyan',hbg:'',sym:'▼ ▶'},
- desc:'Seção recolhível: Enter, espaço ou um clique no cabeçalho abrem e fecham. Fechada, ocupa só a linha do cabeçalho. Para um acordeão, empilhe várias com Dock Top: as de baixo sobem quando uma fecha. Também é contêiner.',
+ desc:'Seção recolhível: Enter, espaço ou um clique no cabeçalho abrem e fecham. Fechada, ocupa só a linha do cabeçalho. Para uma sanfona, empilhe várias com Dock Top e marque "Sanfona" em todas: abrir uma fecha as outras. Também é contêiner.',
  props:[P('text','Título','text',{cat:'Aparência'}),P('open','Aberta','bool',{cat:'Comportamento',desc:'Estado inicial. Também dá para abrir e fechar clicando no cabeçalho, no designer e no teste.'}),
+  P('accordion','Sanfona (abrir esta fecha as outras)','bool',{cat:'Comportamento',desc:'As seções marcadas como Sanfona no mesmo contêiner (ou na mesma página de aba) formam um grupo: só uma fica aberta por vez.'}),
+  P('talign','Alinhamento do título','select',{options:['Left','Center','Right'],labels:{Left:'Esquerda',Center:'Centro',Right:'Direita'},cat:'Aparência'}),
   P('sym','Símbolos (aberta / fechada)','select',{options:Object.keys(EXP_SYM),cat:'Aparência'}),P('border','Moldura','bool',{cat:'Aparência'}),
   P('btype','Tipo de borda','select',{options:Object.keys(BT),cat:'Aparência'}),P('bc','Cor da borda','color',{cat:'Aparência'}),
   P('hfg','Cabeçalho: cor do texto','color',{cat:'Aparência'}),P('hbg','Cabeçalho: fundo','color',{cat:'Aparência'})],
  render:(c,r,p)=>{const open=p.open!==false;const H=open?r.h:Math.min(1,r.h);if(H<=0)return;const rr={...r,h:H};paint(rr,pst(p));
   const sy=(EXP_SYM[p.sym]||EXP_SYM['▼ ▶'])[open?0:1];const hs={fg:p.hfg||null,bg:p.hbg||null,m:MB};const bs={fg:p.bc||null};const t=' '+sy+' '+(p.text||'')+' ';
-  if(p.border!==false){if(open)drawBlock({borders:'all',btype:p.btype,bc:p.bc},rr);else hline(r.x,r.y,r.w,(BT[p.btype]||BT.Plain)[0],bs);text(r.x+1,r.y,t,hs,Math.max(0,r.w-2))}
-  else{paint({...r,h:1},{fg:null,bg:p.hbg||null,m:0});text(r.x,r.y,t.slice(1),hs,r.w)}
-  hot(c,r.x,r.y,r.w,1,()=>{c.p.open=!open},{design:true})},
+  const ax=(x0,w0,tt)=>p.talign==='Center'?x0+Math.max(0,Math.floor((w0-strW(tt))/2)):p.talign==='Right'?x0+Math.max(0,w0-strW(tt)):x0;
+  if(p.border!==false){if(open)drawBlock({borders:'all',btype:p.btype,bc:p.bc},rr);else hline(r.x,r.y,r.w,(BT[p.btype]||BT.Plain)[0],bs);text(ax(r.x+1,Math.max(0,r.w-2),t),r.y,t,hs,Math.max(0,r.w-2))}
+  else{paint({...r,h:1},{fg:null,bg:p.hbg||null,m:0});text(ax(r.x,r.w,t.slice(1)),r.y,t.slice(1),hs,r.w)}
+  hot(c,r.x,r.y,r.w,1,()=>expToggle(c,!open),{design:true})},
  clients:(c,r)=>c.p.open===false?[]:[c.p.border!==false?{x:r.x+1,y:r.y+1,w:Math.max(0,r.w-2),h:Math.max(0,r.h-2),tab:0}:{x:r.x,y:r.y+1,w:r.w,h:Math.max(0,r.h-1),tab:0}],focus:true});
 def('Split',{cat:'Layout',icon:'xsplit',w:60,h:16,def:{dir:'H',ratio:30,gap:0,divider:false},desc:'Divide a área em duas partes (Layout::horizontal / vertical). Solte widgets em cada lado.',
  props:[P('dir','Direção','select',{options:['H','V'],labels:{H:'Lado a lado (horizontal)',V:'Em cima e embaixo (vertical)'},cat:'Layout'}),P('ratio','Primeira parte (%)','num',{cat:'Layout'}),P('gap','Espaço entre as partes','num',{cat:'Layout'}),P('divider','Linha divisória no espaço','bool',{cat:'Aparência'})],
@@ -546,20 +549,47 @@ def('TableLayout',{cat:'Layout',icon:'grid',w:50,h:12,block:true,bdef:{borders:'
  render:(c,r,p)=>{drawBlock(p,r)},clients:(c,r)=>[{...blockInner(c.p,r),tab:0}],arrange:tableArrange});
 /* "Formulário": cria uma TableLayout já com os pares rótulo + campo */
 def('Formulário',{cat:'Layout',icon:'xtext',preset:true,w:50,h:12,desc:'Cria um formulário pronto: uma TableLayout com um rótulo e um campo por linha, já alinhados. Você digita os nomes dos campos.'});
-def('Tabs',{cat:'Layout',icon:'xtabs',w:60,h:16,block:'',def:{tabs:'Geral\nProcessos\nLogs',sel:0,pos:'Topo',tabw:0,divider:'│',sepline:false,hlfg:'Yellow',hlbg:'',hlbold:true},desc:'Abas (Tabs) com uma página de conteúdo por aba, no topo ou numa coluna à esquerda ou à direita. Solte widgets na página da aba selecionada; clique numa aba para trocar.',
- props:[P('tabs','Abas','list',{cat:'Dados',help:'Uma aba por linha.'}),P('sel','Aba selecionada (0, 1, 2...)','num',{cat:'Dados'}),P('pos','Posição das abas','select',{options:['Topo','Esquerda','Direita'],cat:'Layout',desc:'Esquerda ou Direita = abas verticais, uma por linha, numa coluna ao lado da página.'}),P('tabw','Largura da coluna de abas (0 = automática)','num',{cat:'Layout',desc:'Só para abas à esquerda ou à direita.'}),P('divider','Divisor (abas no topo)','text',{cat:'Aparência'}),P('sepline','Linha separando as abas da página','bool',{cat:'Aparência'}),...HL('Yellow','',true)],
- render:(c,r,p)=>{const inn=drawBlock(p,r);const ts=lines(p.tabs);let x=inn.x;const sel=int(p.sel);const vg=tabsV(c,inn);
-  if(vg){ts.forEach((t,i)=>{if(i>=vg.col.h)return;const y=vg.col.y+i,on=i===sel;const st=on?hlSt(p):null;if(on&&p.hlbg)hline(vg.col.x,y,vg.col.w,' ',st);text(vg.col.x+1,y,t,st,vg.col.w-1);hot(c,vg.col.x,y,vg.col.w,1,()=>{c.p.sel=i},{design:true})});
-   if(p.sepline)vline(vg.sep,inn.y,inn.h,'│',{fg:p.bc||null});return}
-  ts.forEach((t,i)=>{if(i){x+=text(x,inn.y,p.divider||'│',null,inn.x+inn.w-x)}const x0=x;x+=text(x,inn.y,' ',null,inn.x+inn.w-x);const w=text(x,inn.y,t,i===sel?hlSt(p):null,inn.x+inn.w-x);
-   x+=w;x+=text(x,inn.y,' ',null,inn.x+inn.w-x);hot(c,x0,inn.y,x-x0,1,()=>{c.p.sel=i},{design:true})});
-  if(p.sepline)hline(inn.x,inn.y+1,inn.w,'─',{fg:p.bc||null})},
- clients:(c,r)=>{const inn=blockInner(c.p,r);const vg=tabsV(c,inn);if(vg)return [{...vg.pag,tab:int(c.p.sel)}];const k=c.p.sepline?2:1;return [{x:inn.x,y:inn.y+k,w:inn.w,h:Math.max(0,inn.h-k),tab:int(c.p.sel)}]}});
-/* abas verticais: coluna de largura tabw (ou do maior título + 2), 1 célula de espaço ou linha, e a página */
-function tabsCW(p){return int(p.tabw)>0?int(p.tabw):Math.max(4,...lines(p.tabs).map(t=>strW(t)+2))}
-function tabsV(c,inn){const pos=c.p.pos;if(pos!=='Esquerda'&&pos!=='Direita')return null;const cw=Math.min(tabsCW(c.p),Math.max(0,inn.w-1));
- if(pos==='Esquerda')return {col:{x:inn.x,y:inn.y,w:cw,h:inn.h},sep:inn.x+cw,pag:{x:inn.x+cw+1,y:inn.y,w:Math.max(0,inn.w-cw-1),h:inn.h}};
- return {col:{x:inn.x+inn.w-cw,y:inn.y,w:cw,h:inn.h},sep:inn.x+inn.w-cw-1,pag:{x:inn.x,y:inn.y,w:Math.max(0,inn.w-cw-1),h:inn.h}}}
+const RT_TPOS=['Topo','Embaixo','Esquerda','Direita'],RT_TSTY=['Simples','Pasta','Pílulas','Sublinhado'],RT_TAL=['Início','Centro','Fim'];
+def('Tabs',{cat:'Layout',icon:'xtabs',w:60,h:16,block:'',def:{tabs:'Geral\nProcessos\nLogs',sel:0,pos:'Topo',tstyle:'Simples',tabal:'Início',tabw:0,divider:'│',sepline:false,hlfg:'Yellow',hlbg:'',hlbold:true},desc:'Abas (Tabs) com uma página de conteúdo por aba: em cima, embaixo, à esquerda ou à direita, em quatro estilos (Simples, Pasta, Pílulas e Sublinhado). Solte widgets na página da aba selecionada; clique numa aba para trocar.',
+ props:[P('tabs','Abas','list',{cat:'Dados',help:'Uma aba por linha.'}),P('sel','Aba selecionada (0, 1, 2...)','num',{cat:'Dados'}),
+  P('pos','Posição das abas','select',{options:RT_TPOS,labels:{Topo:'Em cima',Embaixo:'Embaixo',Esquerda:'À esquerda',Direita:'À direita'},cat:'Layout',desc:'À esquerda ou à direita = abas verticais, uma por linha, numa coluna ao lado da página.'}),
+  P('tstyle','Estilo das abas','select',{options:RT_TSTY,labels:{Simples:'Simples (texto destacado)',Pasta:'Pasta (aba ativa ligada à página, com moldura)','Pílulas':'Pílulas (aba ativa com fundo)',Sublinhado:'Sublinhado (aba ativa sublinhada)'},cat:'Aparência'}),
+  P('tabal','Alinhamento das abas','select',{options:RT_TAL,labels:{'Início':'Início','Centro':'Centralizadas','Fim':'Fim'},cat:'Layout'}),
+  P('tabw','Largura da coluna de abas (0 = automática)','num',{cat:'Layout',desc:'Só para abas à esquerda ou à direita.'}),P('divider','Divisor (abas em cima ou embaixo)','text',{cat:'Aparência'}),P('sepline','Linha separando as abas da página','bool',{cat:'Aparência',desc:'Não se aplica ao estilo Pasta, que já desenha a moldura da página.'}),...HL('Yellow','',true)],
+ render:(c,r,p)=>{const inn=drawBlock(p,r);const L=tabsLayout(c,inn);const bs={fg:p.bc||null};
+  for(const q of L.cells)put(q[0],q[1],q[2],bs);
+  if(L.box){const b=L.box,x1=b.x+b.w-1,y1=b.y+b.h-1;hline(b.x+1,b.y,b.w-2,'─',bs);hline(b.x+1,y1,b.w-2,'─',bs);vline(b.x,b.y+1,b.h-2,'│',bs);vline(x1,b.y+1,b.h-2,'│',bs);put(b.x,b.y,'╭',bs);put(x1,b.y,'╮',bs);put(b.x,y1,'╰',bs);put(x1,y1,'╯',bs);for(const q of L.joins)put(q[0],q[1],q[2],bs)}
+  L.labels.forEach((q,i)=>{const on=i===L.sel;if(L.pill)text(q.x,q.y,' '.repeat(q.w),on?L.act:null,q.w);text(q.x+q.pad,q.y,q.t,on?L.act:null,q.w-q.pad);hot(c,q.x,q.y,q.w,1,()=>{c.p.sel=i},{design:true})})},
+ clients:(c,r)=>{const L=tabsLayout(c,blockInner(c.p,r));return [{...L.page,tab:int(c.p.sel)}]}});
+/* abas verticais: coluna de largura tabw (ou do maior título + 2) */
+function tabsCW(p){return int(p.tabw)>0?int(p.tabw):Math.max(4,...lines(p.tabs).map(t=>strW(t)+2))+(p.tstyle==='Pasta'?1:0)}
+/* posições das abas, linhas de moldura e área da página (mesma conta do código gerado, fn abas) */
+function tabsLayout(c,inn){const p=c.p,ts=lines(p.tabs),n=ts.length,pos=RT_TPOS.includes(p.pos)?p.pos:'Topo',sty=RT_TSTY.includes(p.tstyle)?p.tstyle:'Simples',al=RT_TAL.includes(p.tabal)?p.tabal:'Início';
+ const sel=n?clamp(int(p.sel),0,n-1):-1,pasta=sty==='Pasta',W=inn.w,H=inn.h,X1=inn.x+W-1,Y1=inn.y+H-1;
+ const act={...hlSt(p)};if(sty==='Pílulas'&&!p.hlbg)act.m=(act.m||0)|MR;if(sty==='Sublinhado')act.m=(act.m||0)|MU;
+ const L={labels:[],cells:[],joins:[],box:null,page:{...inn},sel,act,pill:sty==='Pílulas',pos,sty};
+ const off=(tot,space,edge)=>al==='Centro'?Math.max(0,Math.floor((space-tot)/2)):al==='Fim'?Math.max(0,space-tot-edge):edge;
+ if(pos==='Topo'||pos==='Embaixo'){const top=pos==='Topo',dv=pasta?'':(p.divider??'│'),dw=strW(dv),slot=ts.map(t=>strW(t)+2+(pasta?2:0));
+  const tot=slot.reduce((a,b)=>a+b,0)+dw*Math.max(0,n-1);let x=inn.x+off(tot,W,pasta?1:0);
+  const ly=pasta?(top?inn.y+1:Y1-1):(top?inn.y:Y1);
+  ts.forEach((t,i)=>{if(i&&dw){[...dv].forEach((ch,k)=>L.cells.push([x+k,ly,ch]));x+=dw}L.labels.push({x:x+(pasta?1:0),y:ly,w:strW(t)+2,pad:1,t});
+   if(pasta&&i===sel){const ey=top?inn.y:Y1,by=top?inn.y+2:Y1-2,xe=x+slot[i]-1;L.cells.push([x,ey,top?'╭':'╰']);for(let k=x+1;k<xe;k++)L.cells.push([k,ey,'─']);L.cells.push([xe,ey,top?'╮':'╯']);L.cells.push([x,ly,'│'],[xe,ly,'│']);
+    for(let k=x+1;k<xe;k++)L.joins.push([k,by,' ']);L.joins.push([x,by,x<=inn.x?'│':top?'╯':'╮'],[xe,by,xe>=X1?'│':top?'╰':'╭'])}
+   x+=slot[i]});
+  if(pasta){L.box=top?{x:inn.x,y:inn.y+2,w:W,h:Math.max(2,H-2)}:{x:inn.x,y:inn.y,w:W,h:Math.max(2,H-2)};L.page={x:L.box.x+1,y:L.box.y+1,w:Math.max(0,W-2),h:Math.max(0,L.box.h-2)}}
+  else{const k=p.sepline?2:1;if(p.sepline)L.cells.push(...Array.from({length:W},(_,q)=>[inn.x+q,top?inn.y+1:Y1-1,'─']));L.page=top?{x:inn.x,y:inn.y+k,w:W,h:Math.max(0,H-k)}:{x:inn.x,y:inn.y,w:W,h:Math.max(0,H-k)}}
+  return L}
+ const left=pos==='Esquerda',cw=Math.min(tabsCW(p),Math.max(0,W-1)),cx=left?inn.x:X1-cw+1;
+ const rows=ts.map((t,i)=>pasta&&i===sel?3:1),tot=rows.reduce((a,b)=>a+b,0);let y=inn.y+off(tot,H,0);
+ if(pasta){const xb=left?inn.x+cw:X1-cw;L.box={x:left?xb:inn.x,y:inn.y,w:Math.max(2,W-cw),h:H};
+  ts.forEach((t,i)=>{if(i===sel){const ya=y+1,ex=left?inn.x:X1;L.labels.push({x:left?inn.x+1:xb+1,y:ya,w:cw-1,pad:1,t});
+    L.cells.push([ex,ya-1,left?'╭':'╮'],[ex,ya,'│'],[ex,ya+1,left?'╰':'╯']);for(let k=Math.min(ex,xb)+1;k<Math.max(ex,xb);k++){L.cells.push([k,ya-1,'─'],[k,ya+1,'─'])}
+    L.joins.push([xb,ya-1,ya-1<=inn.y?'─':left?'╯':'╰'],[xb,ya,' '],[xb,ya+1,ya+1>=Y1?'─':left?'╮':'╭'])}
+   else L.labels.push({x:left?inn.x:xb+1,y,w:cw,pad:1,t});y+=rows[i]});
+  L.page={x:L.box.x+1,y:inn.y+1,w:Math.max(0,L.box.w-2),h:Math.max(0,H-2)};return L}
+ ts.forEach((t,i)=>{L.labels.push({x:cx,y:y+i,w:cw,pad:1,t})});
+ const sep=left?inn.x+cw:X1-cw;if(p.sepline)for(let k=0;k<H;k++)L.cells.push([sep,inn.y+k,'│']);
+ L.page={x:left?inn.x+cw+1:inn.x,y:inn.y,w:Math.max(0,W-cw-1),h:H};return L}
 def('Popup',{cat:'Layout',icon:'xpopup',w:44,h:12,block:' Confirmar ',bdef:{btype:'Double',talign:'Center'},def:{shadow:true,bg:''},desc:'Janela sobreposta (Clear + Block). Use para diálogos e confirmações. Também é contêiner.',
  props:[P('shadow','Sombra','bool',{cat:'Aparência'})],
  render:(c,r,p)=>{if(p.shadow){const sr={x:r.x+2,y:r.y+1,w:r.w,h:r.h};const old=CLIP;CLIP={x:0,y:0,w:BUF.w,h:BUF.h};paint(sr,{bg:T.gray||lum(T.bg)>.5?'#b8b8b8':'Black',m:MD});CLIP=old}clearR(r,null);drawBlock(p,r)},
@@ -604,8 +634,8 @@ def('Button',{cat:'Entrada',icon:'xbtn',w:14,h:3,block:'',bdef:{talign:'Center'}
   paint(r,pst(p));const s=`[ ${p.text} ]`;if(p.focused)paint(r,fst);textA(r,r.y+((r.h-1)>>1),s,p.focused?fst:null,'Center')},focus:true});
 const CHK={'[x]':['[x]','[ ]'],'☑':['☑','☐'],'■':['■','□'],'✓':['✓','·'],'◉':['◉','○']};
 def('Checkbox',{cat:'Entrada',icon:'xcheck',w:24,h:1,def:{text:'Lembrar de mim',checked:true,sym:'[x]',mfg:'LightGreen'},desc:'Caixa de seleção (desenhada com texto: [x] / [ ]).',
- props:[P('text','Texto','text',{cat:'Aparência'}),P('checked','Marcado','bool',{cat:'Comportamento'}),P('sym','Símbolos','select',{options:Object.keys(CHK),labels:Object.fromEntries(Object.entries(CHK).map(([k,v])=>[k,v.join(' ')])),cat:'Aparência'}),P('mfg','Cor da marca','color',{cat:'Aparência'})],
- render:(c,r,p)=>{paint(r,pst(p));const pr=CHK[p.sym]||CHK['[x]'];const w=text(r.x,r.y,pr[p.checked?0:1],{fg:p.mfg||null});text(r.x+w+1,r.y,p.text,null,r.w-w-1);hot(c,r.x,r.y,r.w,r.h,()=>{c.p.checked=!c.p.checked})},focus:true});
+ props:[P('text','Texto','text',{cat:'Aparência'}),P('checked','Marcado','bool',{cat:'Comportamento'}),P('sym','Símbolos','select',{options:Object.keys(CHK),labels:Object.fromEntries(Object.entries(CHK).map(([k,v])=>[k,v.join(' ')])),cat:'Aparência'}),P('mfg','Cor da marca','color',{cat:'Aparência'}),ALIGN],
+ render:(c,r,p)=>{paint(r,pst(p));const pr=CHK[p.sym]||CHK['[x]'];const mk=pr[p.checked?0:1],tot=strW(mk)+1+strW(p.text);const x0=r.x+(p.align==='Center'?Math.max(0,Math.floor((r.w-tot)/2)):p.align==='Right'?Math.max(0,r.w-tot):0);const w=text(x0,r.y,mk,{fg:p.mfg||null});text(x0+w+1,r.y,p.text,null,r.x+r.w-x0-w-1);hot(c,r.x,r.y,r.w,r.h,()=>{c.p.checked=!c.p.checked})},focus:true});
 const RAD={'(•)':['(•)','( )'],'◉':['◉','○'],'●':['●','○'],'[*]':['[*]','[ ]']};
 def('RadioGroup',{cat:'Entrada',icon:'xradio',w:22,h:3,block:'',bdef:{borders:'none'},def:{items:'Pequeno\n*Médio\nGrande',dir:'V',sym:'(•)',mfg:'LightGreen'},desc:'Grupo de opções exclusivas. Marque a escolhida com *.',
  props:[P('items','Opções','list',{cat:'Dados',help:'Uma opção por linha; * marca a escolhida.'}),P('dir','Disposição','select',{options:['V','H'],labels:{V:'Uma por linha',H:'Lado a lado'},cat:'Aparência'}),P('sym','Símbolos','select',{options:Object.keys(RAD),labels:Object.fromEntries(Object.entries(RAD).map(([k,v])=>[k,v.join(' ')])),cat:'Aparência'}),P('mfg','Cor da marca','color',{cat:'Aparência'})],
@@ -1122,7 +1152,7 @@ const CMD={
  newProject:()=>modal('Novo projeto','Começar um projeto novo? O atual continua neste navegador até você salvar outro por cima. Salve o atual antes, se quiser guardá-lo.',[['Cancelar'],['Projeto vazio',()=>{beginChange();PJ={version:2,app:'ratatui-designer',name:'Novo projeto',theme:PJ.theme,forms:[TPL.blank()]};PJ.forms[0].name='Principal';S.formId=PJ.forms[0].id;S.sel=[];if(typeof clDetach==='function')clDetach();renderAll();persist()}],['Projeto de exemplo',()=>{beginChange();defaultProject();S.formId=PJ.forms[0].id;S.sel=[];if(typeof clDetach==='function')clDetach();renderAll();persist()},true]]),
  open:()=>$('#fileOpen').click(),save:()=>saveFile(fileBase()+'.json',JSON.stringify(PJ,null,1)),
  newForm:newFormDialog,dupForm,delForm:()=>delForm(),renameForm:()=>{S.sel=[];renderAll();setTimeout(()=>$('#props [data-k="name"]')?.focus(),20)},
- export:exportDialog,spec:specDialog,code:()=>codeDialog(),copyImg:()=>copyImage(form()),copyText:async()=>{try{await navigator.clipboard.writeText(screenText(form()));toast('Tela copiada como texto')}catch(e){toast('A área de transferência foi bloqueada')}},
+ export:exportDialog,spec:specDialog,ia:()=>iaDialog(),code:()=>codeDialog(),copyImg:()=>copyImage(form()),copyText:async()=>{try{await navigator.clipboard.writeText(screenText(form()));toast('Tela copiada como texto')}catch(e){toast('A área de transferência foi bloqueada')}},
  undo,redo,cut:()=>{if(copySel())delSel()},copy:()=>{if(copySel())toast('Copiado')},paste:()=>paste(),dup:()=>{if(copySel())paste(2)},del:delSel,
  selAll:()=>{S.sel=form().controls.filter(c=>!c.parent).map(c=>c.id);renderAll()},selForm:()=>{S.sel=[];renderAll()},
  selParent:()=>{const c=byId(S.sel[0]);S.sel=c&&c.parent?[c.parent]:[];renderAll()},
@@ -1139,7 +1169,7 @@ const fileBase=()=>(PJ.name||'projeto').normalize('NFD').replace(/[̀-ͯ]/g,'').
 
 /* ================= menus da IDE ================= */
 const MENUS=[
- ['Arquivo',[['Nova interface (egui ou ratatui)...','newProject'],['Abrir arquivo (.json)...','open','Ctrl+O'],['Salvar arquivo (.json)','save','Ctrl+Shift+J'],'-',['Nova tela...','newForm','Ctrl+M'],['Duplicar tela','dupForm'],['Renomear tela','renameForm'],['Excluir tela','delForm'],'-',['Exportar (PNG/JPEG/SVG/texto)...','export','Ctrl+E'],['Copiar imagem da tela','copyImg','Ctrl+Shift+C'],['Copiar tela como texto','copyText','Ctrl+Shift+T'],['Especificação (Markdown)...','spec','Ctrl+Shift+E'],['Gerar código ratatui (Rust)...','code','Ctrl+G']]],
+ ['Arquivo',[['Nova interface (egui ou ratatui)...','newProject'],['Abrir arquivo (.json)...','open','Ctrl+O'],['Salvar arquivo (.json)','save','Ctrl+Shift+J'],'-',['Nova tela...','newForm','Ctrl+M'],['Duplicar tela','dupForm'],['Renomear tela','renameForm'],['Excluir tela','delForm'],'-',['Exportar (PNG/JPEG/SVG/texto)...','export','Ctrl+E'],['Copiar imagem da tela','copyImg','Ctrl+Shift+C'],['Copiar tela como texto','copyText','Ctrl+Shift+T'],['Especificação (Markdown)...','spec','Ctrl+Shift+E'],['Pacote para IA (JSON + imagens de todas as abas)...','ia'],['Gerar código ratatui (Rust)...','code','Ctrl+G']]],
  ['Editar',[['Desfazer','undo','Ctrl+Z'],['Refazer','redo','Ctrl+Y'],'-',['Recortar','cut','Ctrl+X'],['Copiar','copy','Ctrl+C'],['Colar','paste','Ctrl+V'],['Duplicar','dup','Ctrl+D'],['Excluir','del','Del'],'-',['Selecionar tudo','selAll','Ctrl+A'],['Selecionar contêiner pai','selParent','Esc'],'-',['Editar texto','editText','F2'],['Editar itens...','editItems'],['Bloquear / desbloquear','lock','Ctrl+L']]],
  ['Exibir',[['Grade de células','grid','',()=>S.grid],'-',['Aumentar zoom','zin','Ctrl++'],['Diminuir zoom','zout','Ctrl+-'],['Zoom 100%','z100','Ctrl+0'],['Ajustar à janela','zfit'],'-',['Modo teste','preview','F5',()=>S.preview]]],
  ['Formatar',[['Alinhar à esquerda','alL'],['Centralizar horizontalmente','alC'],['Alinhar à direita','alR'],['Alinhar ao topo','alT'],['Centralizar verticalmente','alM'],['Alinhar à base','alB'],'-',['Mesma largura','sameW'],['Mesma altura','sameH'],'-',['Distribuir na horizontal','distH'],['Distribuir na vertical','distV'],'-',['Centralizar no contêiner (horizontal)','centerH'],['Centralizar no contêiner (vertical)','centerV'],'-',['Trazer para a frente','front'],['Enviar para trás','back']]],
@@ -1222,11 +1252,14 @@ function renderProps(){const f=form();T=theme(f);const cs=selCtrls();const c=cs[
    h+=`<div class="prow"><label for="${id}" title="${esc(d.label)}">${esc(d.label)}</label><div class="ed">${ed}</div></div>`})});
  const box=$('#props');const st=box.scrollTop;box.innerHTML=h;box.scrollTop=st;
  $('#pdesc').innerHTML=isForm?`<b>Tela</b>\nUm terminal de ${f.cols}×${f.rows} caracteres. Arraste a alça do canto para mudar o tamanho.`:`<b>${c.type}</b>\n${esc(C[c.type].desc||'')}`}
+/* abre ou fecha uma seção; numa sanfona, abrir uma fecha as outras do mesmo contêiner */
+const expSiblings=c=>c.p.accordion?form().controls.filter(o=>o!==c&&o.type==='Expander'&&o.p.accordion&&(o.parent||null)===(c.parent||null)&&(o.tab||0)===(c.tab||0)):[];
+function expToggle(c,open){c.p.open=open;if(open)expSiblings(c).forEach(o=>o.p.open=false)}
 function applyProp(key,raw){const f=form();const cs=selCtrls();const isForm=!cs.length;const defs=propDefs(cs[0]);const d=defs.find(x=>x.key===key);if(!d)return;
  let v=raw;if(d.type==='num')v=raw===''?'':num(raw);if(d.type==='bool')v=!!raw;if(d.type==='color'&&v==='#')v='#808080';
  if(isForm){if(key==='cols'||key==='rows')v=clamp(int(v,key==='cols'?80:24),4,400);if(key==='name'&&!String(v).trim())return;f[key]=v;if(['name','title','cols','rows'].includes(key))renderFormTabs()}
  else{const targets=key==='name'?[cs[0]]:cs;targets.forEach(c=>{const dd=propDefs(c).find(x=>x.key===key);if(!dd)return;
-  if(dd.root){if(key==='span'){if(v==='')delete c.span;else c.span=Math.max(1,int(v,1))}else if(['x','y','w','h'].includes(key))c[key]=key==='w'||key==='h'?Math.max(1,int(v,1)):int(v,0);else c[key]=v}else{if(v===''&&(dd.type==='num'))delete c.p[key];else c.p[key]=v}})}
+  if(dd.root){if(key==='span'){if(v==='')delete c.span;else c.span=Math.max(1,int(v,1))}else if(['x','y','w','h'].includes(key))c[key]=key==='w'||key==='h'?Math.max(1,int(v,1)):int(v,0);else c[key]=v}else{if(v===''&&(dd.type==='num'))delete c.p[key];else c.p[key]=v;if(c.type==='Expander'&&(key==='open'||key==='accordion')&&c.p.open!==false&&c.p.accordion)expToggle(c,true)}})}
  renderStage();renderOutline();renderStatus();persist()}
 const pbox=$('#props');
 pbox.addEventListener('focusin',e=>{if(e.target.dataset.k){editPending=e.target;const cs=selCtrls();const d=propDefs(cs[0]).find(x=>x.key===e.target.dataset.k);$('#pdesc').innerHTML=`<b>${esc(d?.label||'')}</b>\n${esc(d?.desc||d?.help||'')}`}});
@@ -1354,7 +1387,89 @@ function specMD(){const out=[`# ${PJ.name||'Projeto'} — especificação das te
   walk('root',0);if(notes.length)out.push('','### Comportamento e interações','',...notes);out.push('')});
  out.push('---','Gerado pelo Ratatui Designer. A sintaxe {Cor:texto} indica trechos coloridos (cores do ratatui: Color::Cor).');return out.join('\n')}
 function specDialog(){const md=specMD();modal('Especificação (Markdown)',`<div class="help">Desenho em texto, hierarquia de widgets, itens e notas de interação de cada tela. Cole numa conversa com a IA junto com a imagem PNG.</div><textarea id="specta" spellcheck="false" readonly>${esc(md)}</textarea>`,
- [['Baixar .md',async()=>{await saveFile(fileBase()+'-spec.md',md);return true}],['Copiar',async()=>{try{await navigator.clipboard.writeText(md);toast('Especificação copiada')}catch(e){$('#specta').select();toast('Selecionado — use Ctrl+C')}return true},true]])}
+ [['Pacote para IA...',()=>{setTimeout(iaDialog,0)}],['Baixar .md',async()=>{await saveFile(fileBase()+'-spec.md',md);return true}],['Copiar',async()=>{try{await navigator.clipboard.writeText(md);toast('Especificação copiada')}catch(e){$('#specta').select();toast('Selecionado — use Ctrl+C')}return true},true]])}
+
+/* ================= pacote para IA (.zip com spec.json, prompt.md e imagens) ================= */
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+async function makeZip(files){const enc=new TextEncoder();const parts=[],cen=[];let off=0;
+ for(const f of files){const d=typeof f.data==='string'?enc.encode(f.data):f.data instanceof Blob?new Uint8Array(await f.data.arrayBuffer()):f.data;const nm=enc.encode(f.name),crc=crc32(d);
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);
+  parts.push(h.buffer,nm,d);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+  cen.push(c.buffer,nm);off+=30+nm.length+d.length}
+ const cs=cen.reduce((s,b)=>s+b.byteLength,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cen,e.buffer],{type:'application/zip'})}
+const iaSlug=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'').toLowerCase()||'x';
+const IA_MODES={manter:'Manter o estilo do designer',uniformizar:'Uniformizar com o estilo padrão do framework'};
+function iaPrompt(o){const keep=o.mode==='manter';const L=[];
+ L.push(`# Pedido de implementação de interface`,'',`Implemente as telas descritas neste pacote${o.target?` em **${o.target}**`:''}.`,'',
+  '## O que tem no pacote','',
+  '- `spec.json`: esquema completo de cada tela — hierarquia de controles, tipo, nome, posição e tamanho '+(o.units||'em pixels')+' (`rect`, relativo à área cliente da tela), dock, textos, itens de menus/listas/tabelas, abas e o conteúdo de cada aba, estilos resolvidos (com herança do contêiner) e notas de interação.',
+  '- `spec.md`: a mesma especificação em texto corrido, mais fácil de ler.',
+  '- `imagens/`: uma imagem PNG de cada tela e de **cada estado** que não aparece na imagem principal (cada aba de cada TabControl/Tabs/Ribbon, cada menu aberto, cada seção expansível aberta).'+(o.units?' `texto/` tem os mesmos estados como texto puro do terminal.':'')+' A lista com o que cada imagem mostra está em `spec.json` → `forms[].images`.',
+  ...(o.code?['- `referencia/`: código gerado automaticamente pelo designer, para consulta (não precisa seguir à risca).']:[]),'',
+  '## Como usar','',
+  '1. Leia `spec.json` como fonte da verdade para estrutura, nomes, textos e comportamento.',
+  '2. Use as imagens para entender a aparência e confirmar a disposição. Se a imagem e o JSON discordarem, siga o JSON.',
+  '3. Crie um componente/estado para cada tela; controles com `interaction` têm o comportamento descrito nesse campo.',
+  '4. Abas, sanfonas (`accordion: true` — abrir uma seção fecha as outras do mesmo grupo) e seleções iniciais devem funcionar de verdade.','',
+  `## Estilo: ${IA_MODES[o.mode]}`,'');
+ if(keep)L.push('Reproduza a aparência com fidelidade:','',
+  '- Use as cores exatas (hex) de `style` e de `theme.colors`; fonte, tamanho, negrito/itálico, bordas, raio dos cantos e opacidade como especificados.',
+  '- Mantenha posições e tamanhos de `rect` (ou um layout equivalente que dê o mesmo resultado no tamanho de tela indicado).',
+  '- Estilos de abas (Pasta, Pílulas, Sublinhado), posição das abas e alinhamentos devem ficar iguais às imagens.');
+ else L.push('Use a estrutura, mas deixe a aparência consistente com o framework:','',
+  '- Siga a hierarquia, os textos, a ordem e o agrupamento dos controles, mas aplique o tema, as fontes, os espaçamentos e os componentes padrão do framework de destino.',
+  '- Ignore cores, fontes e raios específicos de `style`, a não ser que tenham significado (ex.: vermelho para erro, destaque de botão principal). Uniformize tamanhos e espaçamentos entre telas.',
+  '- Prefira layouts responsivos (linhas, colunas, grades) a posições absolutas; `rect` serve só como referência de proporção e ordem.');
+ L.push('','## Telas','');
+ o.forms.forEach(f=>L.push(`- **${f.name}**${f.title?` — "${f.title}"`:''} (${f.size.w}×${f.size.h}${o.units?' células':''})${f.notes?`: ${f.notes}`:''} · ${f.images.length} imagem(ns)`));
+ L.push('','Responda com o código completo, organizado em arquivos, e explique brevemente como executar.');return L.join('\n')}
+const IA_STYLE=['fg','bg','bold','italic','dim','reversed','underline','strike'];
+function iaStates(f){const st=[{file:'',desc:'Tela como está no designer (abas e seções no estado inicial).',apply:()=>()=>{}}];
+ for(const c of f.controls){const p=c.p;if(!C[c.type])continue;
+  if(c.type==='Tabs'){const ts=lines(p.tabs),cur=int(p.sel);ts.forEach((t,i)=>{if(i===cur)return;st.push({file:`${iaSlug(c.name)}-aba-${i+1}-${iaSlug(t)}`,desc:`${c.name} (Tabs) com a aba "${t}" selecionada.`,control:c.name,tab:t,apply:()=>{const k=p.sel;p.sel=i;return ()=>{p.sel=k}}})})}
+  if(c.type==='MenuBar'){parseTree(p.items).forEach((it,i)=>{if(!it.kids?.length||String(p.open??'').split('/')[0]===String(i))return;const t=stripAmp(it.text);st.push({file:`${iaSlug(c.name)}-menu-${i+1}-${iaSlug(t)}`,desc:`${c.name} (MenuBar) com o menu "${t}" aberto.`,control:c.name,menu:t,apply:()=>{const k=p.open;p.open=String(i);return ()=>{p.open=k}}})})}
+  if(c.type==='Expander'&&p.open===false){st.push({file:`${iaSlug(c.name)}-aberto`,desc:`${c.name} (Expander "${p.text||''}") aberto${p.accordion?' — sanfona: as outras seções do grupo fecham':''}.`,control:c.name,apply:()=>{const sib=p.accordion?f.controls.filter(o=>o!==c&&o.type==='Expander'&&o.p.accordion&&(o.parent||null)===(c.parent||null)&&(o.tab||0)===(c.tab||0)):[];const old=sib.map(o=>o.p.open);p.open=true;sib.forEach(o=>o.p.open=false);return ()=>{p.open=false;sib.forEach((o,k)=>o.p.open=old[k])}}})}}
+ return st}
+function iaSpec(o){const keepT=T;
+ const forms=PJ.forms.map(f=>{T=theme(f);const L0=()=>layout(f,{skip:c=>!C[c.type]});let lay=L0();
+  const kidsOf=key=>(lay.kids.get(key)||[]).map(node);
+  const at=(fn,set)=>{const undo=set();const keep=lay;lay=L0();try{return fn()}finally{undo();lay=keep}};
+  function node(c){const r=lay.L.get(c.id),cd=C[c.type],p=c.p;
+   const own=new Set(['notes','visible',...IA_STYLE]);const props={};for(const pd of propDefs(c)){if(pd.root||own.has(pd.key))continue;const v=p[pd.key];if(v===undefined||v==='')continue;props[pd.key]=v}
+   const style={};for(const k of IA_STYLE){const v=p[k];if(v!==undefined&&v!==''&&v!==false&&v!==null)style[k]=v}
+   const n={name:c.name,type:c.type,what:cd.desc||'',rect:r?{x:r.x,y:r.y,w:r.w,h:r.h}:null,dock:c.dock||'None',props,style};
+   if(p.visible===false)n.visible=false;if(p.notes)n.interaction=p.notes;if(cd.annot)n.annotation=true;
+   if(cd.clients){if(c.type==='Tabs'){const cur=int(p.sel);n.tabs=lines(p.tabs).map((t,i)=>({title:t,selected:i===cur,children:at(()=>kidsOf(c.id+':'+i),()=>{const k=p.sel;p.sel=i;return ()=>{p.sel=k}})}))}
+    else if(c.type==='Split')n.panels=[0,1].map(i=>({name:'Painel '+(i+1),children:kidsOf(c.id+':'+i)}));
+    else{const ch=c.type==='Expander'&&p.open===false?at(()=>kidsOf(c.id+':0'),()=>{p.open=true;return ()=>{p.open=false}}):kidsOf(c.id+':0');if(ch.length)n.children=ch}}
+   return n}
+  const images=iaStates(f).map(s=>({file:`imagens/${iaSlug(f.name)}${s.file?'__'+s.file:''}.png`,text:`texto/${iaSlug(f.name)}${s.file?'__'+s.file:''}.txt`,shows:s.desc,...(s.control?{control:s.control}:{}),...(s.tab?{tab:s.tab}:{}),...(s.menu?{menu:s.menu}:{})}));
+  return {name:f.name,title:f.title||'',frame:CHROMES[f.chrome]||f.chrome,theme:(THEMES[f.theme]||THEMES[PJ.theme]||THEMES.vscode).label,size:{w:f.cols,h:f.rows},notes:f.notes||'',images,controls:kidsOf('root')}});
+ T=keepT;const th=THEMES[PJ.theme]||THEMES.vscode;
+ return {format:'forms-designer/ia-1',generator:'Designer de Interfaces (modo ratatui)',project:PJ.name||'Projeto',target:o.target||'',styleMode:o.mode,styleModeText:IA_MODES[o.mode],
+  units:'células de terminal; rect = {x: coluna, y: linha, w: colunas, h: linhas}, relativo ao canto superior esquerdo da tela. Cores são nomes do ratatui (Color::Red, LightCyan...) ou #hex',
+  theme:{name:th.label,background:th.bg,foreground:th.fg,palette16:th.p},forms}}
+async function iaFiles(o){const spec=iaSpec(o);const files=[{name:'spec.json',data:JSON.stringify(spec,null,1)},{name:'prompt.md',data:iaPrompt({...o,forms:spec.forms,units:'em células de terminal'})},{name:'spec.md',data:specMD()}];
+ const eo={chrome:true,annot:!!o.annot,pad:0};
+ for(const f of PJ.forms){for(const s of iaStates(f)){const undo=s.apply();const nm=`${iaSlug(f.name)}${s.file?'__'+s.file:''}`;try{const {svg,W,H}=exportSVG(f,eo);files.push({name:`imagens/${nm}.png`,data:await rasterize(svg,W,H,o.scale||2,'image/png')},{name:`texto/${nm}.txt`,data:screenText(f)})}finally{undo()}}}
+ if(o.code)files.push({name:'referencia/main.rs',data:genRatatui(PJ.forms)},{name:'referencia/Cargo.toml',data:cargoToml()});
+ renderAll();return files}
+const IAO={mode:'manter',target:'ratatui (Rust)',scale:2,code:true,annot:false};
+function iaDialog(){const tg=['ratatui (Rust)','Textual (Python)','Bubble Tea (Go)','Ink (React no terminal)','curses / ncurses','Outro (diga no chat)'];
+ modal('Pacote para IA',`<div class="help" style="margin-bottom:10px">Um .zip para entregar a um LLM: <b>spec.json</b> (esquema completo: hierarquia, posições em células, textos, cores, abas e o conteúdo de cada aba), <b>prompt.md</b> com as instruções, <b>imagens/</b> com uma PNG de cada tela, aba, menu aberto e seção expansível, e <b>texto/</b> com os mesmos estados em texto puro.</div>
+<div class="grid2"><label for="iam">Estilo</label><select id="iam"><option value="manter">${IA_MODES.manter} (cores e bordas exatas)</option><option value="uniformizar">${IA_MODES.uniformizar}</option></select>
+<label for="iat">Implementar em</label><select id="iat">${tg.map(t=>`<option>${esc(t)}</option>`).join('')}</select>
+<label for="ias">Imagens</label><select id="ias"><option value="1">1×</option><option value="2">2× (nítido)</option></select>
+<span>Incluir</span><div><label><input type="checkbox" id="iac"> Código gerado como referência (main.rs e Cargo.toml)</label><br><label><input type="checkbox" id="iaa"> Anotações (Note) nas imagens</label></div></div>
+<div class="help" id="iainfo" style="margin-top:10px"></div>`,
+ [['Copiar spec.json',async()=>{rd();try{await navigator.clipboard.writeText(JSON.stringify(iaSpec(IAO),null,1));toast('spec.json copiado')}catch(e){toast('A área de transferência foi bloqueada')}return true}],
+  ['Baixar .zip',async()=>{rd();toast('Gerando o pacote…');const files=await iaFiles(IAO);await saveFile(iaSlug(PJ.name||'projeto')+'-pacote-ia.zip',await makeZip(files));return true},true]]);
+ const rd=()=>{IAO.mode=$('#iam').value;IAO.target=$('#iat').value;IAO.scale=+$('#ias').value;IAO.code=$('#iac').checked;IAO.annot=$('#iaa').checked};
+ $('#iam').value=IAO.mode;$('#iat').value=IAO.target;$('#ias').value=String(IAO.scale);$('#iac').checked=IAO.code;$('#iaa').checked=IAO.annot;
+ const n=PJ.forms.reduce((s,f)=>s+iaStates(f).length,0);$('#iainfo').textContent=`${PJ.forms.length} tela(s), ${n} imagem(ns) no total.`}
 
 /* ================= geração de código ratatui (0.30) ================= */
 const RUST_KW=new Set('as break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while async await dyn abstract become box do final macro override priv typeof unsized virtual yield try gen area frame resto app'.split(' '));
@@ -1392,7 +1507,7 @@ function genRatatui(forms){
  const bodies=scr.map(s=>genScreenR(s,ctx));
  const I='    ',multi=scr.length>1;const first=scr[0];
  let o=`//! Gerado pelo Ratatui Designer — projeto "${(PJ.name||'').replace(/[\r\n]/g,' ')}"\n//! ratatui 0.30 (crossterm incluído no ratatui)\n//!\n//! Rodar:  cargo run\n//! Teclas: Tab / Shift+Tab mudam o foco · setas e Enter usam o widget em foco\n//!         q ou Esc saem (fora de campos de texto) · Ctrl+C sai sempre${multi?'\n//!         F12 passa para a próxima tela (para testar a navegação)':''}\n//! O mouse funciona: clique em botões, listas, abas, caixas e menus.\n${/[\uE000-\uF8FF]/.test(JSON.stringify(forms))?'//! Ícones Nerd Font (\\u{e000}…\\u{f8ff}): o terminal precisa usar uma Nerd Font (https://www.nerdfonts.com).\n':''}//! Procure "TODO" para ligar as ações à lógica do seu programa.\n`;
- o+=`#![allow(dead_code, unused_imports, unused_variables, unused_mut)]\n\nuse std::io;\n\nuse ratatui::{\n${I}DefaultTerminal, Frame,\n${I}crossterm::{\n${I}${I}event::{\n${I}${I}${I}self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind,\n${I}${I}${I}KeyModifiers, MouseButton, MouseEventKind,\n${I}${I}},\n${I}${I}execute,\n${I}},\n${I}layout::{Alignment, Constraint, Direction, Flex, Layout, Margin, Position, Rect},\n${I}style::{Color, Modifier, Style},\n${I}symbols,\n${I}text::{Line, Span, Text},\n${I}widgets::{\n${I}${I}canvas::{self, Canvas}, Axis, BarChart, Block, BorderType, Borders, Chart, Clear, Dataset, Gauge,\n${I}${I}GraphType, LegendPosition, LineGauge, List, ListItem, ListState, Padding, Paragraph, Row,\n${I}${I}Scrollbar, ScrollbarOrientation, ScrollbarState, Sparkline, Table, TableState, Tabs, Wrap,\n${I}${I}},\n};\n\n`;
+ o+=`#![allow(dead_code, unused_imports, unused_variables, unused_mut)]\n\nuse std::io;\n\nuse ratatui::{\n${I}DefaultTerminal, Frame,\n${I}crossterm::{\n${I}${I}event::{\n${I}${I}${I}self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind,\n${I}${I}${I}KeyModifiers, MouseButton, MouseEventKind,\n${I}${I}},\n${I}${I}execute,\n${I}},\n${I}buffer::Buffer,\n${I}layout::{Alignment, Constraint, Direction, Flex, Layout, Margin, Position, Rect},\n${I}style::{Color, Modifier, Style},\n${I}symbols,\n${I}text::{Line, Span, Text},\n${I}widgets::{\n${I}${I}canvas::{self, Canvas}, Axis, BarChart, Block, BorderType, Borders, Chart, Clear, Dataset, Gauge,\n${I}${I}GraphType, LegendPosition, LineGauge, List, ListItem, ListState, Padding, Paragraph, Row,\n${I}${I}Scrollbar, ScrollbarOrientation, ScrollbarState, Sparkline, Table, TableState, Tabs, Wrap,\n${I}${I}},\n};\n\n`;
  o+=`fn main() -> io::Result<()> {\n${I}let mut terminal = ratatui::init();\n${I}execute!(io::stdout(), EnableMouseCapture)?;\n${I}let resultado = App::default().rodar(&mut terminal);\n${I}execute!(io::stdout(), DisableMouseCapture)?;\n${I}ratatui::restore();\n${I}resultado\n}\n\n`;
  o+=`/// Telas do aplicativo.\n#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub enum Tela {\n${scr.map(s=>`${I}${s.variant},`).join('\n')}\n}\n\n/// O que uma tecla ou um clique pede para o aplicativo fazer.\npub enum Acao {\n${I}Nada,\n${I}Sair,\n${I}IrPara(Tela),\n}\n\n`;
  o+=`pub struct App {\n${I}tela: Tela,\n${scr.map(s=>`${I}${s.mod}: ${s.mod}::Estado,`).join('\n')}\n}\n\nimpl Default for App {\n${I}fn default() -> Self {\n${I}${I}Self {\n${I}${I}${I}tela: Tela::${first.variant},\n${scr.map(s=>`${I}${I}${I}${s.mod}: ${s.mod}::Estado::default(),`).join('\n')}\n${I}${I}}\n${I}}\n}\n\n`;
@@ -1403,7 +1518,7 @@ function genRatatui(forms){
  o+=`${I}${I}match self.tela {\n${scr.map(s=>`${I}${I}${I}Tela::${s.variant} => self.${s.mod}.tecla(k),`).join('\n')}\n${I}${I}}\n${I}}\n\n`;
  o+=`${I}fn clique(&mut self, coluna: u16, linha: u16) -> Acao {\n${I}${I}match self.tela {\n${scr.map(s=>`${I}${I}${I}Tela::${s.variant} => self.${s.mod}.clique(coluna, linha),`).join('\n')}\n${I}${I}}\n${I}}\n}\n\n`;
  o+=bodies.join('\n');
- o+=HELP_LAYOUT;if(ctx.need.tabela)o+=HELP_TABELA;if(ctx.need.campo)o+=HELP_CAMPO;if(ctx.need.arvore)o+=HELP_ARVORE;
+ o+=HELP_LAYOUT;if(ctx.need.tabela)o+=HELP_TABELA;if(ctx.need.abas)o+=HELP_ABAS;if(ctx.need.campo)o+=HELP_CAMPO;if(ctx.need.arvore)o+=HELP_ARVORE;
  return o}
 const cargoToml=()=>`[package]\nname = "${snake(PJ.name||'meu_app').replace(/_/g,'-')}"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\nratatui = "0.30"\n`;
 
@@ -1443,25 +1558,19 @@ function genScreenR(s,ctx){const f=s.f,I='    ';
    out.push(`${ind}let [${n}_a, ${n}_b] = Layout::${p.dir==='V'?'vertical':'horizontal'}([Constraint::Percentage(${r}), Constraint::Fill(1)])${g?`\n${I2}.spacing(${g})`:''}\n${I2}.areas(${A});`);
    if(p.divider&&g)out.push(p.dir==='V'?`${ind}frame.render_widget(Block::new().borders(Borders::TOP)${styleCall({fg:p.fg})}, Rect { y: ${n}_a.bottom() + ${g>>1}, height: 1, ..${A} });`:`${ind}frame.render_widget(Block::new().borders(Borders::LEFT)${styleCall({fg:p.fg})}, Rect { x: ${n}_a.right() + ${g>>1}, width: 1, ..${A} });`);
    emitKids(c.id+':0',`${n}_a`,ind,out);emitKids(c.id+':1',`${n}_b`,ind,out);break}
-  case 'Tabs':{const v=addId(c);const tabs=lines(p.tabs);fields.push(`${n}: usize,`);inits.push(`${n}: ${clamp(int(p.sel),0,Math.max(0,tabs.length-1))},`);const fv=foc(v);innerOf(null);
-   if(p.pos==='Esquerda'||p.pos==='Direita'){const left=p.pos==='Esquerda',cw=tabsCW(p),L=Math.max(0,tabs.length-1);
-    out.push(`${ind}// abas verticais ${left?'à esquerda':'à direita'}`,left?`${ind}let [${n}_col, ${n}_pag] = Layout::horizontal([Constraint::Length(${cw}), Constraint::Fill(1)]).spacing(1).areas(${n}_inner);`:`${ind}let [${n}_pag, ${n}_col] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(${cw})]).spacing(1).areas(${n}_inner);`);
-    out.push(`${ind}let ${n}_titulos = [${tabs.map(t=>rs(' '+t+' '.repeat(Math.max(0,cw-1-strW(t))))).join(', ')}];`,
-     `${ind}let ${n}_linhas: Vec<Line> = ${n}_titulos`,`${I2}.iter()`,`${I2}.enumerate()`,`${I2}.map(|(i, t)| if i == self.${n} { Line::styled(*t, ${rstyle(hlSt(p))}${''}) } else { Line::raw(*t) })`,`${I2}.collect();`,
-     `${ind}frame.render_widget(Paragraph::new(${n}_linhas), ${n}_col);`);
-    if(p.sepline)out.push(`${ind}frame.render_widget(Block::new().borders(Borders::LEFT)${p.bc?`.border_style(${rstyle({fg:p.bc})})`:''}, Rect { x: ${left?`${n}_col.right()`:`${n}_pag.right()`}, width: 1, ..${n}_col });`);
-    out.push(`${ind}for i in 0..${tabs.length} {`,`${I2}self.alvos.push((em(${n}_col, 0, i as u16, ${cw}, 1), Id::${v}, i));`,`${ind}}`);
-    out.push(`${ind}if ${fv} {`,`${I2}// aba com foco: sublinha a aba atual`,`${I2}frame.render_widget(Block::new().style(Style::new().add_modifier(Modifier::UNDERLINED)), em(${n}_col, 1, self.${n}.min(${L}) as u16, ${Math.max(1,cw-2)}, 1));`,`${ind}}`);
-    out.push(`${ind}match self.${n} {`);tabs.forEach((tt,i)=>{const body=[];emitKids(c.id+':'+i,`${n}_pag`,I2+I,body);out.push(`${I2}${i} => {${body.length?'\n'+body.join('\n')+'\n'+I2:''}}`)});out.push(`${I2}_ => {}`,`${ind}}`);
-    keyArms.push(`Id::${v} => match k.code {\n    KeyCode::Up | KeyCode::Left => { self.${n} = self.${n}.saturating_sub(1); return Acao::Nada; }\n    KeyCode::Down | KeyCode::Right => { self.${n} = (self.${n} + 1).min(${L}); return Acao::Nada; }\n    _ => {}\n},`);
-    clickArms.push(`Id::${v} => self.${n} = i,`);break}
-   const k=p.sepline?2:1;out.push(`${ind}let [${n}_cab, ${n}_pag] = Layout::vertical([Constraint::Length(${k}), Constraint::Fill(1)]).areas(${n}_inner);`);
-   out.push(`${ind}let ${n}_abas = Tabs::new([${tabs.map(rs).join(', ')}])\n${I2}.select(self.${n})\n${I2}.highlight_style(${rstyle(hlSt(p))})\n${I2}.divider(${rs(p.divider||'│')})${p.sepline?`\n${I2}.block(Block::new().borders(Borders::BOTTOM)${p.bc?`.border_style(${rstyle({fg:p.bc})})`:''})`:''};`,`${ind}frame.render_widget(${n}_abas, ${n}_cab);`);
-   let x=0;const pos=tabs.map((tt,i)=>{if(i)x+=strW(p.divider||'│');const r=[x,strW(tt)+2];x+=strW(tt)+2;return r});
-   out.push(`${ind}for (i, (x, w)) in [${pos.map(q=>`(${q[0]}, ${q[1]})`).join(', ')}].into_iter().enumerate() {`,`${I2}self.alvos.push((em(${n}_cab, x, 0, w, 1), Id::${v}, i));`,`${ind}}`);
-   out.push(`${ind}if ${fv} {`,`${I2}// aba com foco: sublinha a aba atual`,`${I2}frame.render_widget(Block::new().style(Style::new().add_modifier(Modifier::UNDERLINED)), em(${n}_cab, ${pos.length?`[${pos.map(q=>q[0]+1).join(', ')}][self.${n}.min(${pos.length-1})]`:'0'}, 0, ${pos.length?`[${pos.map(q=>q[1]-2).join(', ')}][self.${n}.min(${pos.length-1})]`:'0'}, 1));`,`${ind}}`);
+  case 'Tabs':{ctx.need.abas=true;const v=addId(c);const tabs=lines(p.tabs);fields.push(`${n}: usize,`);inits.push(`${n}: ${clamp(int(p.sel),0,Math.max(0,tabs.length-1))},`);const fv=foc(v);innerOf(null);
+   const pos=RT_TPOS.includes(p.pos)?p.pos:'Topo',sty=RT_TSTY.includes(p.tstyle)?p.tstyle:'Simples',al=RT_TAL.includes(p.tabal)?p.tabal:'Início',L=Math.max(0,tabs.length-1);
+   const act={...hlSt(p)};if(sty==='Pílulas'&&!p.hlbg)act.m=(act.m||0)|MR;if(sty==='Sublinhado')act.m=(act.m||0)|MU;
+   const EST={Simples:'Simples',Pasta:'Pasta','Pílulas':'Pilulas',Sublinhado:'Sublinhado'},AL={'Início':'Inicio',Centro:'Centro',Fim:'Fim'};
+   out.push(`${ind}// abas: ${pos.toLowerCase()}, estilo ${sty}, alinhamento ${al}`,`${ind}let ${n}_destaque = ${rstyle(act)};`,
+    `${ind}let (${n}_pag, ${n}_alvos) = abas(frame.buffer_mut(), ${n}_inner, &Abas {`,
+    `${I2}titulos: &[${tabs.map(rs).join(', ')}],`,`${I2}lado: LadoAbas::${pos}, estilo: EstiloAbas::${EST[sty]}, alinhar: AlinharAbas::${AL[al]},`,
+    `${I2}coluna: ${int(p.tabw)>0?int(p.tabw):0}, divisor: ${rs(p.divider??'│')}, linha: ${!!p.sepline},`,
+    `${I2}// com foco, a aba atual fica sublinhada`,`${I2}destaque: if ${fv} { ${n}_destaque.add_modifier(Modifier::UNDERLINED) } else { ${n}_destaque },`,`${I2}borda: ${rstyle({fg:p.bc||null})},`,
+    `${ind}}, self.${n});`,`${ind}for (i, alvo) in ${n}_alvos.into_iter().enumerate() {`,`${I2}self.alvos.push((alvo, Id::${v}, i));`,`${ind}}`);
    out.push(`${ind}match self.${n} {`);tabs.forEach((tt,i)=>{const body=[];emitKids(c.id+':'+i,`${n}_pag`,I2+I,body);out.push(`${I2}${i} => {${body.length?'\n'+body.join('\n')+'\n'+I2:''}}`)});out.push(`${I2}_ => {}`,`${ind}}`);
-   keyArms.push(`Id::${v} => match k.code {\n    KeyCode::Left => { self.${n} = self.${n}.saturating_sub(1); return Acao::Nada; }\n    KeyCode::Right => { self.${n} = (self.${n} + 1).min(${Math.max(0,tabs.length-1)}); return Acao::Nada; }\n    _ => {}\n},`);
+   const vert=pos==='Esquerda'||pos==='Direita';
+   keyArms.push(`Id::${v} => match k.code {\n    KeyCode::${vert?'Up':'Left'} => { self.${n} = self.${n}.saturating_sub(1); return Acao::Nada; }\n    KeyCode::${vert?'Down':'Right'} => { self.${n} = (self.${n} + 1).min(${L}); return Acao::Nada; }\n    _ => {}\n},`);
    clickArms.push(`Id::${v} => self.${n} = i,`);break}
   case 'Popup':{if(p.shadow)out.push(`${ind}frame.render_widget(Block::new().style(Style::new().bg(Color::Black)), Rect { x: ${A}.x + 2, y: ${A}.y + 1, ..${A} }.intersection(frame.area()));`);
    out.push(`${ind}frame.render_widget(Clear, ${A});`);const b=blk();out.push(`${ind}let ${n}_bloco = ${b||'Block::new()'}${styleCall(st)};`,`${ind}let ${n}_inner = ${n}_bloco.inner(${A});`,`${ind}frame.render_widget(${n}_bloco, ${A});`);emitKids(c.id+':0',`${n}_inner`,ind,out);break}
@@ -1495,15 +1604,16 @@ function genScreenR(s,ctx){const f=s.f,I='    ';
     `${ind}let ${n}_titulo = format!("${p.border!==false?' ':''}{} {} ", if self.${n}_aberta { ${rs(sy[0])} } else { ${rs(sy[1])} }, ${rs(p.text||'')});`,
     `${ind}let ${n}_estilo = if ${fv} { ${rstyle({...hs,m:MB|MR})} } else { ${rstyle(hs)} };`);
    if(p.border!==false){out.push(`${ind}let ${n}_bloco = if self.${n}_aberta {`,`${I2}Block::bordered()${bt}.border_style(${bs})`,`${ind}} else {`,`${I2}Block::new().borders(Borders::TOP)${bt}.border_style(${bs})`,`${ind}};`,
-     `${ind}let ${n}_bloco = ${n}_bloco.title(Span::styled(${n}_titulo, ${n}_estilo))${styleCall(st)};`,
+     `${ind}let ${n}_bloco = ${n}_bloco.title(Span::styled(${n}_titulo, ${n}_estilo))${p.talign==='Center'?'.title_alignment(Alignment::Center)':p.talign==='Right'?'.title_alignment(Alignment::Right)':''}${styleCall(st)};`,
      `${ind}let ${n}_inner = ${n}_bloco.inner(${A});`,`${ind}frame.render_widget(${n}_bloco, if self.${n}_aberta { ${A} } else { ${n}_cab });`)}
-   else out.push(`${ind}frame.render_widget(Paragraph::new(Span::styled(${n}_titulo, ${n}_estilo)).style(${rstyle({bg:p.hbg})}), ${n}_cab);`,`${ind}let ${n}_inner = Rect { y: ${A}.y + ${n}_cab.height, height: ${A}.height - ${n}_cab.height, ..${A} };`);
+   else out.push(`${ind}frame.render_widget(Paragraph::new(Span::styled(${n}_titulo, ${n}_estilo)).style(${rstyle({bg:p.hbg})})${p.talign==='Center'?'.alignment(Alignment::Center)':p.talign==='Right'?'.alignment(Alignment::Right)':''}, ${n}_cab);`,`${ind}let ${n}_inner = Rect { y: ${A}.y + ${n}_cab.height, height: ${A}.height - ${n}_cab.height, ..${A} };`);
    out.push(`${ind}self.alvos.push((${n}_cab, Id::${v}, 0));`);
-   clickArms.push(`Id::${v} => self.${n}_aberta = !self.${n}_aberta,`);keyArms.push(`Id::${v} => {\n    if matches!(k.code, KeyCode::Enter | KeyCode::Char(' ')) {\n        self.${n}_aberta = !self.${n}_aberta;\n        return Acao::Nada;\n    }\n}`);
+   const sib=expSiblings(c).map(o=>`self.${nm(o)}_aberta = false;`);const tog=sib.length?`{\n        self.${n}_aberta = !self.${n}_aberta;\n        if self.${n}_aberta {\n            // sanfona: abrir esta seção fecha as outras do grupo\n            ${sib.join('\n            ')}\n        }\n    }`:`self.${n}_aberta = !self.${n}_aberta`;
+   clickArms.push(`Id::${v} => ${tog},`);keyArms.push(`Id::${v} => {\n    if matches!(k.code, KeyCode::Enter | KeyCode::Char(' ')) {\n        ${tog}${sib.length?'':';'}\n        return Acao::Nada;\n    }\n}`);
    if((kids.get(c.id+':0')||[]).length){out.push(`${ind}if self.${n}_aberta {`);emitKids(c.id+':0',`${n}_inner`,I2,out);out.push(`${ind}}`)}break}
   case 'Checkbox':{const v=addId(c);fields.push(`${n}: bool,`);inits.push(`${n}: ${!!p.checked},`);const fv=foc(v);const pr=CHK[p.sym]||CHK['[x]'];
    out.push(`${ind}let ${n}_marca = if self.${n} { ${rs(pr[0])} } else { ${rs(pr[1])} };`,`${ind}let ${n}_estilo = if ${fv} { ${rstyle({...st,m:(st.m|MR)})} } else { ${rstyle(st)} };`,
-    `${ind}frame.render_widget(Line::from(vec![Span::styled(${n}_marca, ${rstyle({fg:p.mfg})}), Span::raw(" "), Span::styled(${rs(p.text)}, ${n}_estilo)]), ${A});`,`${ind}self.alvos.push((${A}, Id::${v}, 0));`);
+    `${ind}frame.render_widget(Line::from(vec![Span::styled(${n}_marca, ${rstyle({fg:p.mfg})}), Span::raw(" "), Span::styled(${rs(p.text)}, ${n}_estilo)])${p.align==='Center'?'.centered()':p.align==='Right'?'.right_aligned()':''}, ${A});`,`${ind}self.alvos.push((${A}, Id::${v}, 0));`);
    clickArms.push(`Id::${v} => self.${n} = !self.${n},`);keyArms.push(`Id::${v} => {\n    if matches!(k.code, KeyCode::Enter | KeyCode::Char(' ')) {\n        self.${n} = !self.${n};\n        return Acao::Nada;\n    }\n}`);break}
   case 'RadioGroup':{const v=addId(c);const its=flatItems(p.items);const si=Math.max(0,selIdx(its));fields.push(`${n}: usize,`);inits.push(`${n}: ${si},`);const fv=foc(v);innerOf(null);const pr=RAD[p.sym]||RAD['(•)'];
    out.push(`${ind}let ${n}_opcoes = [${its.map(i=>rs(i.text)).join(', ')}];`);
@@ -1669,6 +1779,181 @@ fn em(area: Rect, x: u16, y: u16, w: u16, h: u16) -> Rect {
 /// Linha do meio de uma área (para centralizar texto na vertical).
 fn linha_meio(r: Rect) -> Rect {
     Rect { y: r.y + r.height.saturating_sub(1) / 2, height: r.height.min(1), ..r }
+}
+`;
+const HELP_ABAS=`
+// ---------- abas (posição, estilo e alinhamento escolhidos no designer) ----------
+#[derive(Clone, Copy, PartialEq)]
+enum LadoAbas { Topo, Embaixo, Esquerda, Direita }
+#[derive(Clone, Copy, PartialEq)]
+enum EstiloAbas { Simples, Pasta, Pilulas, Sublinhado }
+#[derive(Clone, Copy, PartialEq)]
+enum AlinharAbas { Inicio, Centro, Fim }
+struct Abas<'a> {
+    titulos: &'a [&'a str],
+    lado: LadoAbas,
+    estilo: EstiloAbas,
+    alinhar: AlinharAbas,
+    /// largura da coluna de abas laterais (0 = do maior título)
+    coluna: u16,
+    divisor: &'a str,
+    linha: bool,
+    destaque: Style,
+    borda: Style,
+}
+
+/// Desenha as abas em \`r\` e devolve a área da página e a área clicável de cada aba.
+fn abas(buf: &mut Buffer, r: Rect, a: &Abas, sel: usize) -> (Rect, Vec<Rect>) {
+    let n = a.titulos.len();
+    let sel = if n == 0 { usize::MAX } else { sel.min(n - 1) };
+    let pasta = a.estilo == EstiloAbas::Pasta;
+    let (x0, y0, w, h) = (r.x as i32, r.y as i32, r.width as i32, r.height as i32);
+    let (x1, y1) = (x0 + w - 1, y0 + h - 1);
+    let larg = |t: &str| Span::raw(t).width() as i32;
+    let celula = |buf: &mut Buffer, x: i32, y: i32, ch: &str, st: Style| {
+        if x >= x0 && x <= x1 && y >= y0 && y <= y1 {
+            if let Some(c) = buf.cell_mut((x as u16, y as u16)) {
+                c.set_symbol(ch).set_style(st);
+            }
+        }
+    };
+    let escreve = |buf: &mut Buffer, x: i32, y: i32, t: &str, st: Style, max: i32| {
+        if y >= y0 && y <= y1 && x >= x0 && x <= x1 && max > 0 {
+            buf.set_stringn(x as u16, y as u16, t, max.min(x1 + 1 - x) as usize, st);
+        }
+    };
+    let desloca = |total: i32, espaco: i32, borda: i32| match a.alinhar {
+        AlinharAbas::Centro => ((espaco - total) / 2).max(0),
+        AlinharAbas::Fim => (espaco - total - borda).max(0),
+        AlinharAbas::Inicio => borda,
+    };
+    let mut rotulos: Vec<(i32, i32, i32, &str)> = Vec::new();
+    let mut juntas: Vec<(i32, i32, &str)> = Vec::new();
+    let mut caixa: Option<(i32, i32, i32, i32)> = None;
+    let mut pagina = (x0, y0, w, h);
+    match a.lado {
+        LadoAbas::Topo | LadoAbas::Embaixo => {
+            let topo = a.lado == LadoAbas::Topo;
+            let dv = if pasta { "" } else { a.divisor };
+            let dw = larg(dv);
+            let slot: Vec<i32> = a.titulos.iter().map(|t| larg(t) + 2 + if pasta { 2 } else { 0 }).collect();
+            let total = slot.iter().sum::<i32>() + dw * (n as i32 - 1).max(0);
+            let mut x = x0 + desloca(total, w, if pasta { 1 } else { 0 });
+            let ly = match (pasta, topo) { (true, true) => y0 + 1, (true, false) => y1 - 1, (false, true) => y0, (false, false) => y1 };
+            for (i, t) in a.titulos.iter().enumerate() {
+                if i > 0 && dw > 0 {
+                    escreve(buf, x, ly, dv, a.borda, x1 + 1 - x);
+                    x += dw;
+                }
+                rotulos.push((x + if pasta { 1 } else { 0 }, ly, larg(t) + 2, *t));
+                if pasta && i == sel {
+                    let (ey, by, xe) = (if topo { y0 } else { y1 }, if topo { y0 + 2 } else { y1 - 2 }, x + slot[i] - 1);
+                    celula(buf, x, ey, if topo { "╭" } else { "╰" }, a.borda);
+                    for k in x + 1..xe {
+                        celula(buf, k, ey, "─", a.borda);
+                        juntas.push((k, by, " "));
+                    }
+                    celula(buf, xe, ey, if topo { "╮" } else { "╯" }, a.borda);
+                    celula(buf, x, ly, "│", a.borda);
+                    celula(buf, xe, ly, "│", a.borda);
+                    juntas.push((x, by, if x <= x0 { "│" } else if topo { "╯" } else { "╮" }));
+                    juntas.push((xe, by, if xe >= x1 { "│" } else if topo { "╰" } else { "╭" }));
+                }
+                x += slot[i];
+            }
+            if pasta {
+                let bh = (h - 2).max(2);
+                caixa = Some(if topo { (x0, y0 + 2, w, bh) } else { (x0, y0, w, bh) });
+            } else {
+                let k = if a.linha { 2 } else { 1 };
+                if a.linha {
+                    let yl = if topo { y0 + 1 } else { y1 - 1 };
+                    for q in 0..w {
+                        celula(buf, x0 + q, yl, "─", a.borda);
+                    }
+                }
+                pagina = if topo { (x0, y0 + k, w, (h - k).max(0)) } else { (x0, y0, w, (h - k).max(0)) };
+            }
+        }
+        LadoAbas::Esquerda | LadoAbas::Direita => {
+            let esq = a.lado == LadoAbas::Esquerda;
+            let auto = a.titulos.iter().map(|t| larg(t) + 2).max().unwrap_or(2).max(4) + if pasta { 1 } else { 0 };
+            let cw = (if a.coluna > 0 { a.coluna as i32 } else { auto }).min((w - 1).max(0));
+            let linhas: Vec<i32> = (0..n).map(|i| if pasta && i == sel { 3 } else { 1 }).collect();
+            let mut y = y0 + desloca(linhas.iter().sum(), h, 0);
+            if pasta {
+                let xb = if esq { x0 + cw } else { x1 - cw };
+                caixa = Some((if esq { xb } else { x0 }, y0, (w - cw).max(2), h));
+                for (i, t) in a.titulos.iter().enumerate() {
+                    if i == sel {
+                        let (ya, ex) = (y + 1, if esq { x0 } else { x1 });
+                        rotulos.push((if esq { x0 + 1 } else { xb + 1 }, ya, cw - 1, *t));
+                        celula(buf, ex, ya - 1, if esq { "╭" } else { "╮" }, a.borda);
+                        celula(buf, ex, ya, "│", a.borda);
+                        celula(buf, ex, ya + 1, if esq { "╰" } else { "╯" }, a.borda);
+                        for k in ex.min(xb) + 1..ex.max(xb) {
+                            celula(buf, k, ya - 1, "─", a.borda);
+                            celula(buf, k, ya + 1, "─", a.borda);
+                        }
+                        juntas.push((xb, ya - 1, if ya - 1 <= y0 { "─" } else if esq { "╯" } else { "╰" }));
+                        juntas.push((xb, ya, " "));
+                        juntas.push((xb, ya + 1, if ya + 1 >= y1 { "─" } else if esq { "╮" } else { "╭" }));
+                    } else {
+                        rotulos.push((if esq { x0 } else { xb + 1 }, y, cw, *t));
+                    }
+                    y += linhas[i];
+                }
+            } else {
+                let cx = if esq { x0 } else { x1 - cw + 1 };
+                for (i, t) in a.titulos.iter().enumerate() {
+                    rotulos.push((cx, y + i as i32, cw, *t));
+                }
+                let sep = if esq { x0 + cw } else { x1 - cw };
+                if a.linha {
+                    for k in 0..h {
+                        celula(buf, sep, y0 + k, "│", a.borda);
+                    }
+                }
+                pagina = (if esq { x0 + cw + 1 } else { x0 }, y0, (w - cw - 1).max(0), h);
+            }
+        }
+    }
+    if let Some((bx, by, bw, bh)) = caixa {
+        let (ex, ey) = (bx + bw - 1, by + bh - 1);
+        for k in bx + 1..ex {
+            celula(buf, k, by, "─", a.borda);
+            celula(buf, k, ey, "─", a.borda);
+        }
+        for k in by + 1..ey {
+            celula(buf, bx, k, "│", a.borda);
+            celula(buf, ex, k, "│", a.borda);
+        }
+        celula(buf, bx, by, "╭", a.borda);
+        celula(buf, ex, by, "╮", a.borda);
+        celula(buf, bx, ey, "╰", a.borda);
+        celula(buf, ex, ey, "╯", a.borda);
+        for (x, y, ch) in &juntas {
+            celula(buf, *x, *y, ch, a.borda);
+        }
+        pagina = if matches!(a.lado, LadoAbas::Topo | LadoAbas::Embaixo) {
+            (bx + 1, by + 1, (bw - 2).max(0), (bh - 2).max(0))
+        } else {
+            (bx + 1, y0 + 1, (bw - 2).max(0), (h - 2).max(0))
+        };
+    }
+    let mut alvos = Vec::new();
+    for (i, (x, y, lw, t)) in rotulos.iter().enumerate() {
+        let st = if i == sel { a.destaque } else { Style::new() };
+        if a.estilo == EstiloAbas::Pilulas && i == sel {
+            escreve(buf, *x, *y, &" ".repeat((*lw).max(0) as usize), st, *lw);
+        }
+        escreve(buf, x + 1, *y, t, st, lw - 1);
+        if *x >= x0 && *y >= y0 {
+            alvos.push(Rect::new(*x as u16, *y as u16, (*lw).max(0) as u16, 1).intersection(r));
+        }
+    }
+    let (px, py, pw, ph) = pagina;
+    (Rect::new(px.max(0) as u16, py.max(0) as u16, pw.max(0) as u16, ph.max(0) as u16).intersection(r), alvos)
 }
 `;
 const HELP_TABELA=`
@@ -1987,7 +2272,7 @@ window.addEventListener('beforeunload',e=>{if(CL.ok&&clDirty()&&!CL.auto){e.prev
  if(!PJ.forms.some(f=>f.id===S.formId))S.formId=PJ.forms[0].id;
  buildMenubar();renderToolbox();renderAll();
  if(location.protocol!=='file:')cloudInit();else renderCloud();
- window.__rtd={get PJ(){return PJ},set PJ(v){PJ=v},S,C,CMD,renderAll,renderScreen,exportSVG,screenText,genRatatui,cargoToml,specMD,normalizeProject,convertOldScreen,TPL,THEMES,form,CL,api};
+ window.__rtd={iaSpec,iaFiles,iaStates,makeZip,get PJ(){return PJ},set PJ(v){PJ=v},S,C,CMD,renderAll,renderScreen,exportSVG,screenText,genRatatui,cargoToml,specMD,normalizeProject,convertOldScreen,TPL,THEMES,form,CL,api};
 })();
 
 CMD.newProject=suiteNewDialog;

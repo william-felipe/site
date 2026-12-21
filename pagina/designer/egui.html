@@ -419,9 +419,9 @@ def('Button',{cat:'Controles comuns',icon:'xbtn',w:96,h:30,def:{text:'Button'},d
  render:(c,w,h,p)=>{const prim=p.primary;let s=face(0,0,w,h,prim,p.backColor,p.pressed);const col=prim&&!T.bevel?(p.foreColor||T.accentText):FG;return s+iconText(p.icon,p.text,w,h,col,p.align||'Centro')}});
 def('Label',{cat:'Controles comuns',icon:'xlabel',w:80,h:20,def:{text:'Label'},desc:'Texto estático. Quebra linhas automaticamente.',
  props:[P('text','Text','area',{cat:'Aparência'}),ALIGN,P('valign','Alinhamento vertical','select',{options:['Topo','Meio','Baixo'],cat:'Aparência'}),P('border','Borda','bool',{cat:'Aparência'})],
- render:(c,w,h,p)=>(p.backColor?rf(0,0,w,h,p.backColor):'')+textBlock(stripAmp(p.text),2,1,w-4,h-2,p.align,FG,{valign:p.valign})+(p.border?rr(0,0,w,h,'none',T.border,0):'')});
+ render:(c,w,h,p)=>(p.backColor?rf(0,0,w,h,p.backColor):'')+textBlock(stripAmp(p.text),2,1,w-4,h-2,p.align,FG,{valign:p.valign})+(p.border||p.borderColor||num(p.borderWidth)>0?rr(0,0,w,h,'none',T.border,Math.max(0,num(p.radius))):'')});
 def('LinkLabel',{cat:'Controles comuns',icon:'link',w:110,h:20,def:{text:'Saiba mais'},desc:'Texto clicável, como um link.',
- props:[TEXT,ALIGN],render:(c,w,h,p)=>textBlock(p.text,2,1,w-4,h-2,p.align,p.foreColor||(T.mono?T.text:T.accent),{deco:'underline',valign:'Meio'})});
+ props:[TEXT,ALIGN],render:(c,w,h,p)=>(p.backColor?rr(0,0,w,h,p.backColor,'none',Math.max(0,num(p.radius))):'')+textBlock(p.text,2,1,w-4,h-2,p.align,p.foreColor||(T.mono?T.text:T.accent),{deco:['underline',DECO].filter(Boolean).join(' '),valign:'Meio'})});
 def('TextBox',{cat:'Controles comuns',icon:'xtext',w:160,h:26,def:{text:'',placeholder:'Digite aqui...'},desc:'Campo de entrada de texto.',
  props:[TEXT,ALIGN,P('placeholder','PlaceholderText','text',{cat:'Aparência'}),P('icon','Ícone à esquerda','icon',{cat:'Aparência'}),P('multiline','Multiline','bool',{cat:'Comportamento'}),P('scroll','Barra de rolagem','bool',{cat:'Comportamento'}),P('password','Senha (UseSystemPasswordChar)','bool',{cat:'Comportamento'}),P('readOnly','ReadOnly','bool',{cat:'Comportamento'}),P('focused','Aparência de foco','bool',{cat:'Aparência'})],
  render:(c,w,h,p)=>{let s=field(0,0,w,h,p.backColor||(p.readOnly?T.ctrl2:''));let x=T.bevel?5:7;
@@ -431,17 +431,20 @@ def('TextBox',{cat:'Controles comuns',icon:'xtext',w:160,h:26,def:{text:'',place
   if(p.multiline){const lh=FONT.s*1.38;wrap(str,x1-x-1,FONT).forEach((l,i)=>s+=ftx(l,x,x1,h,p.align,{fill:col,y:5+lh*i+lh/2}));if(p.scroll)s+=vscroll(w-(T.bevel?18:16),T.bevel?2:1,T.bevel?16:15,h-(T.bevel?4:2))}
   else s+=ftx(str,x,x1,h,p.align,{fill:col});
   if(p.focused)s+=T.bevel?'':(T.mono?rr(0,0,w,h,'none',T.text,T.r,2):rf(1,h-2,w-2,2,T.accent));return s}});
+/* fundo e alinhamento (Esquerda/Centro/Direita) do conjunto caixa + texto */
+const chkBack=(p,w,h)=>p.backColor?rr(0,0,w,h,p.backColor,'none',Math.max(0,num(p.radius))):'';
+const chkAt=(p,w,gw,body)=>{const x=p.align==='Centro'?Math.max(0,(w-gw)/2):p.align==='Direita'?Math.max(0,w-gw-2):0;return x?`<g transform="translate(${R1(x)},0)">${body}</g>`:body};
 def('CheckBox',{cat:'Controles comuns',icon:'xcheck',w:120,h:22,def:{text:'CheckBox',checked:false},desc:'Caixa de seleção.',
- props:[TEXT,P('checked','Checked','bool',{cat:'Comportamento'})],
- render:(c,w,h,p)=>{X.hot.push({id:c.id,preview:true,x:X.ox,y:X.oy,w,h,fn:()=>c.p.checked=!c.p.checked});const s=T.bevel?13:15;return chk(0,h/2-s/2,s,p.checked)+tx(s+6,h/2,stripAmp(p.text))}});
+ props:[TEXT,P('align','Alinhamento','select',{options:['Esquerda','Centro','Direita'],cat:'Aparência',desc:'Posição da caixa com o texto dentro da área do controle.'}),P('checked','Checked','bool',{cat:'Comportamento'})],
+ render:(c,w,h,p)=>{X.hot.push({id:c.id,preview:true,x:X.ox,y:X.oy,w,h,fn:()=>c.p.checked=!c.p.checked});const s=T.bevel?13:15,t=stripAmp(p.text);return chkBack(p,w,h)+chkAt(p,w,s+6+tw(t,FONT),chk(0,h/2-s/2,s,p.checked)+tx(s+6,h/2,t))}});
 def('RadioButton',{cat:'Controles comuns',icon:'xradio',w:120,h:22,def:{text:'RadioButton',checked:false},desc:'Opção exclusiva. Rádios no mesmo contêiner formam um grupo.',
- props:[TEXT,P('checked','Checked','bool',{cat:'Comportamento'})],
- render:(c,w,h,p)=>{X.hot.push({id:c.id,preview:true,x:X.ox,y:X.oy,w,h,fn:()=>{form().controls.filter(o=>o.type==='RadioButton'&&pkey(o)===pkey(c)).forEach(o=>o.p.checked=false);c.p.checked=true}});const s=T.bevel?13:15;return chk(0,h/2-s/2,s,p.checked,true)+tx(s+6,h/2,stripAmp(p.text))}});
+ props:[TEXT,P('align','Alinhamento','select',{options:['Esquerda','Centro','Direita'],cat:'Aparência',desc:'Posição da caixa com o texto dentro da área do controle.'}),P('checked','Checked','bool',{cat:'Comportamento'})],
+ render:(c,w,h,p)=>{X.hot.push({id:c.id,preview:true,x:X.ox,y:X.oy,w,h,fn:()=>{form().controls.filter(o=>o.type==='RadioButton'&&pkey(o)===pkey(c)).forEach(o=>o.p.checked=false);c.p.checked=true}});const s=T.bevel?13:15,t=stripAmp(p.text);return chkBack(p,w,h)+chkAt(p,w,s+6+tw(t,FONT),chk(0,h/2-s/2,s,p.checked,true)+tx(s+6,h/2,t))}});
 def('ToggleSwitch',{cat:'Controles comuns',icon:'xtoggle',w:130,h:24,def:{text:'Ativado',checked:true},desc:'Interruptor liga/desliga.',
- props:[TEXT,P('checked','Ligado','bool',{cat:'Comportamento'})],
+ props:[TEXT,P('align','Alinhamento','select',{options:['Esquerda','Centro','Direita'],cat:'Aparência',desc:'Posição da caixa com o texto dentro da área do controle.'}),P('checked','Ligado','bool',{cat:'Comportamento'})],
  render:(c,w,h,p)=>{X.hot.push({id:c.id,preview:true,x:X.ox,y:X.oy,w,h,fn:()=>c.p.checked=!c.p.checked});const y=h/2-10,on=p.checked;
   let s=on&&!T.mono?rr(0,y,40,20,T.accent,T.accent,10):rr(0,y,40,20,T.ctrl,T.field,10);
-  s+=`<circle cx="${on?30:10}" cy="${h/2}" r="${on?6:5}" fill="${on?(T.mono?T.text:T.accentText):T.dim}"/>`;return s+tx(48,h/2,p.text)}});
+  s+=`<circle cx="${on?30:10}" cy="${h/2}" r="${on?6:5}" fill="${on?(T.mono?T.text:T.accentText):T.dim}"/>`;return chkBack(p,w,h)+chkAt(p,w,48+tw(p.text||'',FONT),s+tx(48,h/2,p.text))}});
 def('ComboBox',{cat:'Controles comuns',icon:'xcombo',w:160,h:26,overflow:true,def:{text:'Selecione...',items:'Opção 1\nOpção 2\nOpção 3',dropped:false},desc:'Lista suspensa.',
  props:[TEXT,ALIGN,P('items','Items','list',{cat:'Dados',help:ITEMS_HELP}),P('dropped','Lista aberta (visualização)','bool',{cat:'Aparência'})],
  render:(c,w,h,p)=>{X.hot.push({id:c.id,preview:true,x:X.ox,y:X.oy,w,h,fn:()=>c.p.dropped=!c.p.dropped});
@@ -484,10 +487,10 @@ def('TrackBar',{cat:'Controles comuns',icon:'xtrack',w:180,h:34,def:{value:40,mi
   else{s+=rr(x0,ty-2,x1-x0,4,T.border,'none',2)+rr(x0,ty-2,vx-x0,4,T.mono?T.text:T.accent,'none',2)+`<circle cx="${vx}" cy="${ty}" r="8" fill="${T.ctrl}" stroke="${T.field}"/><circle cx="${vx}" cy="${ty}" r="4.5" fill="${T.mono?T.text:T.accent}"/>`}return s}});
 def('ProgressBar',{cat:'Controles comuns',icon:'xprog',w:180,h:20,def:{value:60},desc:'Barra de progresso (0–100).',props:[P('value','Value (%)','num',{cat:'Comportamento'}),P('showText','Mostrar %','bool',{cat:'Aparência'})],
  render:(c,w,h,p)=>{const v=clamp(num(p.value),0,100)/100;let s;
-  if(T.bevel){s=rf(0,0,w,h,T.btn)+bev(0,0,w,h,false);const n=Math.floor((w-6)*v/10);for(let i=0;i<n;i++)s+=rf(3+i*10,3,8,h-6,T.accent)}
-  else if(T.r&&!T.mono&&h<=12){s=rr(0,h/2-2,w,4,T.border,'none',2)+rr(0,h/2-2,w*v,4,T.accent,'none',2)}
-  else{s=field(0,0,w,h,p.backColor);s+=rr(2,2,(w-4)*v,h-4,T.mono?T.dim:T.accent,'none',Math.max(0,T.r-1))}
-  if(p.showText)s+=tx(w/2,h/2,Math.round(v*100)+'%',{anchor:'middle'});return s}});
+  if(T.bevel){s=rf(0,0,w,h,T.btn)+bev(0,0,w,h,false);const n=Math.floor((w-6)*v/10);for(let i=0;i<n;i++)s+=rf(3+i*10,3,8,h-6,p.foreColor||T.accent)}
+  else if(T.r&&!T.mono&&h<=12){s=rr(0,h/2-2,w,4,T.border,'none',2)+rr(0,h/2-2,w*v,4,p.foreColor||T.accent,'none',2)}
+  else{s=field(0,0,w,h,p.backColor);s+=rr(2,2,(w-4)*v,h-4,p.foreColor||(T.mono?T.dim:T.accent),'none',Math.max(0,T.r-1))}
+  if(p.showText)s+=tx(w/2,h/2,Math.round(v*100)+'%',{anchor:'middle',fill:T.text});return s}});
 def('ScrollBar',{cat:'Controles comuns',icon:'xscroll',w:17,h:120,def:{orientation:'Vertical',value:20},desc:'Barra de rolagem avulsa.',
  props:[P('orientation','Orientation','select',{options:['Vertical','Horizontal'],cat:'Aparência'}),P('value','Posição (%)','num',{cat:'Comportamento'})],
  render:(c,w,h,p)=>p.orientation==='Horizontal'?hscroll(0,0,w,h,clamp(num(p.value),0,100)/100):vscroll(0,0,w,h,clamp(num(p.value),0,100)/100)});
@@ -500,7 +503,7 @@ def('PictureBox',{cat:'Controles comuns',icon:'image',w:160,h:110,def:{text:'Ima
   const z=Math.min(32,Math.min(w,h)*.4);s+=ico('image',w/2-z/2,h/2-z/2-(p.text?8:0),z,T.dim,1.6);if(p.text)s+=tx(w/2,h/2+z/2+4,p.text,{fill:T.dim,anchor:'middle'});return s}});
 def('Avatar',{cat:'Controles comuns',icon:'xavatar',w:40,h:40,def:{text:'Ana Souza'},desc:'Foto de perfil redonda com iniciais.',props:[P('text','Nome (iniciais)','text',{cat:'Aparência'})],
  render:(c,w,h,p)=>{const r=Math.min(w,h)/2;const ini=String(p.text||'').split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join('').toUpperCase();
-  return `<circle cx="${w/2}" cy="${h/2}" r="${r-.5}" fill="${p.backColor||(T.mono?T.ctrl2:T.accent)}" stroke="${T.mono?T.border:'none'}"/>`+tx(w/2,h/2+.5,ini,{anchor:'middle',fill:p.foreColor||(T.mono?T.text:T.accentText),font:{...FONT,s:Math.max(9,r*.75),b:true}})}});
+  return `<circle cx="${w/2}" cy="${h/2}" r="${r-.5}" fill="${p.backColor||(T.mono?T.ctrl2:T.accent)}" stroke="${T.mono?T.border:'none'}"/>`+tx(w/2,h/2+.5,ini,{anchor:'middle',fill:p.foreColor||(T.mono?T.text:T.accentText),font:{...FONT,s:num(p.fontSize)||Math.max(9,r*.75),b:true}})+(p.borderColor||num(p.borderWidth)>0?`<circle cx="${w/2}" cy="${h/2}" r="${r-SW/2}" fill="none" stroke="${T.border}" stroke-width="${SW}"/>`:'')}});
 def('Icon',{cat:'Controles comuns',icon:'star',w:24,h:24,def:{icon:'star',thickness:2},desc:'Ícone vetorial.',props:[P('icon','Ícone','icon',{cat:'Aparência'}),P('thickness','Espessura do traço','num',{cat:'Aparência'})],
  render:(c,w,h,p)=>{const s=Math.min(w,h);return ico(p.icon||'star',(w-s)/2,(h-s)/2,s,FG,num(p.thickness,2))}});
 
@@ -510,57 +513,83 @@ def('Panel',{cat:'Contêineres',icon:'xpanel',w:200,h:120,overflow:true,def:{bor
  clients:(c,r)=>{const b=c.p.border==='3D'?2:c.p.border==='Simples'?1:0;return [{tab:0,x:r.x+b,y:r.y+b,w:r.w-2*b,h:r.h-2*b}]},
  render:(c,w,h,p)=>{let s='';const r=num(p.radius);if(p.shadow)s+=rr(0,2,w,h,'#000','none',r,0,'opacity=".10"')+rr(0,1,w,h,'#000','none',r,0,'opacity=".07"');
   if(p.border==='3D'&&T.bevel)s+=rf(0,0,w,h,p.backColor||'none')+bev(0,0,w,h,false);
-  else if(p.border!=='Nenhuma'||p.backColor||p.shadow)s+=rr(0,0,w,h,p.backColor||(p.shadow?T.ctrl:'none'),p.border!=='Nenhuma'?T.border:'none',r,p.border==='3D'?2:1);
-  if(p.border==='Nenhuma'&&X.design&&!p.backColor&&!p.shadow)s+=rr(0,0,w,h,'none',T.dim,r,1,'stroke-dasharray="3 3" opacity=".7"');return s}});
+  else if(p.border!=='Nenhuma'||p.backColor||p.shadow||p.borderColor||num(p.borderWidth)>0){const bo=p.border!=='Nenhuma'||p.borderColor||num(p.borderWidth)>0;s+=rr(0,0,w,h,p.backColor||(p.shadow?T.ctrl:'none'),bo?T.border:'none',r,p.border==='3D'?2:(num(p.borderWidth)>0?SW:1))}
+  if(p.border==='Nenhuma'&&X.design&&!p.backColor&&!p.shadow&&!p.borderColor&&!(num(p.borderWidth)>0))s+=rr(0,0,w,h,'none',T.dim,r,1,'stroke-dasharray="3 3" opacity=".7"');return s}});
 /* Expander: seção recolhível (cabeçalho clicável). Fechada, ocupa só o cabeçalho; com Dock Top as seções se empilham como um acordeão */
-const EXP_H=26;const effH=c=>C[c.type]?.collapsible&&c.p.open===false?Math.min(c.h,EXP_H):c.h;
+const EXP_H=26;
+/* abre ou fecha uma seção; numa sanfona, abrir uma fecha as outras do mesmo contêiner */
+const expSiblings=c=>c.p.accordion?form().controls.filter(o=>o!==c&&o.type==='Expander'&&o.p.accordion&&(o.parent||null)===(c.parent||null)&&(o.tab||0)===(c.tab||0)):[];
+function expToggle(c,open){c.p.open=open;if(open)expSiblings(c).forEach(o=>o.p.open=false)}
+const effH=c=>C[c.type]?.collapsible&&c.p.open===false?Math.min(c.h,EXP_H):c.h;
 def('Expander',{cat:'Contêineres',icon:'xgroup',w:260,h:150,collapsible:true,def:{text:'Seção',open:true,border:true},
- desc:'Seção recolhível (egui::CollapsingHeader): clique no cabeçalho para abrir ou fechar. Fechada, ocupa só a altura do cabeçalho. Para um acordeão, empilhe várias com Dock Top dentro de um Panel: as de baixo sobem quando uma fecha.',
- props:[TEXT,P('open','Aberta','bool',{cat:'Comportamento',def:true,desc:'Estado inicial. Também dá para abrir e fechar clicando no cabeçalho, no designer e no teste.'}),P('border','Moldura','bool',{cat:'Aparência',def:true})],
+ desc:'Seção recolhível: clique no cabeçalho para abrir ou fechar. Fechada, ocupa só a altura do cabeçalho. Para uma sanfona, empilhe várias com Dock Top dentro de um Panel e marque "Sanfona" em todas: abrir uma fecha as outras.',
+ props:[TEXT,P('open','Aberta','bool',{cat:'Comportamento',def:true,desc:'Estado inicial. Também dá para abrir e fechar clicando no cabeçalho, no designer e no teste.'}),
+  P('accordion','Sanfona (abrir esta fecha as outras)','bool',{cat:'Comportamento',desc:'As seções marcadas como Sanfona no mesmo contêiner (ou na mesma página de aba) formam um grupo: só uma fica aberta por vez.'}),
+  P('titleAlign','Alinhamento do título','select',{options:['Esquerda','Centro','Direita'],cat:'Aparência'}),P('border','Moldura','bool',{cat:'Aparência',def:true})],
  clients:(c,r)=>c.p.open===false?[]:[{tab:0,x:r.x+4,y:r.y+EXP_H+2,w:r.w-8,h:r.h-EXP_H-6}],
  render:(c,w,h,p)=>{const open=p.open!==false;const H=open?h:Math.min(h,EXP_H);let s=p.backColor?rf(0,0,w,H,p.backColor):'';
-  X.hot.push({id:c.id,x:X.ox,y:X.oy,w,h:EXP_H,preview:'both',fn:()=>{c.p.open=!open}});
+  X.hot.push({id:c.id,x:X.ox,y:X.oy,w,h:EXP_H,preview:'both',fn:()=>expToggle(c,!open)});
   s+=rf(0,0,w,EXP_H,T.strip);if(p.border!==false)s+=rr(.5,.5,w-1,H-1,'none',T.border,T.r);
-  s+=chev(12,EXP_H/2,8,FG,open?'down':'right');s+=tx(22,EXP_H/2,stripAmp(p.text||''),{font:{...cfont(c),b:true}});
+  s+=chev(12,EXP_H/2,8,FG,open?'down':'right');{const t=stripAmp(p.text||''),f={...cfont(c),b:p.bold!==false},a=p.titleAlign;s+=a==='Centro'?tx(w/2,EXP_H/2,t,{font:f,anchor:'middle'}):a==='Direita'?tx(w-8,EXP_H/2,t,{font:f,anchor:'end'}):tx(22,EXP_H/2,t,{font:f})}
   if(open&&p.border!==false)s+=ln(1,EXP_H,w-1,EXP_H,T.border);return s}});
-def('GroupBox',{cat:'Contêineres',icon:'xgroup',w:200,h:120,def:{text:'GroupBox'},desc:'Moldura com título que agrupa controles.',props:[TEXT],
+def('GroupBox',{cat:'Contêineres',icon:'xgroup',w:200,h:120,def:{text:'GroupBox'},desc:'Moldura com título que agrupa controles.',props:[TEXT,P('titleAlign','Alinhamento do título','select',{options:['Esquerda','Centro','Direita'],cat:'Aparência'})],
  clients:(c,r)=>[{tab:0,x:r.x+6,y:r.y+20,w:r.w-12,h:r.h-26}],
  render:(c,w,h,p)=>{const ty=Math.round(FONT.s/2+1),t=stripAmp(p.text),tw0=t?tw(t,FONT)+8:0;let s=p.backColor?rf(0,ty,w,h-ty,p.backColor):'';
-  const path=(o,col)=>`<path d="M${8+o} ${ty+.5+o}H${.5+o}V${h-1.5+o}H${w-1.5+o}V${ty+.5+o}H${8+tw0+o}" fill="none" stroke="${col}"/>`;
-  s+=T.bevel?path(0,T.lo)+path(1,T.hi):path(0,T.border).replace('fill="none"',`fill="none" ${T.r?'stroke-linejoin="round"':''}`);return s+tx(12,ty,t,{fill:p.foreColor||(T.mono||T.bevel?FG:T.accent)})}});
+  const gx=p.titleAlign==='Centro'?Math.max(8,(w-tw0)/2):p.titleAlign==='Direita'?Math.max(8,w-8-tw0):8;
+  const path=(o,col)=>`<path d="M${gx+o} ${ty+.5+o}H${.5+o}V${h-1.5+o}H${w-1.5+o}V${ty+.5+o}H${gx+tw0+o}" fill="none" stroke="${col}" stroke-width="${SW}"/>`;
+  s+=T.bevel?path(0,T.lo)+path(1,T.hi):path(0,T.border).replace('fill="none"',`fill="none" ${T.r?'stroke-linejoin="round"':''}`);return s+tx(gx+4,ty,t,{fill:p.foreColor||(T.mono||T.bevel?FG:T.accent)})}});
 /* TabControl: abas no topo, à esquerda ou à direita; "@icone Texto" põe ícone na aba; "Só ícones" esconde o texto */
 const tabParse=t=>{const m=String(t).match(/^@([\w-]+)\s*/);return m?{icon:m[1],text:t.slice(m[0].length)}:{icon:'',text:String(t)}};
 const tabText=t=>tabParse(t).text;
-function tabGeom(c){const p=c.p,tabs=lines(p.tabs).map(tabParse),pos=p.tabPos||'Topo',only=!!p.iconsOnly&&tabs.some(t=>t.icon);
- const hasIco=tabs.some(t=>t.icon);const side=pos==='Esquerda'||pos==='Direita';
- const sw=side?(num(p.tabW)>0?num(p.tabW):only?40:Math.max(...tabs.map(t=>Math.ceil(tw(t.text,FONT))),20)+(hasIco?24:0)+26):0;
- return {tabs,pos,only,side,sw}}
-def('TabControl',{cat:'Contêineres',icon:'xtabs',w:300,h:200,def:{tabs:'Geral\nDetalhes\nAvançado',selectedTab:0,tabPos:'Topo',iconsOnly:false,tabW:0},desc:'Abas no topo, à esquerda ou à direita, com ícones opcionais. Clique numa aba (no designer) para editar sua página.',
+const TAB_POS=['Topo','Embaixo','Esquerda','Direita'],TAB_STY=['Padrão','Pasta','Pílulas','Sublinhado'],TAB_AL=['Início','Centro','Fim','Preencher'];
+/* geometria das abas num sistema canônico: u = distância a partir da borda das abas (0..S é a faixa, S-1..U é a página),
+   v = posição ao longo da faixa. map/pt levam para x,y conforme a posição (Topo, Embaixo, Esquerda, Direita). */
+function tabGeom(c,w=c.w,h=c.h){const p=c.p,tabs=lines(p.tabs).map(tabParse),pos=TAB_POS.includes(p.tabPos)?p.tabPos:'Topo',style=TAB_STY.includes(p.tabStyle)?p.tabStyle:'Padrão',align=TAB_AL.includes(p.tabAlign)?p.tabAlign:'Início';
+ const only=!!p.iconsOnly&&tabs.some(t=>t.icon),hasIco=tabs.some(t=>t.icon),side=pos==='Esquerda'||pos==='Direita',th=num(p.tabH),extra=style==='Pasta'?8:0;
+ const S=side?(num(p.tabW)>0?num(p.tabW):only?40+extra:Math.max(...tabs.map(t=>Math.ceil(tw(t.text,FONT))),20)+(hasIco?24:0)+26+extra):(th>0?th:style==='Pasta'?30:27);
+ const U=side?w:h,V=side?h:w,gap=style==='Pílulas'?4:style==='Pasta'?2:side?2:0,pad=style==='Pasta'?10:2,n=tabs.length;
+ let sizes=tabs.map(t=>side?(th>0?th:30):(only&&t.icon?36:Math.ceil(tw(t.text,FONT))+22+(t.icon?21:0)+extra));
+ if(align==='Preencher'&&n)sizes=sizes.map(()=>Math.max(8,(V-2*pad-gap*(n-1))/n));
+ const tot=sizes.reduce((a,b)=>a+b,0)+gap*Math.max(0,n-1);let v=align==='Centro'?(V-tot)/2:align==='Fim'?V-pad-tot:pad;
+ const spans=sizes.map(z=>{const o={v0:v,v1:v+z};v+=z+gap;return o});
+ const pt=(u,v)=>pos==='Topo'?[v,u]:pos==='Embaixo'?[v,h-u]:pos==='Esquerda'?[u,v]:[w-u,v];
+ const map=(u0,v0,u1,v1)=>{const a=pt(u0,v0),b=pt(u1,v1);return {x:Math.min(a[0],b[0]),y:Math.min(a[1],b[1]),w:Math.abs(b[0]-a[0]),h:Math.abs(b[1]-a[1])}};
+ return {tabs,pos,style,align,only,side,sw:S,S,U,V,sizes,gap,pad,spans,map,pt,page:map(S-1,0,U,V),client:map(S+2,3,U-3,V-3)}}
+/* contorno da página com a aba ativa "ligada" a ela (estilo Pasta) */
+function pastaPath(g,sel,R=4,f=5){const S=g.S-1,U=g.U,V=g.V,sp=g.spans[sel],pts=[];
+ const A=(cu,cv,rad,a0,a1)=>{for(let k=0;k<=6;k++){const a=(a0+(a1-a0)*k/6)*Math.PI/180;pts.push(g.pt(cu+rad*Math.cos(a),cv+rad*Math.sin(a)))}};
+ A(S+R,R,R,180,270);A(U-R,R,R,270,360);A(U-R,V-R,R,0,90);A(S+R,V-R,R,90,180);
+ if(sp){const a=2,R2=Math.max(0,Math.min(R+2,(sp.v1-sp.v0)/2,(S-a)/2)),ff=Math.max(0,Math.min(f,sp.v0-R,V-R-sp.v1));
+  A(S-ff,sp.v1+ff,ff,0,-90);A(a+R2,sp.v1-R2,R2,90,180);A(a+R2,sp.v0+R2,R2,180,270);A(S-ff,sp.v0-ff,ff,90,0)}
+ return 'M'+pts.map(q=>R1(q[0])+' '+R1(q[1])).join('L')+'Z'}
+def('TabControl',{cat:'Contêineres',icon:'xtabs',w:300,h:200,def:{tabs:'Geral\nDetalhes\nAvançado',selectedTab:0,tabPos:'Topo',tabStyle:'Padrão',tabAlign:'Início',iconsOnly:false,tabW:0,tabH:0},desc:'Abas em cima, embaixo, à esquerda ou à direita, em quatro estilos (Padrão, Pasta, Pílulas e Sublinhado), com ícones opcionais. Clique numa aba (no designer) para editar sua página.',
  props:[P('tabs','TabPages','list',{cat:'Dados',help:'Um título de aba por linha.\n@icone Texto → aba com ícone (ex.: @folder Arquivos).'}),P('selectedTab','Aba selecionada (índice)','num',{cat:'Comportamento'}),
-  P('tabPos','Posição das abas','select',{options:['Topo','Esquerda','Direita'],cat:'Aparência',desc:'Esquerda ou Direita = abas verticais numa coluna ao lado das páginas.'}),
+  P('tabPos','Posição das abas','select',{options:TAB_POS,labels:{Topo:'Em cima',Embaixo:'Embaixo',Esquerda:'À esquerda',Direita:'À direita'},cat:'Aparência',desc:'À esquerda ou à direita = abas verticais numa coluna ao lado das páginas.'}),
+  P('tabStyle','Estilo das abas','select',{options:TAB_STY,labels:{'Padrão':'Padrão (fichário)',Pasta:'Pasta (aba ativa ligada à página)','Pílulas':'Pílulas (aba ativa preenchida)',Sublinhado:'Sublinhado (traço na aba ativa)'},cat:'Aparência'}),
+  P('tabAlign','Alinhamento das abas','select',{options:TAB_AL,labels:{'Início':'Início','Centro':'Centralizadas','Fim':'Fim','Preencher':'Preencher (mesmo tamanho, ocupando tudo)'},cat:'Aparência'}),
   P('iconsOnly','Só ícones','bool',{cat:'Aparência',desc:'Mostra só o ícone das abas (o texto vira dica ao passar o mouse). Vale para as abas que têm @icone.'}),
-  P('tabW','Largura da coluna de abas (0 = automática)','num',{cat:'Aparência',desc:'Só para abas à esquerda ou à direita.'})],
- clients:(c,r)=>{const g=tabGeom(c);const tab=clamp(num(c.p.selectedTab),0,Math.max(0,g.tabs.length-1));
-  if(!g.side)return [{tab,x:r.x+3,y:r.y+29,w:r.w-6,h:r.h-32}];
-  return [{tab,x:r.x+(g.pos==='Esquerda'?g.sw:0)+3,y:r.y+3,w:r.w-g.sw-6,h:r.h-6}]},
- render:(c,w,h,p)=>{const g=tabGeom(c),tabs=g.tabs,sel=clamp(num(p.selectedTab),0,tabs.length-1),pg=p.backColor||(T.bevel?T.win:T.ctrl);let s='';
-  const label=(t,x,y,on,anchor)=>{let r='';const fg=T.mono||T.bevel?FG:on?FG:T.dim;const f=on?{...FONT,b:T.mono||FONT.b}:FONT;
-   if(g.only&&t.icon)return ico(t.icon,x-8,y-8,16,on&&!T.mono&&!T.bevel?T.accent:fg);
-   if(t.icon){r+=ico(t.icon,anchor==='middle'?x-(tw(t.text,FONT)+20)/2:x,y-8,16,on&&!T.mono&&!T.bevel?T.accent:fg);x=anchor==='middle'?x+10:x+21}
-   return r+tx(x,y,t.text,{fill:fg,font:f,anchor:anchor==='middle'?'middle':undefined})};
-  if(!g.side){
-   if(T.bevel)s+=rf(0,26,w,h-26,pg)+bev(0,26,w,h-26,true);else s+=rr(0,26,w,h-26,pg,T.border,Math.min(T.r,3));
-   let x=2;const rects=tabs.map(t=>{const r={x,w:g.only&&t.icon?36:Math.ceil(tw(t.text,FONT))+22+(t.icon?21:0),t};x+=r.w;return r});
-   rects.forEach((r,i)=>{if(i===sel)return;s+=T.bevel?rf(r.x,4,r.w,22,T.btn)+pl(T.hi,r.x,25,r.x,5,r.x+r.w-2,5)+pl(T.dk,r.x+r.w-1,6,r.x+r.w-1,25):rr(r.x,4,r.w,23,T.ctrl2,T.border,Math.min(T.r,3));s+=g.only&&r.t.icon?label(r.t,r.x+r.w/2,15,false):label(r.t,r.x+11,15,false)});
-   const r=rects[sel];if(r){s+=T.bevel?rf(r.x-2,1,r.w+4,27,pg)+pl(T.hi,r.x-2,27,r.x-2,2,r.x+r.w+1,2)+pl(T.dk,r.x+r.w+2,3,r.x+r.w+2,26):rr(r.x,1,r.w,27,pg,T.border,Math.min(T.r,3))+rf(r.x+1,26,r.w-2,3,pg)+(T.mono?'':rf(r.x+1,1,r.w-2,2,T.accent));s+=g.only&&r.t.icon?label(r.t,r.x+r.w/2,14,true):label(r.t,r.x+11,14,true)}
-   rects.forEach((r,i)=>X.hot.push({id:c.id,x:X.ox+r.x,y:X.oy,w:r.w,h:27,fn:()=>c.p.selectedTab=i,preview:'both'}));return s}
-  const left=g.pos==='Esquerda',sw=g.sw,px=left?sw:0,TH=30;
-  s+=rf(left?0:w-sw,0,sw,h,T.strip);
-  if(T.bevel)s+=rf(px,0,w-sw,h,pg)+bev(px,0,w-sw,h,true);else s+=rr(px,0,w-sw,h,pg,T.border,Math.min(T.r,3));
-  tabs.forEach((t,i)=>{const on=i===sel,y=2+i*(TH+2),x0=left?2:w-sw+2,bw=sw-4;
-   if(on)s+=T.bevel?rf(x0,y,bw,TH,pg)+bev(x0,y,bw,TH,false):rr(x0,y,bw,TH,pg,T.mono?T.border:'none',Math.min(T.r,4))+(T.mono?'':rf(left?x0:x0+bw-3,y+6,3,TH-12,T.accent));
-   s+=g.only&&t.icon?label(t,x0+bw/2,y+TH/2,on):label(t,x0+10,y+TH/2,on);
-   X.hot.push({id:c.id,x:X.ox+x0,y:X.oy+y,w:bw,h:TH,fn:()=>c.p.selectedTab=i,preview:'both'})});
+  P('tabW','Largura da coluna de abas (0 = automática)','num',{cat:'Aparência',desc:'Só para abas à esquerda ou à direita.'}),
+  P('tabH','Altura das abas (0 = automática)','num',{cat:'Aparência',desc:'Em cima ou embaixo: altura da faixa de abas. À esquerda ou à direita: altura de cada aba.'}),
+  P('tabBack','Cor da faixa de abas','color',{cat:'Aparência'}),P('activeColor','Cor de destaque da aba ativa','color',{cat:'Aparência',desc:'Pílulas: fundo da aba ativa. Sublinhado e Padrão: cor do traço.'}),P('activeFore','Cor do texto da aba ativa','color',{cat:'Aparência'})],
+ clients:(c,r)=>{const g=tabGeom(c,r.w,r.h);const tab=clamp(num(c.p.selectedTab),0,Math.max(0,g.tabs.length-1));const q=g.client;return [{tab,x:r.x+q.x,y:r.y+q.y,w:q.w,h:q.h}]},
+ render:(c,w,h,p)=>{const g=tabGeom(c,w,h),tabs=g.tabs,sel=clamp(num(p.selectedTab),0,Math.max(0,tabs.length-1)),S=g.S,R=p.radius!==undefined&&p.radius!==''?Math.max(0,num(p.radius)):Math.min(T.r,3);
+  const pg=p.backColor||(T.bevel?T.win:T.ctrl),acc=p.activeColor||(T.mono?FG:T.accent);let s='';
+  const RF=(r,f)=>rf(r.x,r.y,r.w,r.h,f),RR=(r,f,st,rad)=>rr(r.x,r.y,r.w,r.h,f,st,rad),tabR=(i,a,b)=>g.map(a,g.spans[i].v0,b,g.spans[i].v1);
+  const fgOf=on=>on?(p.activeFore||(g.style==='Pílulas'&&!T.mono?T.accentText:FG)):(T.mono||T.bevel?FG:T.dim);
+  const label=(t,r,on)=>{const fg=fgOf(on),f=on&&(g.style==='Sublinhado'||T.mono)?{...FONT,b:true}:FONT,cy=r.y+r.h/2,icol=on&&!T.mono&&!T.bevel&&g.style!=='Pílulas'&&!p.activeFore?acc:fg;
+   if(g.only&&t.icon)return ico(t.icon,r.x+r.w/2-8,cy-8,16,icol);
+   const tw0=tw(t.text,f)+(t.icon?21:0),x=g.side?r.x+(g.style==='Pasta'?14:10):r.x+(r.w-tw0)/2;
+   return (t.icon?ico(t.icon,x,cy-8,16,icol):'')+tx(x+(t.icon?21:0),cy,t.text,{fill:fg,font:f})};
+  if(p.tabBack&&g.style!=='Pasta')s+=RF(g.map(0,0,S,g.V),p.tabBack);
+  if(g.style==='Pasta'){s+=RF(g.map(0,0,S,g.V),p.tabBack||T.strip);s+=`<path d="${pastaPath(g,sel,Math.max(R,4))}" fill="${pg}" stroke="${T.border}"/>`;tabs.forEach((t,i)=>s+=label(t,tabR(i,2,S-1),i===sel))}
+  else if(g.style==='Pílulas'){s+=T.bevel?RF(g.page,pg)+bev(g.page.x,g.page.y,g.page.w,g.page.h,true):RR(g.page,pg,T.border,R);
+   tabs.forEach((t,i)=>{const r=tabR(i,3,S-3);if(i===sel)s+=RR(r,acc,'none',g.side?Math.min(8,T.r+4):Math.max(0,r.h/2));s+=label(t,r,i===sel)})}
+  else if(g.style==='Sublinhado'){s+=RF(g.page,pg);const a=g.pt(S-1,0),b=g.pt(S-1,g.V);s+=ln(a[0],a[1],b[0],b[1],T.border);
+   tabs.forEach((t,i)=>{if(i===sel)s+=RF(tabR(i,S-3,S),acc);s+=label(t,tabR(i,0,S-3),i===sel)})}
+  else{s+=T.bevel?RF(g.page,pg)+bev(g.page.x,g.page.y,g.page.w,g.page.h,true):RR(g.page,pg,T.border,R);
+   tabs.forEach((t,i)=>{if(i===sel)return;const r=tabR(i,4,S);s+=T.bevel?RF(r,T.btn)+bev(r.x,r.y,r.w,r.h,true):RR(r,T.ctrl2,T.border,R);s+=label(t,r,false)});
+   if(tabs[sel]){const r=tabR(sel,1,S+1),sp=g.spans[sel];s+=T.bevel?RF(r,pg)+bev(r.x,r.y,r.w,r.h,true):RR(r,pg,T.border,R);s+=RF(g.map(S-2,sp.v0+1,S+2,sp.v1-1),pg);if(!T.mono&&!T.bevel)s+=RF(g.map(1,sp.v0+1,3,sp.v1-1),acc);s+=label(tabs[sel],g.map(1,sp.v0,S,sp.v1),true)}}
+  tabs.forEach((t,i)=>{const r=tabR(i,0,S);X.hot.push({id:c.id,x:X.ox+r.x,y:X.oy+r.y,w:r.w,h:r.h,fn:()=>c.p.selectedTab=i,preview:'both'})});
   return s}});
 def('SplitContainer',{cat:'Contêineres',icon:'xsplit',w:320,h:200,def:{orientation:'Vertical',split:120,border:'Simples'},desc:'Dois painéis separados por um divisor.',
  props:[P('orientation','Orientation','select',{options:['Vertical','Horizontal'],cat:'Layout',desc:'Vertical = painéis lado a lado. Horizontal = um acima do outro.'}),P('split','SplitterDistance','num',{cat:'Layout'}),P('border','BorderStyle','select',{options:['Nenhuma','Simples'],cat:'Aparência'})],
@@ -858,7 +887,11 @@ const pkey=c=>c.parent?c.parent+':'+(c.tab||0):'root';
 const theme=f=>THEMES[(f||form()).theme]||THEMES[PJ.theme]||THEMES.fluent;
 /* fonte efetiva: a do controle, senão a do contêiner pai mais próximo que define uma, senão a do formulário, senão a do tema */
 function inheritedSize(c,f){let q=c;const ids=new Map(f.controls.map(x=>[x.id,x]));for(let n=0;q&&n<50;n++){const v=num(q.p?.fontSize);if(v)return v;q=q.parent?ids.get(q.parent):null}return num(f.fontSize)||0}
-function cfont(c,f=form()){const p=c.p;return {f:p.fontMono?MONOF:T.font,s:inheritedSize(c,f)||T.fs,b:!!p.bold,i:!!p.italic}}
+/* estilo de texto herdado: o do controle ou o do contêiner mais próximo que define (Panel, GroupBox, abas...) */
+const INH_KEYS=['foreColor','bold','italic','fontMono','underline','strike'];
+function inhProp(c,f,k){const ids=new Map(f.controls.map(x=>[x.id,x]));let q=c;for(let n=0;q&&n<50;n++){const v=q.p?.[k];if(v!==undefined&&v!=='')return v;q=q.parent?ids.get(q.parent):null}return undefined}
+function effP(c,f=form()){const e={...c.p};for(const k of INH_KEYS)if(e[k]===undefined||e[k]==='')e[k]=inhProp(c,f,k);return e}
+function cfont(c,f=form()){const p=effP(c,f);return {f:p.fontMono?MONOF:T.font,s:inheritedSize(c,f)||T.fs,b:!!p.bold,i:!!p.italic}}
 function nextName(type,f=form()){const base=type[0].toLowerCase()+type.slice(1);let n=1;while(f.controls.some(c=>c.name===base+n))n++;return base+n}
 function mk(type,x,y,w,h,p={},o={}){const d=C[type];return {id:uid(),type,name:o.name||'',parent:null,tab:0,x,y,w:w??d.w,h:h??d.h,dock:o.dock||d.dock||'None',locked:false,p:{...structuredClone(d.def),...p},kids:o.kids,ktab:o.tab}}
 function newForm(name,title,w,h,chrome='window',kids=[],o={}){const f={id:uid(),name,title,w,h,chrome,theme:o.theme||'',back:'',icon:o.icon||'',notes:o.notes||'',controls:[]};
@@ -964,11 +997,11 @@ function renderForm(f,o={}){
  s+=X.popups.join('');
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" class="root" width="${W*(o.scale||1)}" height="${H*(o.scale||1)}" viewBox="0 0 ${W} ${H}" font-family='${T.font}'>${s}</svg>`;
  return {svg,lay,W,H,hot:X.hot}}
-function renderCtrl(c,r){const d=C[c.type],p=c.p;FONT=cfont(c,LAYF||form());FG=p.enabled===false?T.dim:(p.foreColor||T.text);X.ox=r.x;X.oy=r.y;
+function renderCtrl(c,r){const d=C[c.type],p=c.p,ep=effP(c,LAYF||form());if(num(p.radius)<0)p.radius=0;if(num(p.borderWidth)<0)p.borderWidth=0;if(p.opacity!==undefined&&p.opacity!=='')p.opacity=clamp(num(p.opacity),0,100);FONT=cfont(c,LAYF||form());FG=p.enabled===false?T.dim:(ep.foreColor||T.text);X.ox=r.x;X.oy=r.y;
  const T0=T,bw=num(p.borderWidth),rad=num(p.radius);
  if(p.borderColor||rad||p.radius==='0'||p.radius===0)T={...T,...(p.borderColor?{border:p.borderColor,field:p.borderColor,frame:p.borderColor}:{}),...((rad||p.radius==='0'||p.radius===0)?{r:rad||0}:{})};
  if(p.borderWidth!==undefined&&p.borderWidth!==''&&!isNaN(bw)){SW=bw;if(!bw)T={...T,border:'none',field:'none'}}
- DECO=[p.underline?'underline':'',p.strike?'line-through':''].filter(Boolean).join(' ');
+ DECO=[ep.underline?'underline':'',ep.strike?'line-through':''].filter(Boolean).join(' ');
  let body='';try{body=d.render(c,r.w,r.h,p)}catch(e){console.error(e);body=rr(0,0,r.w,r.h,'none','red')}
  T=T0;SW=1;DECO='';
  const ov=num(p.opacity),oo=(p.opacity!==undefined&&p.opacity!=='')?Math.max(0,Math.min(100,ov||0))/100:1;
@@ -1205,7 +1238,7 @@ const CMD={
  newProject:()=>modal('Novo projeto','Começar um projeto novo? O atual continua salvo neste navegador até você salvar outro por cima. Salve o atual em arquivo antes, se quiser guardá-lo.',[['Cancelar'],['Novo projeto vazio',()=>{beginChange();if(typeof clDetach==='function')clDetach();PJ={version:1,name:'Novo projeto',theme:PJ.theme,gridSize:8,forms:[TPL.blank()]};PJ.forms[0].name='Form1';S.formId=PJ.forms[0].id;S.sel=[];renderAll();persist()}],['Projeto de exemplo',()=>{beginChange();if(typeof clDetach==='function')clDetach();defaultProject();S.formId=PJ.forms[0].id;S.sel=[];renderAll();persist()},true]]),
  open:()=>$('#fileOpen').click(),save:()=>saveFile((PJ.name||'projeto').replace(/[^\w-]+/g,'_')+'.json',JSON.stringify(PJ,null,1)),
  newForm:newFormDialog,dupForm,delForm:()=>delForm(),renameForm:()=>{S.sel=[];renderAll();setTimeout(()=>$('#props [data-k="name"]')?.focus(),20)},
- export:exportDialog,spec:specDialog,egui:()=>eguiDialog(),html:()=>htmlDialog(),copyImg:()=>copyImage(form()),
+ export:exportDialog,spec:specDialog,ia:()=>iaDialog(),egui:()=>eguiDialog(),html:()=>htmlDialog(),copyImg:()=>copyImage(form()),
  undo,redo,cut:()=>{if(copySel())delSel()},copy:()=>{if(copySel())toast('Copiado')},paste:()=>paste(),dup:()=>{if(copySel())paste(16)},del:delSel,
  selAll:()=>{S.sel=form().controls.filter(c=>!c.parent).map(c=>c.id);renderAll()},selForm:()=>{S.sel=[];renderAll()},
  selParent:()=>{const c=byId(S.sel[0]);S.sel=c&&c.parent?[c.parent]:[];renderAll()},
@@ -1221,7 +1254,7 @@ for(const k of Object.keys(THEMES))CMD['theme_'+k]=()=>{beginChange();PJ.theme=k
 
 /* ================= menus da IDE ================= */
 const MENUS=[
- ['Arquivo',[['Nova interface (egui ou ratatui)...','newProject'],['Abrir projeto...','open','Ctrl+O'],['Salvar projeto (.json)','save','Ctrl+S'],'-',['Novo formulário...','newForm','Ctrl+M'],['Duplicar formulário','dupForm'],['Renomear formulário','renameForm'],['Excluir formulário','delForm'],'-',['Exportar imagem (PNG/JPEG/SVG)...','export','Ctrl+E'],['Copiar imagem do formulário','copyImg','Ctrl+Shift+C'],['Especificação (Markdown)...','spec','Ctrl+Shift+E'],['Gerar código egui (Rust)...','egui','Ctrl+G'],['Gerar site (HTML + Bootstrap)...','html']]],
+ ['Arquivo',[['Nova interface (egui ou ratatui)...','newProject'],['Abrir projeto...','open','Ctrl+O'],['Salvar projeto (.json)','save','Ctrl+S'],'-',['Novo formulário...','newForm','Ctrl+M'],['Duplicar formulário','dupForm'],['Renomear formulário','renameForm'],['Excluir formulário','delForm'],'-',['Exportar imagem (PNG/JPEG/SVG)...','export','Ctrl+E'],['Copiar imagem do formulário','copyImg','Ctrl+Shift+C'],['Especificação (Markdown)...','spec','Ctrl+Shift+E'],['Pacote para IA (JSON + imagens de todas as abas)...','ia'],['Gerar código egui (Rust)...','egui','Ctrl+G'],['Gerar site (HTML + Bootstrap)...','html']]],
  ['Editar',[['Desfazer','undo','Ctrl+Z'],['Refazer','redo','Ctrl+Y'],'-',['Recortar','cut','Ctrl+X'],['Copiar','copy','Ctrl+C'],['Colar','paste','Ctrl+V'],['Duplicar','dup','Ctrl+D'],['Excluir','del','Del'],'-',['Selecionar tudo','selAll','Ctrl+A'],['Selecionar contêiner pai','selParent','Esc'],'-',['Editar texto','editText','F2'],['Editar itens...','editItems'],['Bloquear / desbloquear','lock','Ctrl+L']]],
  ['Exibir',[['Grade','grid','',()=>S.grid],['Ajustar à grade','snap','',()=>S.snap],['Linhas de alinhamento','guides','',()=>S.guides],'-',['Aumentar zoom','zin','Ctrl++'],['Diminuir zoom','zout','Ctrl+-'],['Zoom 100%','z100','Ctrl+0'],['Ajustar à janela','zfit'],'-',['Modo visualização','preview','F5',()=>S.preview]]],
  ['Formatar',[['Alinhar à esquerda','alL'],['Centralizar horizontalmente','alC'],['Alinhar à direita','alR'],['Alinhar ao topo','alT'],['Centralizar verticalmente','alM'],['Alinhar à base','alB'],'-',['Mesma largura','sameW'],['Mesma altura','sameH'],['Mesmo tamanho','sameS'],'-',['Distribuir na horizontal','distH'],['Distribuir na vertical','distV'],'-',['Centralizar no contêiner (horizontal)','centerH'],['Centralizar no contêiner (vertical)','centerV'],'-',['Trazer para a frente','front'],['Enviar para trás','back']]],
@@ -1280,7 +1313,13 @@ function renderOutline(){const f=form();const kids=new Map();f.controls.forEach(
 /* ================= janela de propriedades ================= */
 let editPending=null;
 const SPAN=P('span','ColumnSpan','num',{cat:'Layout',root:true,desc:'Quantas colunas da TableLayout este controle ocupa (1 = uma).'});
-function propDefs(c){if(!c)return FORM_PROPS;const cd=C[c.type];const own=cd.props;const ownKeys=new Set(own.map(p=>p.key));const extra=isArranged(c)?[SPAN]:[];return [...COMMON.filter(p=>!ownKeys.has(p.key)),...extra,...own]}
+const H_TXT=['foreColor','fontMono','underline','strike','fontSize','bold','italic'],H_BOX=['backColor','borderColor','borderWidth','radius'];
+const HIDE={ScrollBar:[...H_TXT,...H_BOX],TrackBar:[...H_TXT,...H_BOX],Icon:['fontMono','underline','strike','fontSize','bold','italic',...H_BOX],
+ Line:[...H_TXT.slice(1),...H_BOX],Arrow:[...H_TXT.slice(1),...H_BOX],Note:['fontMono','borderColor','borderWidth','radius','underline','strike'],
+ Shape:['fontMono','underline','strike','radius'],Avatar:['bold','italic','fontMono','underline','strike','radius'],
+ GroupBox:['radius'],CheckBox:['radius'],RadioButton:['radius','borderWidth'],ToggleSwitch:['radius','borderColor'],PictureBox:['underline','strike','fontMono','foreColor'],SplitContainer:['radius'],TableLayout:['radius'],Canvas:['foreColor','radius','underline','strike','fontMono'],
+ WebBrowser:['foreColor','backColor','fontMono','underline','strike','fontSize','bold','italic']};
+function propDefs(c){if(!c)return FORM_PROPS;const cd=C[c.type];const own=cd.props;const ownKeys=new Set([...own.map(p=>p.key),...(HIDE[c.type]||[])]);const extra=isArranged(c)?[SPAN]:[];return [...COMMON.filter(p=>!ownKeys.has(p.key)),...extra,...own]}
 function getV(o,d,isForm){if(isForm||d.root)return o[d.key];const v=o.p[d.key];return v===undefined?d.def:v}
 function renderProps(){const f=form();const cs=selCtrls();const c=cs[0]||null;const isForm=!c;
  $('#propsel').textContent=isForm?`${f.name}  System.Windows.Forms.Form`:cs.length>1?`${cs.length} controles selecionados (editando todos)`:`${c.name}  ${c.type}`;
@@ -1306,7 +1345,7 @@ function applyProp(key,raw,el){const f=form();const cs=selCtrls();const isForm=!
  let v=raw;if(d.type==='num')v=raw===''?'':num(raw);if(d.type==='bool')v=!!raw;
  if(isForm){if(key==='w'||key==='h')v=Math.max(80,num(v,100));if(key==='name'&&!String(v).trim())return;f[key]=v;if(key==='name'||key==='title')renderFormTabs()}
  else{const targets=key==='name'?[cs[0]]:cs;targets.forEach(c=>{const dd=propDefs(c).find(x=>x.key===key);if(!dd)return;
-  if(dd.root){if(['x','y','w','h'].includes(key))c[key]=key==='w'||key==='h'?Math.max(1,num(v,1)):num(v,0);else if(key==='span')c.span=Math.max(1,Math.round(num(v,1)));else c[key]=v}else{if(v===''&&(dd.type==='num'||dd.type==='color'))delete c.p[key];else c.p[key]=v}})}
+  if(dd.root){if(['x','y','w','h'].includes(key))c[key]=key==='w'||key==='h'?Math.max(1,num(v,1)):num(v,0);else if(key==='span')c.span=Math.max(1,Math.round(num(v,1)));else c[key]=v}else{if(v===''&&(dd.type==='num'||dd.type==='color'))delete c.p[key];else c.p[key]=v;if(c.type==='Expander'&&(key==='open'||key==='accordion')&&c.p.open!==false&&c.p.accordion)expToggle(c,true)}})}
  renderStage();renderOutline();renderStatus();persist()}
 const pbox=$('#props');
 pbox.addEventListener('focusin',e=>{if(e.target.dataset.k){editPending=e.target;const cs=selCtrls();const d=propDefs(cs[0]).find(x=>x.key===e.target.dataset.k);$('#pdesc').innerHTML=`<b>${esc(d?.label||'')}</b>\n${esc(d?.desc||d?.help||'')}`}});
@@ -1460,8 +1499,91 @@ function specMD(){const out=[`# ${PJ.name||'Projeto'} — especificação de int
   walk('root',0);if(notes.length)out.push('','### Comportamento e interações','',...notes);out.push('')});
  out.push('---','Gerado pelo Forms Designer. A imagem PNG exportada de cada formulário complementa esta especificação.');return out.join('\n')}
 function specDialog(){const md=specMD();modal('Especificação (Markdown)',`<div class="help">Hierarquia de controles, itens de menu e notas de interação. Cole junto com a imagem PNG ao pedir a implementação.</div><textarea id="specta" spellcheck="false" readonly>${esc(md)}</textarea>`,
- [['Baixar .md',async()=>{await saveFile((PJ.name||'projeto').replace(/[^\w-]+/g,'_')+'-spec.md',md);return true}],['Baixar .json',async()=>{await saveFile((PJ.name||'projeto').replace(/[^\w-]+/g,'_')+'.json',JSON.stringify(PJ,null,1));return true}],['Copiar',async()=>{try{await navigator.clipboard.writeText(md);toast('Especificação copiada')}catch(e){$('#specta').select();toast('Selecionado — use Ctrl+C')}return true},true]])}
+ [['Pacote para IA...',()=>{setTimeout(iaDialog,0)}],['Baixar .md',async()=>{await saveFile((PJ.name||'projeto').replace(/[^\w-]+/g,'_')+'-spec.md',md);return true}],['Baixar .json',async()=>{await saveFile((PJ.name||'projeto').replace(/[^\w-]+/g,'_')+'.json',JSON.stringify(PJ,null,1));return true}],['Copiar',async()=>{try{await navigator.clipboard.writeText(md);toast('Especificação copiada')}catch(e){$('#specta').select();toast('Selecionado — use Ctrl+C')}return true},true]])}
 
+/* ================= pacote para IA (.zip com spec.json, prompt.md e imagens) ================= */
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+async function makeZip(files){const enc=new TextEncoder();const parts=[],cen=[];let off=0;
+ for(const f of files){const d=typeof f.data==='string'?enc.encode(f.data):f.data instanceof Blob?new Uint8Array(await f.data.arrayBuffer()):f.data;const nm=enc.encode(f.name),crc=crc32(d);
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);
+  parts.push(h.buffer,nm,d);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+  cen.push(c.buffer,nm);off+=30+nm.length+d.length}
+ const cs=cen.reduce((s,b)=>s+b.byteLength,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+ return new Blob([...parts,...cen,e.buffer],{type:'application/zip'})}
+const iaSlug=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w-]+/g,'-').replace(/^-+|-+$/g,'').toLowerCase()||'x';
+const IA_MODES={manter:'Manter o estilo do designer',uniformizar:'Uniformizar com o estilo padrão do framework'};
+function iaPrompt(o){const keep=o.mode==='manter';const L=[];
+ L.push(`# Pedido de implementação de interface`,'',`Implemente as telas descritas neste pacote${o.target?` em **${o.target}**`:''}.`,'',
+  '## O que tem no pacote','',
+  '- `spec.json`: esquema completo de cada tela — hierarquia de controles, tipo, nome, posição e tamanho '+(o.units||'em pixels')+' (`rect`, relativo à área cliente da tela), dock, textos, itens de menus/listas/tabelas, abas e o conteúdo de cada aba, estilos resolvidos (com herança do contêiner) e notas de interação.',
+  '- `spec.md`: a mesma especificação em texto corrido, mais fácil de ler.',
+  '- `imagens/`: uma imagem PNG de cada tela e de **cada estado** que não aparece na imagem principal (cada aba de cada TabControl/Tabs/Ribbon, cada menu aberto, cada seção expansível aberta).'+(o.units?' `texto/` tem os mesmos estados como texto puro do terminal.':'')+' A lista com o que cada imagem mostra está em `spec.json` → `forms[].images`.',
+  ...(o.code?['- `referencia/`: código gerado automaticamente pelo designer, para consulta (não precisa seguir à risca).']:[]),'',
+  '## Como usar','',
+  '1. Leia `spec.json` como fonte da verdade para estrutura, nomes, textos e comportamento.',
+  '2. Use as imagens para entender a aparência e confirmar a disposição. Se a imagem e o JSON discordarem, siga o JSON.',
+  '3. Crie um componente/estado para cada tela; controles com `interaction` têm o comportamento descrito nesse campo.',
+  '4. Abas, sanfonas (`accordion: true` — abrir uma seção fecha as outras do mesmo grupo) e seleções iniciais devem funcionar de verdade.','',
+  `## Estilo: ${IA_MODES[o.mode]}`,'');
+ if(keep)L.push('Reproduza a aparência com fidelidade:','',
+  '- Use as cores exatas (hex) de `style` e de `theme.colors`; fonte, tamanho, negrito/itálico, bordas, raio dos cantos e opacidade como especificados.',
+  '- Mantenha posições e tamanhos de `rect` (ou um layout equivalente que dê o mesmo resultado no tamanho de tela indicado).',
+  '- Estilos de abas (Pasta, Pílulas, Sublinhado), posição das abas e alinhamentos devem ficar iguais às imagens.');
+ else L.push('Use a estrutura, mas deixe a aparência consistente com o framework:','',
+  '- Siga a hierarquia, os textos, a ordem e o agrupamento dos controles, mas aplique o tema, as fontes, os espaçamentos e os componentes padrão do framework de destino.',
+  '- Ignore cores, fontes e raios específicos de `style`, a não ser que tenham significado (ex.: vermelho para erro, destaque de botão principal). Uniformize tamanhos e espaçamentos entre telas.',
+  '- Prefira layouts responsivos (linhas, colunas, grades) a posições absolutas; `rect` serve só como referência de proporção e ordem.');
+ L.push('','## Telas','');
+ o.forms.forEach(f=>L.push(`- **${f.name}**${f.title?` — "${f.title}"`:''} (${f.size.w}×${f.size.h}${o.units?' células':''})${f.notes?`: ${f.notes}`:''} · ${f.images.length} imagem(ns)`));
+ L.push('','Responda com o código completo, organizado em arquivos, e explique brevemente como executar.');return L.join('\n')}
+const IA_STYLE=['backColor','foreColor','fontSize','bold','italic','fontMono','underline','strike','borderColor','borderWidth','radius','opacity'];
+function iaStates(f){const st=[{file:'',desc:'Tela como está no designer (abas e seções no estado inicial).',apply:()=>()=>{}}];
+ for(const c of f.controls){const p=c.p;if(!C[c.type])continue;
+  if(c.type==='TabControl'){const ts=lines(p.tabs).map(tabText),cur=+p.selectedTab||0;ts.forEach((t,i)=>{if(i===cur)return;st.push({file:`${iaSlug(c.name)}-aba-${i+1}-${iaSlug(t)}`,desc:`${c.name} (TabControl) com a aba "${t}" selecionada.`,control:c.name,tab:t,apply:()=>{const k=p.selectedTab;p.selectedTab=i;return ()=>{p.selectedTab=k}}})})}
+  if(c.type==='Ribbon'&&p.showTabs!==false){const ts=ribbonParse(p.items,true).map(t=>t.text),cur=+p.selectedTab||0;ts.forEach((t,i)=>{if(i===cur)return;st.push({file:`${iaSlug(c.name)}-aba-${i+1}-${iaSlug(t)}`,desc:`${c.name} (Ribbon) com a aba "${t}" selecionada.`,control:c.name,tab:t,apply:()=>{const k=p.selectedTab;p.selectedTab=i;return ()=>{p.selectedTab=k}}})})}
+  if(c.type==='MenuStrip'){const its=parseTree(p.items);its.forEach((it,i)=>{if(!it.kids?.length||String(p.open??'').split('/')[0]===String(i))return;st.push({file:`${iaSlug(c.name)}-menu-${i+1}-${iaSlug(stripAmp(it.text))}`,desc:`${c.name} (MenuStrip) com o menu "${stripAmp(it.text)}" aberto.`,control:c.name,menu:stripAmp(it.text),apply:()=>{const k=p.open;p.open=String(i);return ()=>{p.open=k}}})})}
+  if(c.type==='Expander'&&p.open===false){st.push({file:`${iaSlug(c.name)}-aberto`,desc:`${c.name} (Expander "${stripAmp(p.text||'')}") aberto${p.accordion?' — sanfona: as outras seções do grupo fecham':''}.`,control:c.name,apply:()=>{const sib=p.accordion?f.controls.filter(o=>o!==c&&o.type==='Expander'&&o.p.accordion&&(o.parent||null)===(c.parent||null)&&(o.tab||0)===(c.tab||0)):[];const old=sib.map(o=>o.p.open);p.open=true;sib.forEach(o=>o.p.open=false);return ()=>{p.open=false;sib.forEach((o,k)=>o.p.open=old[k])}}})}}
+ return st}
+function iaSpec(o){const keepT=T,keepF=LAYF;
+ const forms=PJ.forms.map(f=>{T=theme(f);LAYF=f;const lay=layout(f,{skip:c=>!C[c.type],allTabs:true});const cm=lay.cm;
+  const kidsOf=key=>(lay.kids.get(key)||[]).map(node);
+  function node(c){const r=lay.L.get(c.id),cd=C[c.type],p=c.p,ep=effP(c,f);
+   const props={};for(const pd of propDefs(c)){if(pd.root||['notes','tooltip','enabled','visible',...IA_STYLE].includes(pd.key))continue;let v=p[pd.key];if(v===undefined||v===''||pd.key==='strokes')continue;if(pd.key==='image'){v='(imagem embutida)'}props[pd.key]=v}
+   const style={};for(const k of IA_STYLE){const v=ep[k];if(v!==undefined&&v!==''&&v!==false&&v!==null)style[k]=v}
+   const n={name:c.name,type:c.type,what:cd.desc||'',rect:r?{x:Math.round(r.x-cm.l),y:Math.round(r.y-cm.t),w:Math.round(r.w),h:Math.round(r.h)}:null,dock:c.dock||'None',props,style};
+   if(p.enabled===false)n.enabled=false;if(p.visible===false)n.visible=false;if(p.tooltip)n.tooltip=p.tooltip;if(p.notes)n.interaction=p.notes;if(cd.annot)n.annotation=true;
+   if(cd.clients){if(c.type==='TabControl'){const cur=+p.selectedTab||0;n.tabs=lines(p.tabs).map((t,i)=>({title:tabText(t),selected:i===cur,children:kidsOf(c.id+':'+i)}))}
+    else if(c.type==='SplitContainer')n.panels=[0,1].map(i=>({name:'Panel'+(i+1),children:kidsOf(c.id+':'+i)}));
+    else{const ch=kidsOf(c.id+':0');if(ch.length)n.children=ch}}
+   if(c.type==='Ribbon')n.ribbonTabs=ribbonParse(p.items,p.showTabs!==false).map(t=>({title:t.text,groups:t.groups.map(g=>g.text||g.title||'')}));
+   return n}
+  const images=iaStates(f).map(s=>({file:`imagens/${iaSlug(f.name)}${s.file?'__'+s.file:''}.png`,shows:s.desc,...(s.control?{control:s.control}:{}),...(s.tab?{tab:s.tab}:{}),...(s.menu?{menu:s.menu}:{})}));
+  return {name:f.name,title:f.title||'',frame:CHROMES[f.chrome]||f.chrome,theme:(THEMES[f.theme]||THEMES[PJ.theme]||THEMES.fluent).label,size:{w:f.w,h:f.h},background:f.back||T.win,notes:f.notes||'',images,controls:kidsOf('root')}});
+ T=keepT;LAYF=keepF;const th=THEMES[PJ.theme]||THEMES.fluent;
+ return {format:'forms-designer/ia-1',generator:'Designer de Interfaces (modo egui)',project:PJ.name||'Projeto',target:o.target||'',styleMode:o.mode,styleModeText:IA_MODES[o.mode],
+  units:'pixels; rect é relativo ao canto superior esquerdo da área cliente da tela (sem a barra de título)',
+  theme:{name:th.label,font:th.font,fontSize:th.fs,cornerRadius:th.r,colors:{window:th.win,text:th.text,dimText:th.dim,control:th.ctrl,button:th.btn,border:th.border,accent:th.accent,accentText:th.accentText,selection:th.sel,menu:th.menu,toolbar:th.strip,statusBar:th.status,header:th.header}},
+  forms}}
+async function iaFiles(o){const spec=iaSpec(o);const files=[{name:'spec.json',data:JSON.stringify(spec,null,1)},{name:'prompt.md',data:iaPrompt({...o,forms:spec.forms})},{name:'spec.md',data:specMD()}];
+ const eo={chrome:true,annot:!!o.annot,pad:0};
+ for(const f of PJ.forms){const sts=iaStates(f);for(const s of sts){const undo=s.apply();try{const {svg,W,H}=exportSVG(f,eo);files.push({name:`imagens/${iaSlug(f.name)}${s.file?'__'+s.file:''}.png`,data:await rasterize(svg,W,H,o.scale||2,'image/png')})}finally{undo()}}}
+ if(o.code){files.push({name:'referencia/main.rs',data:genEgui(PJ.forms)},{name:'referencia/index.html',data:genHTML(PJ.forms,{mode:'resp',frame:'pagina',theme:''})})}
+ renderAll();return files}
+const IAO={mode:'manter',target:'egui (Rust)',scale:2,code:true,annot:false};
+function iaDialog(){const tg=['egui (Rust)','HTML + Bootstrap 5','React','Flutter','WinForms (C#)','Qt','Outro (diga no chat)'];
+ modal('Pacote para IA',`<div class="help" style="margin-bottom:10px">Um .zip para entregar a um LLM: <b>spec.json</b> (esquema completo: hierarquia, posições, textos, estilos, abas e o conteúdo de cada aba), <b>prompt.md</b> com as instruções e <b>imagens/</b> com uma PNG de cada tela e de cada aba, faixa de opções e seção expansível.</div>
+<div class="grid2"><label for="iam">Estilo</label><select id="iam"><option value="manter">${IA_MODES.manter} (cores, fontes e tamanhos exatos)</option><option value="uniformizar">${IA_MODES.uniformizar}</option></select>
+<label for="iat">Implementar em</label><select id="iat">${tg.map(t=>`<option>${esc(t)}</option>`).join('')}</select>
+<label for="ias">Imagens</label><select id="ias"><option value="1">1×</option><option value="2">2× (nítido)</option></select>
+<span>Incluir</span><div><label><input type="checkbox" id="iac"> Código gerado como referência (main.rs e index.html)</label><br><label><input type="checkbox" id="iaa"> Anotações (Note e Arrow) nas imagens</label></div></div>
+<div class="help" id="iainfo" style="margin-top:10px"></div>`,
+ [['Copiar spec.json',async()=>{rd();try{await navigator.clipboard.writeText(JSON.stringify(iaSpec(IAO),null,1));toast('spec.json copiado')}catch(e){toast('A área de transferência foi bloqueada')}return true}],
+  ['Baixar .zip',async()=>{rd();toast('Gerando o pacote…');const files=await iaFiles(IAO);await saveFile(iaSlug(PJ.name||'projeto')+'-pacote-ia.zip',await makeZip(files));return true},true]]);
+ const rd=()=>{IAO.mode=$('#iam').value;IAO.target=$('#iat').value;IAO.scale=+$('#ias').value;IAO.code=$('#iac').checked;IAO.annot=$('#iaa').checked};
+ $('#iam').value=IAO.mode;$('#iat').value=IAO.target;$('#ias').value=String(IAO.scale);$('#iac').checked=IAO.code;$('#iaa').checked=IAO.annot;
+ const n=PJ.forms.reduce((s,f)=>s+iaStates(f).length,0);$('#iainfo').textContent=`${PJ.forms.length} tela(s), ${n} imagem(ns) no total.`}
 /* ================= geração de código egui (eframe 0.31) ================= */
 const RUST_KW=new Set('as break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while async await dyn abstract become box do final macro override priv typeof unsized virtual yield try ui ctx'.split(' '));
 function snake(s){let t=String(s??'').replace(/([a-z0-9])([A-Z])/g,'$1_$2').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'').toLowerCase();if(!t)t='x';if(/^\d/.test(t))t='_'+t;if(RUST_KW.has(t))t+='_';return t}
@@ -1535,7 +1657,7 @@ function genEgui(forms){
  e('    }');e('}');
  parts.forEach(p=>{e('');L.push(p.code)});
  e('');e(HELPERS_BASE);
- if(used.chart)e(HELPER_CHART);if(used.ribbon)e(HELPER_RIBBON);if(used.sketch)e(HELPER_SKETCH);if(used.ellipse)e(HELPER_ELLIPSE);
+ if(used.chart)e(HELPER_CHART);if(used.ribbon)e(HELPER_RIBBON);if(used.tabs)e(HELPER_TABS);if(used.sketch)e(HELPER_SKETCH);if(used.ellipse)e(HELPER_ELLIPSE);
  lastIconsUsed=!!used.icons;if(used.icons){e('');e('// ---------- ícones SVG (pacotes do Iconógrafo/Desígnio e importados) ----------');for(const n of used.icons){const xi=xicon(n);e(`/// ${String(xi?.nome||n).replace(/\n/g,' ')}`);e(`const ${iconConst(n)}: &[u8] = ${rawStr(xi?(xi.codigo||xi.svg):'<svg xmlns="http://www.w3.org/2000/svg"/>')};`)}}
  return L.join('\n')}
 
@@ -1548,7 +1670,7 @@ function genForm(f,used){
  const radioGroups=new Map();
  const out=[];const E=(i,s)=>out.push('    '.repeat(i)+s);
  const cmt=(i,label,text)=>{if(!text)return;String(text).split('\n').forEach((l,k)=>E(i,`// ${k?'  ':label}${l}`))};
- const rtx=(c,text)=>{const p=c.p;let s=`egui::RichText::new(${rs(text)})`;const fs=inheritedSize(c,f);if(fs&&fs!==T.fs)s+=`.size(${fl(fs)})`;if(p.bold)s+='.strong()';if(p.italic)s+='.italics()';if(p.fontMono)s+='.monospace()';if(p.underline)s+='.underline()';if(p.strike)s+='.strikethrough()';const fc=col32(p.foreColor);if(fc)s+=`.color(${fc})`;return s};
+ const rtx=(c,text)=>{const p=effP(c,f);let s=`egui::RichText::new(${rs(text)})`;const fs=inheritedSize(c,f);if(fs&&fs!==T.fs)s+=`.size(${fl(fs)})`;if(p.bold)s+='.strong()';if(p.italic)s+='.italics()';if(p.fontMono)s+='.monospace()';if(p.underline)s+='.underline()';if(p.strike)s+='.strikethrough()';const fc=col32(p.foreColor);if(fc)s+=`.color(${fc})`;return s};
  const DP={MenuStrip:0,ToolStrip:1,StatusStrip:1};
  function children(key,cv,ind){
   const list=(kids.get(key)||[]).filter(c=>!C[c.type].annot);
@@ -1588,10 +1710,15 @@ function genForm(f,used){
   if(p.visible===false){E(ind,'// Visible = false: não desenhado.');return}
   let i=ind;if(p.enabled===false){E(i,'ui.add_enabled_ui(false, |ui| {');i++}
   const bcol=col32(p.borderColor),bwv=(p.borderWidth!==undefined&&p.borderWidth!=='')?num(p.borderWidth):null,radv=(p.radius!==undefined&&p.radius!=='')?num(p.radius):null,opv=(p.opacity!==undefined&&p.opacity!=='')?Math.max(0,Math.min(100,num(p.opacity)))/100:null;
-  const styled=!!(bcol||bwv!==null||radv!==null||p.fontMono||(opv!==null&&opv<1));
+  const INP=new Set(['TextBox','ComboBox','NumericUpDown','DateTimePicker','MaskedTextBox','RichTextBox','ListBox','CheckedListBox','SearchBox','PasswordBox']);
+  const ibg=INP.has(c.type)?col32(p.backColor):null,ifg=col32(p.foreColor),ifs=(INP.has(c.type)||!['Label','Button','LinkLabel','CheckBox','RadioButton','ToggleSwitch','GroupBox','Expander','Avatar','Note','Arrow','Line','Shape'].includes(c.type))&&(p.fontSize||(INP.has(c.type)&&p.fontMono));
+  const styled=!!(bcol||bwv!==null||radv!==null||p.fontMono||(opv!==null&&opv<1)||ibg||ifg||ifs);
   if(styled){E(i,'ui.scope(|ui| {');i++;
    if(opv!==null&&opv<1)E(i,`ui.multiply_opacity(${fl(opv)});`);
-   if(p.fontMono)E(i,'ui.style_mut().override_text_style = Some(egui::TextStyle::Monospace);');
+   if(ifs)E(i,`ui.style_mut().override_font_id = Some(egui::FontId::new(${fl(num(p.fontSize)||13)}, egui::FontFamily::${p.fontMono?'Monospace':'Proportional'}));`);
+   else if(p.fontMono)E(i,'ui.style_mut().override_text_style = Some(egui::TextStyle::Monospace);');
+   if(ifg)E(i,`ui.visuals_mut().override_text_color = Some(${ifg});`);
+   if(ibg){E(i,'{');E(i+1,'let v = ui.visuals_mut();');E(i+1,`v.extreme_bg_color = ${ibg};`);E(i+1,'for w in [&mut v.widgets.inactive, &mut v.widgets.hovered] {');E(i+2,`w.bg_fill = ${ibg};`);E(i+2,`w.weak_bg_fill = ${ibg};`);E(i+1,'}');E(i,'}')}
    if(bcol||bwv!==null||radv!==null){E(i,'let v = ui.visuals_mut();');E(i,'for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active] {');
     if(bcol||bwv!==null)E(i+1,`w.bg_stroke = egui::Stroke::new(${fl(bwv??1)}, ${bcol||'w.bg_stroke.color'});`);
     if(radv!==null)E(i+1,`w.corner_radius = egui::CornerRadius::same(${Math.round(radv)});`);
@@ -1600,6 +1727,8 @@ function genForm(f,used){
   const clicked=(expr)=>{if(p.notes||c.type==='Button'||c.type==='LinkLabel'){E(i,`if ${expr}${tip}.clicked() {`);E(i+1,`// TODO: ${(p.notes||'ação de '+c.name).split('\n')[0]}`);E(i,'}')}else E(i,`${expr}${tip};`)};
   const lay=(al,mid)=>al==='Centro'?'egui::Layout::centered_and_justified(egui::Direction::TopDown)':al==='Direita'?(mid?'egui::Layout::right_to_left(egui::Align::Center)':'egui::Layout::top_down(egui::Align::Max)'):(mid?'egui::Layout::left_to_right(egui::Align::Center)':'egui::Layout::top_down(egui::Align::Min)');
   const bg=col32(p.backColor);
+  const BGP=new Set(['LinkLabel','CheckBox','RadioButton','ToggleSwitch','MonthCalendar','TrackBar','ProgressBar','ScrollBar','Icon','Expander','GroupBox','SplitContainer','MenuStrip','ToolStrip','Ribbon','StatusStrip','ContextMenu','DataGridView','ListView','TreeView','Chart','WebBrowser','Canvas']);
+  if(bg&&BGP.has(c.type))E(i,`ui.painter().rect_filled(${r}, ${fl(radv??0)}, ${bg}); // BackColor`);
   const group=(inner)=>{E(i,`at(ui, ${r}, |ui| {`);E(i+1,`egui::Frame::group(ui.style()).show(ui, |ui| {`);E(i+2,`ui.set_min_size(${r}.size() - egui::vec2(14.0, 14.0));`);E(i+2,`ui.set_max_size(${r}.size() - egui::vec2(14.0, 14.0));`);inner(i+2);E(i+1,'});');E(i,'});')};
   const items=()=>flatItems(p.items);
   switch(c.type){
@@ -1610,9 +1739,9 @@ function genForm(f,used){
   case 'TextBox':{const fv=field(c.name,'String',`${rs(p.text||'')}.to_owned()`);let t=`egui::TextEdit::${p.multiline?'multiline':'singleline'}(&mut ${fv})`;if(p.placeholder)t+=`.hint_text(${rs(p.placeholder)})`;if(p.align==='Centro'||p.align==='Direita')t+=`.horizontal_align(egui::Align::${p.align==='Centro'?'Center':'Max'})`;if(p.password)t+='.password(true)';if(p.readOnly)t+='.interactive(false)';if(p.multiline)t+=`.desired_rows(${Math.max(1,Math.floor((c.h-8)/(FONT.s*1.4)))})`;
    if(p.icon)E(i,`// Ícone "${p.icon}" à esquerda: egui não tem; use hint_text ou um Label ao lado.`);if(p.multiline&&p.scroll){E(i,`at(ui, ${r}, |ui| egui::ScrollArea::vertical().id_salt(${rs(id)}).show(ui, |ui| ui.add_sized(${r}.size() - egui::vec2(12.0, 0.0), ${t})));`)}else E(i,`ui.put(${r}, ${t})${tip};`);break}
   case 'CheckBox':case 'ToggleSwitch':{const fv=field(c.name,'bool',String(!!p.checked));if(c.type==='ToggleSwitch')E(i,'// ToggleSwitch: egui não tem interruptor nativo; veja o exemplo "toggle_switch" da egui demo.');
-   const ex=`at(ui, ${r}, |ui| ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| ui.checkbox(&mut ${fv}, ${rtx(c,stripAmp(p.text))})).inner)`;if(p.notes){E(i,`if ${ex}${tip}.changed() {`);E(i+1,`// TODO: ${p.notes.split('\n')[0]}`);E(i,'}')}else E(i,`${ex}${tip};`);break}
+   const ex=`at(ui, ${r}, |ui| ui.with_layout(${p.align==='Centro'?'egui::Layout::top_down(egui::Align::Center)':lay(p.align||'Esquerda',true)}, |ui| ui.checkbox(&mut ${fv}, ${rtx(c,stripAmp(p.text))})).inner)`;if(p.notes){E(i,`if ${ex}${tip}.changed() {`);E(i+1,`// TODO: ${p.notes.split('\n')[0]}`);E(i,'}')}else E(i,`${ex}${tip};`);break}
   case 'RadioButton':{const k=pkey(c);if(!radioGroups.has(k)){const group=(kids.get(k)||[]).filter(o=>o.type==='RadioButton');const ini=Math.max(0,group.findIndex(o=>o.p.checked));radioGroups.set(k,{fv:field('opcao_'+(k==='root'?'grupo':snake(f.controls.find(o=>o.id===k.split(':')[0])?.name||'grupo')),'usize',String(ini)),group})}
-   const g=radioGroups.get(k);const idx=g.group.indexOf(c);E(i,`at(ui, ${r}, |ui| ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| ui.radio_value(&mut ${g.fv}, ${idx}, ${rtx(c,stripAmp(p.text))})))${tip?'.inner'+tip:''};`);break}
+   const g=radioGroups.get(k);const idx=g.group.indexOf(c);E(i,`at(ui, ${r}, |ui| ui.with_layout(${p.align==='Centro'?'egui::Layout::top_down(egui::Align::Center)':lay(p.align||'Esquerda',true)}, |ui| ui.radio_value(&mut ${g.fv}, ${idx}, ${rtx(c,stripAmp(p.text))})))${tip?'.inner'+tip:''};`);break}
   case 'ComboBox':{const its=items();let ini=its.findIndex(o=>o.text===p.text);if(ini<0)ini=its.findIndex(o=>o.sel);const fv=field(c.name,'Option<usize>',ini<0?'None':`Some(${ini})`);
    E(i,`at(ui, ${r}, |ui| {`);E(i+1,`let itens = [${its.map(o=>rs(o.text)).join(', ')}];`);E(i+1,`egui::ComboBox::from_id_salt(${rs(id)})`);E(i+2,`.width(${r}.width() - 8.0)`);E(i+2,`.selected_text(${fv}.and_then(|k| itens.get(k).copied()).unwrap_or(${rs(p.text||'')}))`);
    E(i+2,'.show_ui(ui, |ui| {');E(i+3,`for (k, item) in itens.iter().enumerate() {`);E(i+4,`ui.selectable_value(&mut ${fv}, Some(k), *item);`);E(i+3,'}');E(i+2,'});');E(i,'});');break}
@@ -1624,11 +1753,11 @@ function genForm(f,used){
    group(j=>{E(j,`ui.vertical_centered(|ui| ui.strong(${rs(MESES[m]+' '+y)}));`);E(j,`egui::Grid::new(${rs(id)}).num_columns(7).min_col_width(((${r}.width() - 40.0) / 7.0).max(16.0)).show(ui, |ui| {`);E(j+1,'for d in ["D", "S", "T", "Q", "Q", "S", "S"] { ui.weak(d); }');E(j+1,'ui.end_row();');
     E(j+1,`for _ in 0..${first} { ui.label(""); }`);E(j+1,`for d in 1..=${days}u32 {`);E(j+2,`ui.selectable_value(&mut ${fv}, d, d.to_string());`);E(j+2,`if (${first} + d) % 7 == 0 { ui.end_row(); }`);E(j+1,'}');E(j,'});')});break}
   case 'TrackBar':{const fv=field(c.name,'f64',fl(p.value));E(i,`ui.put(${r}, egui::Slider::new(&mut ${fv}, ${fl(p.min)}..=${fl(p.max)}).show_value(false))${tip};`);break}
-  case 'ProgressBar':{const fv=field(c.name,'f32',fl(clamp(num(p.value),0,100)/100));E(i,`ui.put(${r}, egui::ProgressBar::new(${fv})${p.showText?'.show_percentage()':''});`);break}
+  case 'ProgressBar':{const fv=field(c.name,'f32',fl(clamp(num(p.value),0,100)/100));E(i,`ui.put(${r}, egui::ProgressBar::new(${fv})${p.showText?'.show_percentage()':''}${col32(p.foreColor)?'.fill('+col32(p.foreColor)+')':''});`);break}
   case 'ScrollBar':E(i,'// ScrollBar avulsa: em egui use egui::ScrollArea no conteúdo que deve rolar.');E(i,`ui.painter().rect_filled(${r}, 2.0, ui.visuals().faint_bg_color);`);break;
   case 'PictureBox':E(i,'// Imagem: adicione egui_extras (feature "all_loaders"), chame egui_extras::install_image_loaders(&cc.egui_ctx)');E(i,'// e troque por: ui.put(r, egui::Image::new("file://caminho.png").fit_to_exact_size(r.size()));');
    E(i,`ui.painter().rect_filled(${r}, ${fl(num(p.radius))}, ${bg||'ui.visuals().faint_bg_color'});`);E(i,`ui.painter().rect_stroke(${r}, ${fl(num(p.radius))}, stroke(ui), egui::StrokeKind::Inside);`);E(i,`ui.painter().text(${r}.center(), egui::Align2::CENTER_CENTER, ${rs(emo('image',p.text||''))}, egui::FontId::proportional(14.0), ui.visuals().weak_text_color());`);break;
-  case 'Avatar':{const ini=String(p.text||'').split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join('').toUpperCase();E(i,`ui.painter().circle_filled(${r}.center(), ${r}.width().min(${r}.height()) / 2.0, ${bg||'ui.visuals().selection.bg_fill'});`);E(i,`ui.painter().text(${r}.center(), egui::Align2::CENTER_CENTER, ${rs(ini)}, egui::FontId::proportional(${fl(Math.max(9,Math.min(c.w,c.h)*.38))}), ${col32(p.foreColor)||'egui::Color32::WHITE'});`);break}
+  case 'Avatar':{const ini=String(p.text||'').split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join('').toUpperCase();E(i,`ui.painter().circle_filled(${r}.center(), ${r}.width().min(${r}.height()) / 2.0, ${bg||'ui.visuals().selection.bg_fill'});`);E(i,`ui.painter().text(${r}.center(), egui::Align2::CENTER_CENTER, ${rs(ini)}, egui::FontId::proportional(${fl(num(p.fontSize)||Math.max(9,Math.min(c.w,c.h)*.38))}), ${col32(p.foreColor)||'egui::Color32::WHITE'});`);break}
   case 'Icon':if(xicon(p.icon)){E(i,`ui.put(${r}, ${iconImg(p.icon,used)}.fit_to_exact_size(${r}.size()));`);break}E(i,`ui.put(${r}, egui::Label::new(egui::RichText::new(${rs(EMO[p.icon]||'⭐')}).size(${fl(Math.min(c.w,c.h)*.85)})${col32(p.foreColor)?`.color(${col32(p.foreColor)})`:''}));`);break;
   case 'Panel':{const rad=fl(num(p.radius));if(p.shadow)E(i,`ui.painter().rect_filled(${r}.translate(egui::vec2(0.0, 2.0)), ${rad}, egui::Color32::from_black_alpha(28));`);
    if(bg||p.shadow)E(i,`ui.painter().rect_filled(${r}, ${rad}, ${bg||'ui.visuals().extreme_bg_color'});`);if(p.border!=='Nenhuma')E(i,`ui.painter().rect_stroke(${r}, ${rad}, stroke(ui), egui::StrokeKind::Inside);`);
@@ -1636,32 +1765,26 @@ function genForm(f,used){
   case 'Expander':{const fv=expField(c);const hd=uniq(rnames,'cab_'+id);E(i,`// Seção recolhível: clique no cabeçalho abre/fecha (${fv}).`);
    E(i,`let ${hd} = egui::Rect::from_min_size(${r}.min, egui::vec2(${r}.width(), ${fl(EXP_H)}));`);
    E(i,`let ${hd}_resp = ui.interact(${hd}, ui.id().with(${rs(id+'_cabecalho')}), egui::Sense::click());`);
-   E(i,`if ${hd}_resp.clicked() {`);E(i+1,`${fv} = !${fv};`);E(i,'}');
+   const sib=expSiblings(c).map(expField);E(i,`if ${hd}_resp.clicked() {`);E(i+1,`${fv} = !${fv};`);if(sib.length){E(i+1,`if ${fv} {`);E(i+2,'// sanfona: abrir esta seção fecha as outras do grupo');sib.forEach(o=>E(i+2,`${o} = false;`));E(i+1,'}')}E(i,'}');
    E(i,`ui.painter().rect_filled(${hd}, 0.0, if ${hd}_resp.hovered() { ui.visuals().widgets.hovered.weak_bg_fill } else { ui.visuals().faint_bg_color });`);
    if(p.border!==false)E(i,`ui.painter().rect_stroke(if ${fv} { ${r} } else { ${hd} }, 2.0, stroke(ui), egui::StrokeKind::Inside);`);
    E(i,`let ${hd}_icone = ui.interact(egui::Rect::from_min_size(${hd}.min, egui::vec2(24.0, ${fl(EXP_H)})), ui.id().with(${rs(id+'_icone')}), egui::Sense::hover());`);
    E(i,`egui::collapsing_header::paint_default_icon(ui, if ${fv} { 1.0 } else { 0.0 }, &${hd}_icone);`);
-   E(i,`ui.painter().text(${hd}.left_center() + egui::vec2(24.0, 0.0), egui::Align2::LEFT_CENTER, ${rs(stripAmp(p.text||''))}, egui::TextStyle::Button.resolve(ui.style()), ui.visuals().strong_text_color());`);
+   {const a=p.titleAlign;E(i,`ui.painter().text(${a==='Centro'?`${hd}.center()`:a==='Direita'?`${hd}.right_center() - egui::vec2(8.0, 0.0)`:`${hd}.left_center() + egui::vec2(24.0, 0.0)`}, egui::Align2::${a==='Centro'?'CENTER_CENTER':a==='Direita'?'RIGHT_CENTER':'LEFT_CENTER'}, ${rs(stripAmp(p.text||''))}, egui::TextStyle::Button.resolve(ui.style()), ${col32(p.foreColor)||'ui.visuals().strong_text_color()'});`)}
    const cv=uniq(rnames,'c_'+id);E(i,`if ${fv} {`);E(i+1,`let ${cv} = egui::Rect::from_min_max(${r}.min + egui::vec2(4.0, ${fl(EXP_H+2)}), ${r}.max - egui::vec2(4.0, 4.0));`);if(kids.has(c.id+':0')){E(i+1,`clip(ui, ${cv}, |ui| {`);children(c.id+':0',cv,i+2);E(i+1,'});')}E(i,'}');break}
   case 'GroupBox':{const t=stripAmp(p.text||'');E(i,`ui.painter().rect_stroke(${r}.with_min_y(${r}.min.y + 8.0), 4.0, stroke(ui), egui::StrokeKind::Inside);`);
-   if(t)E(i,`ui.put(egui::Rect::from_min_size(${r}.min + egui::vec2(8.0, 0.0), egui::vec2(${fl(tw(t,FONT)+12)}, 16.0)), egui::Label::new(${rtx(c,t)}.background_color(ui.visuals().panel_fill)));`);
+   if(t){const W=tw(t,FONT)+12,ta=p.titleAlign||'Esquerda';const mx=ta==='Centro'?`egui::pos2(${r}.center().x - ${fl(W/2)}, ${r}.min.y)`:ta==='Direita'?`egui::pos2(${r}.max.x - ${fl(W+8)}, ${r}.min.y)`:`${r}.min + egui::vec2(8.0, 0.0)`;E(i,`ui.put(egui::Rect::from_min_size(${mx}, egui::vec2(${fl(W)}, 16.0)), egui::Label::new(${rtx(c,t)}.background_color(ui.visuals().panel_fill)));`)}
    const cv=uniq(rnames,'c_'+id);E(i,`let ${cv} = egui::Rect::from_min_max(${r}.min + egui::vec2(6.0, 20.0), ${r}.max - egui::vec2(6.0, 6.0));`);if(kids.has(c.id+':0')){E(i,`clip(ui, ${cv}, |ui| {`);children(c.id+':0',cv,i+1);E(i,'});')}break}
-  case 'TabControl':{const g=tabGeom(c),tabs=g.tabs;const fv=field(c.name+'_aba','usize',String(clamp(num(p.selectedTab),0,Math.max(0,tabs.length-1))));
-   const tabW=(t,k,j,size)=>{const img=t.icon&&xicon(t.icon)?`${iconImg(t.icon,used)}.fit_to_exact_size(egui::vec2(16.0, 16.0))`:'';const txt=g.only&&t.icon?'':t.text;
-    let w;if(img)w=txt?`egui::Button::image_and_text(${img}, ${rs(txt)}).selected(${fv} == ${k})`:`egui::Button::image(${img}).selected(${fv} == ${k})`;
-    else w=`egui::SelectableLabel::new(${fv} == ${k}, ${rs(g.only&&t.icon?(EMO[t.icon]||t.text):emo(t.icon,t.text))})`;
-    E(j,`if ui.${size?`add_sized(${size}, ${w})`:`add(${w})`}${g.only&&t.icon?`.on_hover_text(${rs(t.text)})`:''}.clicked() {`);E(j+1,`${fv} = ${k};`);E(j,'}')};
-   let cv=uniq(rnames,'c_'+id);
-   if(!g.side){E(i,`at(ui, egui::Rect::from_min_size(${r}.min, egui::vec2(${r}.width(), 26.0)), |ui| ui.horizontal(|ui| {`);tabs.forEach((t,k)=>tabW(t,k,i+1));E(i,'}));');
-    E(i,`ui.painter().rect_stroke(egui::Rect::from_min_max(${r}.min + egui::vec2(0.0, 26.0), ${r}.max), 2.0, stroke(ui), egui::StrokeKind::Inside);`);
-    E(i,`let ${cv} = egui::Rect::from_min_max(${r}.min + egui::vec2(3.0, 29.0), ${r}.max - egui::vec2(3.0, 3.0));`)}
-   else{const left=g.pos==='Esquerda',sw=fl(g.sw);const col=uniq(rnames,'abas_'+id),pg=uniq(rnames,'pag_'+id);
-    E(i,`// abas verticais ${left?'à esquerda':'à direita'}`);
-    E(i,left?`let (${col}, ${pg}) = ${r}.split_left_right_at_x(${r}.left() + ${sw});`:`let (${pg}, ${col}) = ${r}.split_left_right_at_x(${r}.right() - ${sw});`);
-    E(i,`ui.painter().rect_filled(${col}, 0.0, ui.visuals().faint_bg_color);`);
-    E(i,`at(ui, ${col}.shrink(2.0), |ui| ui.vertical(|ui| {`);E(i+1,'ui.spacing_mut().item_spacing.y = 2.0;');tabs.forEach((t,k)=>tabW(t,k,i+1,`egui::vec2(${fl(g.sw-4)}, 30.0)`));E(i,'}));');
-    E(i,`ui.painter().rect_stroke(${pg}, 2.0, stroke(ui), egui::StrokeKind::Inside);`);
-    E(i,`let ${cv} = ${pg}.shrink(3.0);`)}
+  case 'TabControl':{used.tabs=true;const g=tabGeom(c),tabs=g.tabs;const fv=field(c.name+'_aba','usize',String(clamp(num(p.selectedTab),0,Math.max(0,tabs.length-1))));
+   const cv=uniq(rnames,'c_'+id);const enm=(k,v)=>`${k}::${v}`;
+   const LADO={Topo:'Topo',Embaixo:'Embaixo',Esquerda:'Esquerda',Direita:'Direita'},EST={'Padrão':'Padrao',Pasta:'Pasta','Pílulas':'Pilulas',Sublinhado:'Sublinhado'},AL={'Início':'Inicio',Centro:'Centro',Fim:'Fim',Preencher:'Preencher'};
+   const oc=v=>{const k=col32(v);return k?`Some(${k})`:'None'};
+   E(i,`// abas: ${g.pos.toLowerCase()}, estilo ${g.style}, alinhamento ${g.align}`);
+   E(i,`let ${cv} = abas(ui, ${r}, ${rs(id)}, &Abas {`);
+   E(i+1,`lado: ${enm('LadoAbas',LADO[g.pos])}, estilo: ${enm('EstiloAbas',EST[g.style])}, alinhar: ${enm('AlinharAbas',AL[g.align])},`);
+   E(i+1,`faixa: ${fl(g.S)}, tamanhos: &[${g.sizes.map(fl).join(', ')}], so_icones: ${g.only},`);
+   E(i+1,`cor_faixa: ${oc(p.tabBack)}, cor_ativa: ${oc(p.activeColor)}, texto_ativo: ${oc(p.activeFore)}, cor_pagina: ${oc(p.backColor)},`);
+   E(i,'}, &[');tabs.forEach(t=>{const img=t.icon&&xicon(t.icon)?`Some(${iconImg(t.icon,used)})`:'None';E(i+1,`Aba { texto: ${rs(img==='None'?emo(t.icon,t.text):t.text)}, icone: ${img} },`)});E(i,`], &mut ${fv});`);
    const withKids=tabs.map((t,k)=>k).filter(k=>kids.has(c.id+':'+k));if(withKids.length){const tv=uniq(rnames,'aba_'+id);E(i,`let ${tv} = ${fv};`);E(i,`match ${tv} {`);withKids.forEach(k=>{E(i+1,`${k} => {`);E(i+2,`// Aba "${tabs[k].text}"`);E(i+2,`clip(ui, ${cv}, |ui| {`);children(c.id+':'+k,cv,i+3);E(i+2,'});');E(i+1,'}')});E(i+1,'_ => {}');E(i,'}')}break}
   case 'SplitContainer':{const d=fl(num(p.split,100)),v=p.orientation!=='Horizontal';const c1=uniq(rnames,'c_'+id+'_1'),c2=uniq(rnames,'c_'+id+'_2');
    if(v){E(i,`let ${c1} = egui::Rect::from_min_size(${r}.min, egui::vec2(${d}, ${r}.height()));`);E(i,`let ${c2} = egui::Rect::from_min_max(egui::pos2(${r}.min.x + ${d} + 5.0, ${r}.min.y), ${r}.max);`)}
@@ -1796,6 +1919,177 @@ fn clip<R>(ui: &mut egui::Ui, r: egui::Rect, add: impl FnOnce(&mut egui::Ui) -> 
 fn stroke(ui: &egui::Ui) -> egui::Stroke {
     ui.visuals().widgets.noninteractive.bg_stroke
 }`;
+const HELPER_TABS=`
+// ---------- abas (posição, estilo e alinhamento escolhidos no designer) ----------
+#[derive(Clone, Copy, PartialEq)]
+enum LadoAbas { Topo, Embaixo, Esquerda, Direita }
+#[derive(Clone, Copy, PartialEq)]
+enum EstiloAbas { Padrao, Pasta, Pilulas, Sublinhado }
+#[derive(Clone, Copy, PartialEq)]
+enum AlinharAbas { Inicio, Centro, Fim, Preencher }
+struct Aba<'a> { texto: &'a str, icone: Option<egui::Image<'a>> }
+struct Abas<'a> {
+    lado: LadoAbas, estilo: EstiloAbas, alinhar: AlinharAbas,
+    /// espessura da faixa de abas e tamanho de cada aba ao longo dela
+    faixa: f32, tamanhos: &'a [f32], so_icones: bool,
+    cor_faixa: Option<egui::Color32>, cor_ativa: Option<egui::Color32>,
+    texto_ativo: Option<egui::Color32>, cor_pagina: Option<egui::Color32>,
+}
+
+/// Desenha as abas em \`r\`, troca \`sel\` ao clicar e devolve a área da página.
+/// Coordenadas: u = distância a partir da borda das abas, v = posição ao longo dela.
+fn abas(ui: &mut egui::Ui, r: egui::Rect, id: &str, a: &Abas, itens: &[Aba], sel: &mut usize) -> egui::Rect {
+    let lateral = matches!(a.lado, LadoAbas::Esquerda | LadoAbas::Direita);
+    let (uu, vv) = if lateral { (r.width(), r.height()) } else { (r.height(), r.width()) };
+    let s = a.faixa;
+    let ponto = |u: f32, v: f32| -> egui::Pos2 {
+        match a.lado {
+            LadoAbas::Topo => egui::pos2(r.left() + v, r.top() + u),
+            LadoAbas::Embaixo => egui::pos2(r.left() + v, r.bottom() - u),
+            LadoAbas::Esquerda => egui::pos2(r.left() + u, r.top() + v),
+            LadoAbas::Direita => egui::pos2(r.right() - u, r.top() + v),
+        }
+    };
+    let caixa = |u0: f32, v0: f32, u1: f32, v1: f32| egui::Rect::from_two_pos(ponto(u0, v0), ponto(u1, v1));
+    let (espaco, margem) = match a.estilo {
+        EstiloAbas::Pilulas => (4.0, 2.0),
+        EstiloAbas::Pasta => (2.0, 10.0),
+        _ => (if lateral { 2.0 } else { 0.0 }, 2.0),
+    };
+    let n = itens.len();
+    let mut tam: Vec<f32> = a.tamanhos.to_vec();
+    tam.resize(n, 30.0);
+    if a.alinhar == AlinharAbas::Preencher && n > 0 {
+        let t = ((vv - 2.0 * margem - espaco * (n as f32 - 1.0)) / n as f32).max(8.0);
+        tam = vec![t; n];
+    }
+    let total: f32 = tam.iter().sum::<f32>() + espaco * n.saturating_sub(1) as f32;
+    let mut v = match a.alinhar {
+        AlinharAbas::Centro => (vv - total) / 2.0,
+        AlinharAbas::Fim => vv - margem - total,
+        _ => margem,
+    };
+    let mut faixas = Vec::with_capacity(n);
+    for t in &tam {
+        faixas.push((v, v + t));
+        v += t + espaco;
+    }
+    if n > 0 && *sel >= n {
+        *sel = n - 1;
+    }
+    let vis = ui.visuals().clone();
+    let borda = vis.widgets.noninteractive.bg_stroke;
+    let destaque = a.cor_ativa.unwrap_or(vis.selection.bg_fill);
+    let p = ui.painter().clone();
+    let pagina = caixa(s - 1.0, 0.0, uu, vv);
+    let raio = 3.0;
+    if let (Some(cor), false) = (a.cor_faixa, a.estilo == EstiloAbas::Pasta) {
+        p.rect_filled(caixa(0.0, 0.0, s, vv), 0.0, cor);
+    }
+    match a.estilo {
+        EstiloAbas::Pasta => {
+            let faixa_cor = a.cor_faixa.unwrap_or(vis.faint_bg_color);
+            let pag = a.cor_pagina.unwrap_or(vis.extreme_bg_color);
+            p.rect_filled(caixa(0.0, 0.0, s, vv), 0.0, faixa_cor);
+            let (r0, sm) = (4.0_f32, s - 1.0);
+            let arco = |pts: &mut Vec<egui::Pos2>, cu: f32, cv: f32, rad: f32, a0: f32, a1: f32| {
+                for k in 0..=6 {
+                    let t = (a0 + (a1 - a0) * k as f32 / 6.0).to_radians();
+                    pts.push(ponto(cu + rad * t.cos(), cv + rad * t.sin()));
+                }
+            };
+            let mut pts = Vec::new();
+            arco(&mut pts, sm + r0, r0, r0, 180.0, 270.0);
+            arco(&mut pts, uu - r0, r0, r0, 270.0, 360.0);
+            arco(&mut pts, uu - r0, vv - r0, r0, 0.0, 90.0);
+            arco(&mut pts, sm + r0, vv - r0, r0, 90.0, 180.0);
+            p.rect_filled(pagina, r0, pag);
+            if let Some(&(v0, v1)) = faixas.get(*sel) {
+                let a0 = 2.0;
+                let r2 = (r0 + 2.0).min((v1 - v0) / 2.0).min((sm - a0) / 2.0).max(0.0);
+                let ff = 5.0_f32.min(v0 - r0).min(vv - r0 - v1).max(0.0);
+                p.rect_filled(caixa(a0, v0, sm + 1.0, v1), r2, pag);
+                p.rect_filled(caixa(sm - r2 - 1.0, v0, sm + 1.0, v1), 0.0, pag);
+                if ff > 0.0 {
+                    p.rect_filled(caixa(sm - ff, v0 - ff, sm + 1.0, v0), 0.0, pag);
+                    p.circle_filled(ponto(sm - ff, v0 - ff), ff, faixa_cor);
+                    p.rect_filled(caixa(sm - ff, v1, sm + 1.0, v1 + ff), 0.0, pag);
+                    p.circle_filled(ponto(sm - ff, v1 + ff), ff, faixa_cor);
+                }
+                arco(&mut pts, sm - ff, v1 + ff, ff, 0.0, -90.0);
+                arco(&mut pts, a0 + r2, v1 - r2, r2, 90.0, 180.0);
+                arco(&mut pts, a0 + r2, v0 + r2, r2, 180.0, 270.0);
+                arco(&mut pts, sm - ff, v0 - ff, ff, 90.0, 0.0);
+            }
+            p.add(egui::Shape::closed_line(pts, borda));
+        }
+        EstiloAbas::Pilulas => {
+            if let Some(cor) = a.cor_pagina { p.rect_filled(pagina, raio, cor); }
+            p.rect_stroke(pagina, raio, borda, egui::StrokeKind::Inside);
+            if let Some(&(v0, v1)) = faixas.get(*sel) {
+                let q = caixa(3.0, v0, s - 3.0, v1);
+                let rr = if lateral { 7.0 } else { q.height() / 2.0 };
+                p.rect_filled(q, rr, destaque);
+            }
+        }
+        EstiloAbas::Sublinhado => {
+            if let Some(cor) = a.cor_pagina { p.rect_filled(pagina, 0.0, cor); }
+            p.line_segment([ponto(s - 1.0, 0.0), ponto(s - 1.0, vv)], borda);
+            if let Some(&(v0, v1)) = faixas.get(*sel) {
+                p.rect_filled(caixa(s - 3.0, v0, s, v1), 0.0, destaque);
+            }
+        }
+        EstiloAbas::Padrao => {
+            let pag = a.cor_pagina.unwrap_or(vis.extreme_bg_color);
+            p.rect(pagina, raio, pag, borda, egui::StrokeKind::Inside);
+            for (k, &(v0, v1)) in faixas.iter().enumerate() {
+                if k != *sel {
+                    p.rect(caixa(4.0, v0, s, v1), raio, vis.faint_bg_color, borda, egui::StrokeKind::Inside);
+                }
+            }
+            if let Some(&(v0, v1)) = faixas.get(*sel) {
+                p.rect(caixa(1.0, v0, s + 1.0, v1), raio, pag, borda, egui::StrokeKind::Inside);
+                p.rect_filled(caixa(s - 2.0, v0 + 1.0, s + 2.0, v1 - 1.0), 0.0, pag);
+                p.rect_filled(caixa(1.0, v0 + 1.0, 3.0, v1 - 1.0), 0.0, destaque);
+            }
+        }
+    }
+    let fonte = egui::TextStyle::Button.resolve(ui.style());
+    for (k, (item, &(v0, v1))) in itens.iter().zip(faixas.iter()).enumerate() {
+        let area = caixa(0.0, v0, s, v1);
+        let resp = ui.interact(area, ui.id().with((id, k)), egui::Sense::click());
+        let ativa = k == *sel;
+        if resp.hovered() && !ativa {
+            p.rect_filled(caixa(3.0, v0, s - 3.0, v1), raio, vis.widgets.hovered.weak_bg_fill);
+        }
+        let cor = if ativa {
+            a.texto_ativo.unwrap_or(if a.estilo == EstiloAbas::Pilulas { vis.selection.stroke.color } else { vis.strong_text_color() })
+        } else {
+            vis.weak_text_color()
+        };
+        let so_icone = a.so_icones && item.icone.is_some();
+        let largura = if so_icone { 16.0 } else {
+            p.layout_no_wrap(item.texto.to_owned(), fonte.clone(), cor).size().x + if item.icone.is_some() { 21.0 } else { 0.0 }
+        };
+        let meio = area.center();
+        let mut x = if so_icone { meio.x - 8.0 } else if lateral {
+            area.left() + if a.estilo == EstiloAbas::Pasta { 14.0 } else { 10.0 }
+        } else { meio.x - largura / 2.0 };
+        if let Some(img) = &item.icone {
+            img.clone().paint_at(ui, egui::Rect::from_min_size(egui::pos2(x, meio.y - 8.0), egui::vec2(16.0, 16.0)));
+            x += 21.0;
+        }
+        if !so_icone {
+            p.text(egui::pos2(x, meio.y), egui::Align2::LEFT_CENTER, item.texto, fonte.clone(), cor);
+        }
+        let resp = if so_icone { resp.on_hover_text(item.texto) } else { resp };
+        if resp.clicked() {
+            *sel = k;
+        }
+    }
+    caixa(s + 2.0, 3.0, uu - 3.0, vv - 3.0)
+}
+`;
 const HELPER_RIBBON=`
 /// Botão da faixa de opções (estilo Office). Grande: ícone em cima e texto embaixo;
 /// pequeno: ícone à esquerda. \`ativo\` desenha o botão pressionado.
@@ -1982,7 +2276,7 @@ function genHTML(forms,o={}){const mode=o.mode==='fixo'?'fixo':'resp',frame=o.fr
   const dec=[p.underline?'underline':'',p.strike?'line-through':''].filter(Boolean).join(' ');if(dec)st.push('text-decoration:'+dec);
   if(p.fontMono)st.push('font-family:var(--bs-font-monospace)');
   if(p.borderColor||(p.borderWidth!==undefined&&p.borderWidth!==''))st.push(`border:${num(p.borderWidth,1)}px solid ${p.borderColor||'var(--bs-border-color)'}`);
-  if(p.radius!==undefined&&p.radius!==''&&c.type!=='PictureBox'&&c.type!=='Panel')st.push(`border-radius:${num(p.radius)}px`);
+  if(p.radius!==undefined&&p.radius!==''&&c.type!=='PictureBox'&&c.type!=='Panel')st.push(`border-radius:${Math.max(0,num(p.radius))}px`);
   if(p.opacity!==undefined&&p.opacity!=='')st.push('opacity:'+clamp(num(p.opacity),0,100)/100);return st};
  const st=arr=>arr.length?` style="${A(arr.join(';'))}"`:'';
  /* ---------- uma tela ---------- */
@@ -2027,7 +2321,7 @@ function genHTML(forms,o={}){const mode=o.mode==='fixo'?'fixo':'resp',frame=o.fr
   /* tamanho do elemento: no fixo ocupa a caixa; no responsivo mantém a altura dos altos */
   const sz=(c,r,base=[])=>{const s=[...base];if(fixed){s.push('width:100%','height:100%')}else if(tall.has(c.type)||C[c.type].clients&&c.type!=='TableLayout')s.push((C[c.type].clients?'min-height:':'height:')+R1(r.h)+'px');return s};
   const attrs=(c,extra='')=>{const p=c.p;let a='';if(p.tooltip)a+=` title="${A(p.tooltip)}"`;return a+extra};
-  const dis=c=>c.p.enabled===false?' disabled':'';
+  let disUsed=false;const dis=c=>{if(c.p.enabled===false){disUsed=true;return ' disabled'}return ''};
   const note=c=>c.p.notes?`<!-- ${c.name}: ${String(c.p.notes).replace(/--/g,'—').replace(/\n/g,' ')} -->`:'';
   const alignCls=a=>a==='Centro'?' text-center':a==='Direita'?' text-end':'';
   function barHTML(items,o2={}){const one=it=>{const d=it.dis?' disabled':'',t=it.tip?` title="${A(it.tip)}"`:'';
@@ -2049,7 +2343,7 @@ function genHTML(forms,o={}){const mode=o.mode==='fixo'?'fixo':'resp',frame=o.fr
     return n.kids.length?it+`<li><ul class="list-unstyled ps-3">${menuItems(n.kids)}</ul></li>`:it}).join('')}
   function tree(list){return `<ul class="list-unstyled ps-3 mb-0">${list.map(n=>{const lab=`${svgIcon(n.icon)} <span class="${n.sel?'bg-primary-subtle rounded px-1':''}">${esc(n.text)}</span>`;
     return n.kids.length?`<li><details${n.collapsed?'':' open'}><summary>${lab}</summary>${tree(n.kids)}</details></li>`:`<li class="ps-3">${lab}</li>`}).join('')}</ul>`}
-  function comp(c,r){const p=c.p,d=C[c.type];const S0=styleOf(c);let h='';const SB=fixed?S0.concat(['height:100%','padding-top:0','padding-bottom:0']):S0;
+  function comp(c,r){const p=c.p,d=C[c.type];const S0=styleOf(c);let h='';disUsed=false;const SB=fixed?S0.concat(['height:100%','padding-top:0','padding-bottom:0']):S0;
    switch(c.type){
    case 'Button':h=`<button type="button" class="btn ${p.primary?'btn-primary':'btn-outline-secondary'}${p.pressed?' active':''} w-100${alignCls(p.align)}"${st(sz(c,r,S0))}${attrs(c)}${dis(c)}>${svgIcon(p.icon)}${p.icon&&p.text?' ':''}${esc(p.text)}</button>`;break;
    case 'Label':h=`<div class="${p.border?'border rounded px-2 py-1':''}${alignCls(p.align)}${fixed?' d-flex align-items-'+(p.valign==='Topo'?'start':p.valign==='Baixo'?'end':'center'):''}"${st(sz(c,r,S0))}${attrs(c)}>${fixed&&p.align?`<span class="w-100">${esc(p.text)}</span>`:esc(p.text)}</div>`;break;
@@ -2058,26 +2352,32 @@ function genHTML(forms,o={}){const mode=o.mode==='fixo'?'fixo':'resp',frame=o.fr
     const el=p.multiline?`<textarea class="${cl}"${st(sz(c,r,S0).concat(fixed?[]:[`height:${R1(r.h)}px`]))}${ph}${ro}${dis(c)}${attrs(c)}>${esc(p.text)}</textarea>`:`<input type="${p.password?'password':'text'}" class="${cl}" value="${A(p.text)}"${ph}${ro}${dis(c)}${attrs(c)}${st(sz(c,r,S0))}>`;
     h=p.icon&&!p.multiline?`<div class="input-group${fixed?' h-100':''}"><span class="input-group-text">${svgIcon(p.icon)}</span>${el}</div>`:el;break}
    case 'CheckBox':case 'RadioButton':case 'ToggleSwitch':{const id=nid('c'),tp=c.type==='RadioButton'?'radio':'checkbox';
-    h=`<div class="form-check${c.type==='ToggleSwitch'?' form-switch':''} mb-0"${st(S0)}${attrs(c)}><input class="form-check-input" type="${tp}" id="${id}"${tp==='radio'?` name="g-${A(c.parent||'raiz')}-${c.tab||0}"`:''}${c.type==='ToggleSwitch'?' role="switch"':''}${p.checked?' checked':''}${dis(c)}><label class="form-check-label" for="${id}">${esc(p.text)}</label></div>`;break}
+    h=`<div class="form-check${c.type==='ToggleSwitch'?' form-switch':''} mb-0"${st(S0)}${attrs(c)}><input class="form-check-input" type="${tp}" id="${id}"${tp==='radio'?` name="g-${A(c.parent||'raiz')}-${c.tab||0}"`:''}${c.type==='ToggleSwitch'?' role="switch"':''}${p.checked?' checked':''}${dis(c)}><label class="form-check-label" for="${id}">${esc(p.text)}</label></div>`;
+    if(p.align==='Centro'||p.align==='Direita')h=`<div class="d-flex justify-content-${p.align==='Centro'?'center':'end'}${fixed?' h-100 align-items-center':''}">${h}</div>`;break}
    case 'ComboBox':{const its=lines(p.items);h=`<select class="form-select${alignCls(p.align)}"${st(sz(c,r,S0))}${attrs(c)}${dis(c)}>${its.includes(p.text)?'':`<option selected disabled>${esc(p.text)}</option>`}${its.map(t=>`<option${t===p.text?' selected':''}>${esc(t)}</option>`).join('')}</select>`;break}
    case 'ListBox':h=`<div class="list-group overflow-auto"${st(sz(c,r,S0))}${attrs(c)}>${lines(p.items).map(t=>{const sel=t.startsWith('*');return `<button type="button" class="list-group-item list-group-item-action${sel?' active':''}"${dis(c)}>${esc(sel?t.slice(1):t)}</button>`}).join('')}</div>`;break;
    case 'CheckedListBox':h=`<div class="list-group overflow-auto"${st(sz(c,r,S0))}${attrs(c)}>${lines(p.items).map(t=>{const m=t.match(/^\[([xX ])\]\s*(.*)$/);const on=m&&m[1]!==' ';return `<label class="list-group-item"><input class="form-check-input me-2" type="checkbox"${on?' checked':''}${dis(c)}>${esc(m?m[2]:t)}</label>`}).join('')}</div>`;break;
    case 'NumericUpDown':h=`<input type="number" class="form-control${alignCls(p.align)}" value="${A(num(p.text))}"${st(sz(c,r,S0))}${attrs(c)}${dis(c)}>`;break;
-   case 'DateTimePicker':{const m=String(p.text||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);h=`<input type="date" class="form-control" value="${m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:''}"${st(sz(c,r,S0))}${attrs(c)}${dis(c)}>`;break}
+   case 'DateTimePicker':{const m=String(p.text||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);h=`<input type="date" class="form-control${alignCls(p.align)}" value="${m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:''}"${st(sz(c,r,S0))}${attrs(c)}${dis(c)}>`;break}
    case 'TrackBar':h=`<input type="range" class="form-range" min="${A(num(p.min,0))}" max="${A(num(p.max,100))}" value="${A(num(p.value))}"${st(S0)}${attrs(c)}${dis(c)}>`;break;
-   case 'ProgressBar':{const v=clamp(num(p.value),0,100);h=`<div class="progress${fixed?' h-100':''}" role="progressbar" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="100"${st(S0)}${attrs(c)}><div class="progress-bar" style="width:${v}%">${p.showText?v+'%':''}</div></div>`;break}
+   case 'ProgressBar':{const v=clamp(num(p.value),0,100);h=`<div class="progress${fixed?' h-100':''}" role="progressbar" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="100"${st(S0)}${attrs(c)}><div class="progress-bar" style="width:${v}%${p.foreColor?';background-color:'+A(p.foreColor):''}">${p.showText?v+'%':''}</div></div>`;break}
    case 'PictureBox':{const fit={Zoom:'contain',Stretch:'fill',Cover:'cover',Normal:'none'}[p.sizeMode||'Zoom'];const rad=num(p.radius);const S1=sz(c,r,S0.concat(rad?[`border-radius:${rad}px`]:[]));
     h=p.image?`<img src="${A(p.image)}" alt="${A(p.text||c.name)}" class="d-block w-100" style="${A(S1.concat(['object-fit:'+fit]).join(';'))}"${attrs(c)}>`:`<div class="bg-body-secondary text-body-secondary d-flex align-items-center justify-content-center rounded"${st(S1)}${attrs(c)}>${esc(p.text||'Imagem')}</div>`;break}
-   case 'Avatar':{const ini=String(p.text||'').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('');const s=Math.min(r.w,r.h);h=`<div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-semibold" style="width:${R1(s)}px;height:${R1(s)}px;${A(S0.join(';'))}" title="${A(p.tooltip||p.text)}">${esc(ini)}</div>`;break}
+   case 'Avatar':{const ini=String(p.text||'').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0].toUpperCase()).join('');const s=Math.min(r.w,r.h);h=`<div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-semibold${p.borderColor||num(p.borderWidth)>0?' border':''}" style="width:${R1(s)}px;height:${R1(s)}px;${A(S0.join(';'))}" title="${A(p.tooltip||p.text)}">${esc(ini)}</div>`;break}
    case 'Icon':h=`<span class="d-inline-flex"${st(S0)}${attrs(c)}>${svgIcon(p.icon,Math.round(Math.min(r.w,r.h)))}</span>`;break;
    case 'Panel':{const cl=clients.get(c.id)?.[0];const b=p.border==='Simples'?' border':p.border==='3D'?' border border-2':'';const rad=num(p.radius);
     h=`<div class="fd-panel${b}${p.shadow?' shadow':''}${fixed?'':' d-flex flex-column'}"${st(sz(c,r,S0.concat(rad?[`border-radius:${rad}px`]:[])))}${attrs(c)}>${cl?slot(c.id+':0',cl):''}</div>`;break}
-   case 'GroupBox':{const cl=clients.get(c.id)?.[0];h=`<fieldset class="border rounded px-2 pb-2${fixed?' h-100':''}"${st(sz(c,r,S0))}${attrs(c)}><legend class="float-none w-auto px-1 fs-6 mb-0">${esc(p.text)}</legend>${cl?slot(c.id+':0',cl):''}</fieldset>`;break}
-   case 'Expander':{const cl=clients.get(c.id)?.[0];h=`<details class="fd-exp${p.border!==false?' border rounded':''}"${p.open===false?'':' open'}${st(S0)}${attrs(c)}><summary class="px-2 py-1 fw-semibold">${esc(p.text)}</summary><div class="p-2">${cl?slot(c.id+':0',cl):''}</div></details>`;break}
+   case 'GroupBox':{const cl=clients.get(c.id)?.[0];h=`<fieldset class="border rounded px-2 pb-2${fixed?' h-100':''}"${st(sz(c,r,S0))}${attrs(c)}><legend class="float-none w-auto px-1 fs-6 mb-0${p.titleAlign==='Centro'?' mx-auto':p.titleAlign==='Direita'?' ms-auto':''}">${esc(p.text)}</legend>${cl?slot(c.id+':0',cl):''}</fieldset>`;break}
+   case 'Expander':{const cl=clients.get(c.id)?.[0];h=`<details class="fd-exp${p.border!==false?' border rounded':''}"${p.accordion?` name="sanfona-${A(c.parent||'raiz')}-${c.tab||0}"`:''}${p.open===false?'':' open'}${st(S0)}${attrs(c)}><summary class="px-2 py-1 fw-semibold${alignCls(p.titleAlign)}">${esc(p.text)}</summary><div class="p-2">${cl?slot(c.id+':0',cl):''}</div></details>`;break}
    case 'TabControl':{const g=tabGeom(c),sel=clamp(num(p.selectedTab),0,Math.max(0,g.tabs.length-1)),cls=clients.get(c.id)||[],base=nid('tab');
-    const nav=`<ul class="nav ${g.side?'nav-pills flex-column flex-nowrap':'nav-tabs'}" role="tablist"${g.side?` style="min-width:${R1(g.sw)}px"`:''}>${g.tabs.map((t,k)=>`<li class="nav-item" role="presentation"><button class="nav-link${k===sel?' active':''}${g.side?' text-start w-100':''}" data-bs-toggle="tab" data-bs-target="#${base}-${k}" type="button" role="tab"${g.only&&t.icon?` title="${A(t.text)}" aria-label="${A(t.text)}"`:''}>${svgIcon(t.icon)}${g.only&&t.icon?'':(t.icon?' ':'')+esc(t.text)}</button></li>`).join('')}</ul>`;
-    const panes=`<div class="tab-content flex-grow-1 overflow-auto p-2${g.side?' border rounded':' border border-top-0 rounded-bottom'}">${g.tabs.map((t,k)=>{const q=cls.find(x=>x.tab===k);return `<div class="tab-pane fade${k===sel?' show active':''}" id="${base}-${k}" role="tabpanel">${q?slot(c.id+':'+k,q):''}</div>`}).join('')}</div>`;
-    h=`<div class="d-flex ${g.side?'gap-2'+(g.pos==='Direita'?' flex-row-reverse':''):'flex-column'}"${st(sz(c,r,S0))}${attrs(c)}>${nav}${panes}</div>`;break}
+    const kind=g.style==='Pílulas'?'nav-pills':g.style==='Sublinhado'?'nav-underline':g.style==='Pasta'?'fd-nav-pasta':'nav-tabs';
+    const just=g.align==='Centro'?' justify-content-center':g.align==='Fim'?' justify-content-end':g.align==='Preencher'?' nav-fill':'';
+    const vars=[p.activeColor?`--bs-nav-pills-link-active-bg:${p.activeColor};--bs-nav-underline-link-active-color:${p.activeColor};--fd-acc:${p.activeColor}`:'',p.activeFore?`--bs-nav-pills-link-active-color:${p.activeFore};--bs-nav-tabs-link-active-color:${p.activeFore};--fd-acc-fg:${p.activeFore}`:'',p.tabBack?`background-color:${p.tabBack}`:'',g.side?`min-width:${R1(g.sw)}px`:''].filter(Boolean).join(';');
+    const nav=`<ul class="nav ${kind}${g.side?' flex-column flex-nowrap':''}${just}" role="tablist"${vars?` style="${A(vars)}"`:''}>${g.tabs.map((t,k)=>`<li class="nav-item" role="presentation"><button class="nav-link${k===sel?' active':''}${g.side?' text-start w-100':''}" data-bs-toggle="tab" data-bs-target="#${base}-${k}" type="button" role="tab"${g.only&&t.icon?` title="${A(t.text)}" aria-label="${A(t.text)}"`:''}>${svgIcon(t.icon)}${g.only&&t.icon?'':(t.icon?' ':'')+esc(t.text)}</button></li>`).join('')}</ul>`;
+    const pageB=g.style==='Sublinhado'?'':g.style==='Padrão'&&!g.side?(g.pos==='Embaixo'?' border border-bottom-0 rounded-top':' border border-top-0 rounded-bottom'):' border rounded';
+    const panes=`<div class="tab-content flex-grow-1 overflow-auto p-2${pageB}"${p.backColor?` style="background-color:${A(p.backColor)}"`:''}>${g.tabs.map((t,k)=>{const q=cls.find(x=>x.tab===k);return `<div class="tab-pane fade${k===sel?' show active':''}" id="${base}-${k}" role="tabpanel">${q?slot(c.id+':'+k,q):''}</div>`}).join('')}</div>`;
+    const dir=g.pos==='Esquerda'?'':g.pos==='Direita'?' flex-row-reverse':g.pos==='Embaixo'?' flex-column-reverse':' flex-column';
+    h=`<div class="d-flex fd-tabs fd-tabs-${g.pos.toLowerCase()} fd-st-${g.style==='Pílulas'?'pilulas':g.style==='Padrão'?'padrao':g.style.toLowerCase()}${dir}${g.side&&g.style!=='Pasta'?' gap-2':''}"${st(sz(c,r,S0.filter(x=>!/^background-color/.test(x))))}${attrs(c)}>${nav}${panes}</div>`;break}
    case 'SplitContainer':{const cls=clients.get(c.id)||[],v=p.orientation!=='Horizontal',d0=num(p.split,100);
     h=`<div class="d-flex${v?' flex-column flex-md-row':' flex-column'}${p.border==='Simples'?' border rounded':''}"${st(sz(c,r,S0))}${attrs(c)}><div class="fd-split" style="--fd-w:${R1(d0)}px">${cls[0]?slot(c.id+':0',cls[0]):''}</div><div class="${v?'vr d-none d-md-block':'border-top'}"></div><div class="flex-grow-1 min-w-0">${cls[1]?slot(c.id+':1',cls[1]):''}</div></div>`;break}
    case 'TableLayout':{const cl=clients.get(c.id)?.[0];h=`<div class="${p.border==='Simples'?'border rounded ':''}p-2"${st(S0)}${attrs(c)}>${cl?(fixed?slot(c.id+':0',cl):grid((kids.get(c.id+':0')||[]).filter(x=>L.has(x.id)),{x:cl.x,w:cl.w})):''}</div>`;break}
@@ -2102,7 +2402,7 @@ function genHTML(forms,o={}){const mode=o.mode==='fixo'?'fixo':'resp',frame=o.fr
    case 'WebBrowser':h=`<iframe src="${A(p.url||'about:blank')}" title="${A(c.name)}" class="w-100 border rounded"${st(sz(c,r,S0))}></iframe>`;break;
    default:/* Chart, MonthCalendar, Canvas, Shape, Line, ScrollBar...: o mesmo desenho do designer, em SVG */
     h=`<div${st(S0.filter(x=>/^opacity/.test(x)))}${attrs(c)}>${svgOf(c,r)}</div>`}
-   if(c.p.enabled===false&&!/disabled/.test(h))h=`<div class="opacity-50 pe-none" aria-disabled="true">${h}</div>`;
+   if(c.p.enabled===false&&!disUsed)h=`<div class="opacity-50 pe-none" aria-disabled="true">${h}</div>`;
    return note(c)+h}
   /* raiz da tela */
   const body=slot('root',root);const title=f.title||f.name;const bg=f.back?` style="background-color:${A(f.back)}"`:'';
@@ -2125,6 +2425,22 @@ function genHTML(forms,o={}){const mode=o.mode==='fixo'?'fixo':'resp',frame=o.fr
 .fd-side>*{height:100%}.fd-fill>*{flex-grow:1}.min-w-0{min-width:0}
 .fd-rgi{display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--fd-rows),auto);gap:2px;align-items:center}
 .fd-rgi>.fd-big{grid-row:span var(--fd-rows)}.fd-rgi>.fd-big>.btn{height:100%}
+.fd-tabs-embaixo .nav-tabs{border-bottom:0;border-top:var(--bs-border-width) solid var(--bs-border-color)}
+.fd-tabs-embaixo .nav-tabs .nav-link{margin-bottom:0;margin-top:calc(-1*var(--bs-border-width));border-radius:0 0 var(--bs-border-radius) var(--bs-border-radius)}
+.fd-tabs-embaixo .nav-tabs .nav-link.active{border-color:var(--bs-body-bg) var(--bs-border-color) var(--bs-border-color)}
+.fd-tabs-esquerda.fd-st-padrao>.nav,.fd-tabs-direita.fd-st-padrao>.nav{border-bottom:0}
+.fd-st-sublinhado.fd-tabs-esquerda>.nav .nav-link,.fd-st-sublinhado.fd-tabs-direita>.nav .nav-link{border-bottom:0}
+.fd-st-sublinhado.fd-tabs-esquerda>.nav .nav-link.active{border-right:3px solid currentcolor}.fd-st-sublinhado.fd-tabs-direita>.nav .nav-link.active{border-left:3px solid currentcolor}
+.fd-st-sublinhado>.tab-content{border-color:var(--bs-border-color)!important}.fd-st-sublinhado.fd-tabs-topo>.nav{border-bottom:1px solid var(--bs-border-color)}.fd-st-sublinhado.fd-tabs-embaixo>.nav{border-top:1px solid var(--bs-border-color)}
+.fd-nav-pasta{background:var(--bs-tertiary-bg);padding:10px 0;gap:2px}.fd-tabs-topo>.fd-nav-pasta,.fd-tabs-embaixo>.fd-nav-pasta{padding:0 10px}
+.fd-tabs>.nav{flex-shrink:0}.fd-tabs-esquerda>.nav .nav-link,.fd-tabs-direita>.nav .nav-link{white-space:nowrap}
+.fd-st-sublinhado.fd-tabs-esquerda>.nav{border-right:1px solid var(--bs-border-color)}.fd-st-sublinhado.fd-tabs-direita>.nav{border-left:1px solid var(--bs-border-color)}
+.fd-nav-pasta .nav-link{color:var(--bs-secondary-color);border:var(--bs-border-width) solid transparent;padding:.4rem 1rem}
+.fd-nav-pasta .nav-link.active{color:var(--fd-acc-fg,var(--bs-emphasis-color));background:var(--bs-body-bg);border-color:var(--bs-border-color);position:relative;z-index:1}
+.fd-tabs-esquerda>.fd-nav-pasta .nav-link.active{border-right-color:var(--bs-body-bg);border-radius:.6rem 0 0 .6rem;margin-right:calc(-1*var(--bs-border-width))}
+.fd-tabs-direita>.fd-nav-pasta .nav-link.active{border-left-color:var(--bs-body-bg);border-radius:0 .6rem .6rem 0;margin-left:calc(-1*var(--bs-border-width))}
+.fd-tabs-topo>.fd-nav-pasta .nav-link.active{border-bottom-color:var(--bs-body-bg);border-radius:.6rem .6rem 0 0;margin-bottom:calc(-1*var(--bs-border-width))}
+.fd-tabs-embaixo>.fd-nav-pasta .nav-link.active{border-top-color:var(--bs-body-bg);border-radius:0 0 .6rem .6rem;margin-top:calc(-1*var(--bs-border-width))}
 .fd-exp>summary{cursor:pointer}.fd-tree summary{list-style-position:inside}
 </style>
 </head>
@@ -2274,7 +2590,7 @@ window.addEventListener('beforeunload',e=>{if(clDirty()&&!CL.auto){e.preventDefa
 if(location.protocol!=='file:')cloudInit();
 
 loadIconPacks();
-window.__fd={C,genHTML,CL,genEgui,xicon,iconPicker,importIcons,PJ:()=>PJ,S,CMD,renderAll,specMD,exportSVG,form};
+window.__fd={iaSpec,iaFiles,iaStates,makeZip,iaPrompt,C,genHTML,CL,genEgui,xicon,iconPicker,importIcons,PJ:()=>PJ,S,CMD,renderAll,specMD,exportSVG,form};
 
 CMD.newProject=suiteNewDialog;
 /* parâmetros vindos do outro editor: ?novo=vazio|exemplo · ?abrir=caminho/na/nuvem · ?arquivo=1 */

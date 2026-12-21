@@ -67,11 +67,25 @@ protegida pelo Cloudflare Access (só eu entro).
   pelo CDN, em layout responsivo (Dock vira cabeçalho, rodapé e barras
   laterais; os controles soltos viram `.row`/`.col-md-N`) ou em posições
   fixas. Um controle novo solto num contêiner menor que ele é encolhido para
-  caber. O `ratatui.html` também ganhou aqui a
+  caber. As abas (TabControl) podem ficar em cima, embaixo, à esquerda ou
+  à direita, nos estilos Padrão, Pasta (aba ativa ligada à página, com cantos
+  arredondados), Pílulas e Sublinhado, com alinhamento, tamanho e cores
+  próprias; o Expander tem a opção Sanfona (abrir uma seção fecha as outras do
+  mesmo contêiner) e alinhamento do título; CheckBox, RadioButton, GroupBox e
+  outros ganharam alinhamento, e o painel de propriedades esconde as opções que
+  não fazem nada no controle escolhido. Arquivo › "Pacote para IA" baixa um
+  .zip com `spec.json` (hierarquia, posições, textos, estilos resolvidos e o
+  conteúdo de cada aba), `prompt.md` (instruções para um LLM, com a escolha
+  entre manter o estilo do designer ou uniformizar com o padrão do framework),
+  `spec.md` e uma PNG de cada tela e de cada estado escondido: cada aba, cada
+  aba da Faixa de opções, cada menu aberto e cada seção expansível fechada
+  (o zip é montado no navegador, sem compressão). O `ratatui.html` também ganhou aqui a
   TableLayout e o "Formulário" (no código gerado viram `Layout` com
   `Constraint` e a função `celula`) o Expander (seção colapsável) e
   abas verticais no Tabs (à esquerda ou à direita), a mesma sintaxe de itens
-  na StatusBar e os estilos Sublinhado e Tachado. Ao trocar um desses arquivos por uma
+  na StatusBar e os estilos Sublinhado e Tachado, as abas embaixo e os estilos
+  Pasta, Pílulas e Sublinhado no Tabs, a Sanfona no Expander, o alinhamento no
+  Checkbox e o mesmo Pacote para IA (com `texto/`, cada estado em texto puro). Ao trocar um desses arquivos por uma
   versão nova do projeto original, essas mudanças precisam ser refeitas.
 - Ícones no modo egui: o campo Ícone abre uma galeria com prévia, busca e
   filtro por pacote, e importa SVG do usuário (guardados no projeto, em
