@@ -85,8 +85,24 @@ protegida pelo Cloudflare Access (só eu entro).
   abas verticais no Tabs (à esquerda ou à direita), a mesma sintaxe de itens
   na StatusBar e os estilos Sublinhado e Tachado, as abas embaixo e os estilos
   Pasta, Pílulas e Sublinhado no Tabs, a Sanfona no Expander, o alinhamento no
-  Checkbox e o mesmo Pacote para IA (com `texto/`, cada estado em texto puro). Ao trocar um desses arquivos por uma
+  Checkbox, o mesmo Pacote para IA (com `texto/`, cada estado em texto puro) e a
+  tabela de dados na Table (`TabelaDados` no código: teclas n, e/Enter, Del, /, f,
+  1-9 e PgUp/PgDn, e clique nos botões, no cabeçalho e no rodapé). Ao trocar um desses arquivos por uma
   versão nova do projeto original, essas mudanças precisam ser refeitas.
+- Tabela de dados (DataGridView no egui, Table no ratatui, e no HTML): busca,
+  filtro por coluna, ordenação pelo cabeçalho, páginas e botões para adicionar,
+  editar e excluir linhas (com confirmação), cada um ligado ou desligado em
+  "Tabela de dados". Não usa biblioteca externa: no egui e no ratatui o código
+  gerado traz `TabelaDados`; no HTML é Bootstrap com um script próprio pequeno.
+- Formatação nos campos do egui: negrito, itálico, sublinhado e tachado valem
+  também em TextBox, DateTimePicker, ComboBox, ListBox e CheckedListBox (função
+  `formato_campo`). O negrito usa a fonte `negrito.ttf` ao lado do programa (ou
+  em `fontes/` ou `assets/`); sem ela, o texto sai só com a cor forte. O arquivo
+  é `pagina/designer/fontes/negrito.ttf` (Liberation Sans Bold, licença SIL OFL,
+  em `LICENSE-negrito.txt`) e pode ser baixado na janela do código gerado.
+- Símbolos no modo egui: o botão Ω nos campos de texto das propriedades abre a
+  mesma galeria de símbolos Unicode e emoji do ratatui, com "Meus símbolos"
+  guardados no projeto (`symbols`), e insere na posição do cursor.
 - Ícones no modo egui: o campo Ícone abre uma galeria com prévia, busca e
   filtro por pacote, e importa SVG do usuário (guardados no projeto, em
   `icons`). Os pacotes do repositório `iconografo` ficam em
