@@ -89,6 +89,20 @@ protegida pelo Cloudflare Access (só eu entro).
   tabela de dados na Table (`TabelaDados` no código: teclas n, e/Enter, Del, /, f,
   1-9 e PgUp/PgDn, e clique nos botões, no cabeçalho e no rodapé). Ao trocar um desses arquivos por uma
   versão nova do projeto original, essas mudanças precisam ser refeitas.
+- Projetos abertos: os dois editores têm abas de projeto em cima (egui e
+  ratatui juntos). Novo e Abrir abrem numa aba nova; um arquivo da nuvem que
+  já está aberto só troca para a aba dele. Clicar numa aba do outro tipo abre o
+  outro editor. Fechar (× ou Arquivo › Fechar projeto) pergunta só se houver
+  alterações não salvas; Arquivo › Excluir projeto fecha a aba e apaga o
+  projeto do navegador e, se marcado, da nuvem. Dois cliques na aba renomeiam,
+  arrastar reordena e o botão direito tem Fechar os outros. Fica tudo no
+  `localStorage` (`ud-ws-v1` e `ud-doc-<id>`); o projeto de cada modo da versão
+  anterior vira uma aba na primeira vez.
+- Navegador da nuvem: clique numa pasta entra, um clique num arquivo seleciona
+  e dois cliques (ou Enter) abrem; filtro por nome, ordem por nome ou data,
+  renomear e criar pasta na própria lista, excluir com confirmação na linha
+  (fecha as abas do arquivo excluído) e arrastar para uma pasta move.
+  Teclado: setas, Enter, Backspace (pasta acima), F2 e Delete.
 - Tabela de dados (DataGridView no egui, Table no ratatui, e no HTML): busca,
   filtro por coluna, ordenação pelo cabeçalho, páginas e botões para adicionar,
   editar e excluir linhas (com confirmação), cada um ligado ou desligado em
