@@ -56,10 +56,21 @@ function fase(f) {
   return caixa;
 }
 
+function ancora(nome) {
+  return nome
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
 function projeto(p) {
   const todas = p.fases.flatMap((f) => f.tarefas);
   const [feitas, total] = contar(todas);
   const cartao = el("article", "card cartao");
+  // Âncora (tarefas.html#designio): o nome sem acentos, em minúsculas e com hífens.
+  cartao.id = ancora(p.nome);
   const corpo = el("div", "card-body");
   const titulo = el("h2", "card-title h4 d-flex align-items-center gap-2");
   titulo.append(icone(p.icone ?? "app", "icone"), el("span", "", p.nome));
@@ -73,7 +84,15 @@ function projeto(p) {
 
 fetch("tarefas.json", { cache: "no-store" })
   .then((r) => r.json())
-  .then((lista) => projetos.replaceChildren(...lista.map(projeto)))
+  .then((lista) => {
+    projetos.replaceChildren(...lista.map(projeto));
+    // Veio de um link para uma aplicação (ex.: o botão Planejamento do Desígnio): rola até ela.
+    const alvo = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (alvo) {
+      alvo.classList.add("destacado");
+      alvo.scrollIntoView({ block: "start" });
+    }
+  })
   .catch(() => {
     projetos.innerHTML =
       '<div class="alert alert-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Não foi possível carregar as tarefas.</div>';

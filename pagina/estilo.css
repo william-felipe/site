@@ -18,6 +18,8 @@
   border-top: 4px solid var(--azul);
 }
 .cartao.indisponivel { border-top-color: var(--vermelho); opacity: 0.6; }
+.cartao.destacado { border-top-color: var(--verde); box-shadow: 0 0 0 2px var(--verde); }
+.cartao { scroll-margin-top: 5rem; }
 .cartao .icone { color: var(--verde); }
 
 .btn-verde {

@@ -16,6 +16,10 @@ protegida pelo Cloudflare Access (só eu entro).
   que o build da aplicação publica, e vira um botão de download para cada um.
   O campo `icone` (da aplicação e de cada download) é o nome de um ícone do
   [Bootstrap Icons](https://icons.getbootstrap.com/), sem o prefixo `bi-`.
+  O campo opcional `planejamento` (caminho deste site, ex.:
+  `tarefas.html#designio`) vira o botão **Planejamento**, que abre a página de
+  Tarefas já na aplicação: cada cartão das Tarefas tem como âncora o nome sem
+  acentos, em minúsculas e com hífens.
 - Cada aplicação tem o **seu próprio Worker** no Cloudflare, ligado ao
   repositório dela: a cada push no branch principal o Cloudflare compila e
   publica a versão nova. Não há GitHub Actions nem token envolvidos.
