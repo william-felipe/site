@@ -48,7 +48,19 @@ protegida pelo Cloudflare Access (só eu entro).
 ## Designer de Interfaces
 
 - `pagina/designer/` é o editor, aberto em `/designer/`: `index.html` abre o
-  modo usado da última vez, `egui.html` (janelas) ou `ratatui.html` (terminal).
+  modo usado da última vez, `egui.html` (janelas), `ratatui.html` (terminal) ou
+  `site.html` (sites com Bootstrap).
+- Modo site (`site.html`): monta páginas com componentes do Bootstrap 5.3
+  (barra de navegação, destaque/jumbotron, carrossel, card e grade de cards,
+  recursos, preços, depoimentos, galeria, sanfona, expandir/collapse, abas,
+  janela modal, painel lateral, menu suspenso, formulário, alerta, tabela,
+  lista e outros), organizados em seções, linhas e colunas. A prévia é um
+  iframe com o Bootstrap de verdade (computador, tablet e celular; F5 testa as
+  interações). Várias páginas por projeto, aparência do site (modo escuro, cor
+  principal, fonte, cantos, CSS extra) e exportação para HTML (uma página ou
+  `.zip` com todas; a primeira vira `index.html`). O projeto é `forms` de
+  páginas com `controls` aninhados e `app: "site-designer"`; usa as mesmas abas
+  de projeto e a mesma nuvem dos outros modos.
   Os três arquivos vêm do projeto original, com o meta `robots` a mais. O
   `egui.html` tem também mudanças feitas aqui: TableLayout e "Formulário"
   (rótulos e campos alinhados em tabela), TextAlign nos campos e Font Size do

@@ -157,7 +157,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;paddi
 .suite-card:has(input:checked){border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .suite-card b{display:block;margin-bottom:3px}.suite-card small{color:var(--dim);font-size:12px;line-height:1.35}
 .fr .kd{font-size:11px;padding:0 6px;border-radius:8px;border:1px solid var(--line);color:var(--dim)}
-.fr .kd.k-egui{color:#007acc;border-color:#007acc}.fr .kd.k-ratatui{color:#0f7b6c;border-color:#0f7b6c}
+.fr .kd.k-egui{color:#007acc;border-color:#007acc}.fr .kd.k-ratatui{color:#0f7b6c;border-color:#0f7b6c}.fr .kd.k-site{color:#7952b3;border-color:#7952b3}
 /* abas de projeto */
 #projbar{display:flex;align-items:flex-end;gap:2px;padding:4px 6px 0;background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin;min-height:32px}
 #projbar .ptab{display:flex;align-items:center;gap:6px;max-width:240px;height:28px;padding:0 4px 0 9px;border:1px solid var(--line);border-bottom:none;border-radius:6px 6px 0 0;background:var(--panel);color:var(--dim);cursor:pointer;white-space:nowrap;flex-shrink:0;position:relative;outline:none}
@@ -166,7 +166,7 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;paddi
 #projbar .ptab:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 #projbar .ptab .pn{overflow:hidden;text-overflow:ellipsis}
 #projbar .ptab .pk{font-size:10px;font-weight:500;padding:0 5px;border-radius:7px;border:1px solid currentColor;line-height:14px}
-#projbar .pk.k-egui{color:#007acc}#projbar .pk.k-ratatui{color:#0f7b6c}
+#projbar .pk.k-egui{color:#007acc}#projbar .pk.k-ratatui{color:#0f7b6c}#projbar .pk.k-site{color:#7952b3}
 #projbar .ptab .pc{font-size:11px;color:var(--dim)}#projbar .ptab .pc:empty{display:none}
 #projbar .ptab .pd{display:none;color:var(--acc);font-size:10px}
 #projbar .ptab.dirty .pd{display:inline}#projbar .ptab.dirty:hover .pd{display:none}
@@ -245,7 +245,7 @@ const SUITE_ADAPT={mode:'ratatui',icon:'xterm',
  openText(t,name){try{const d=JSON.parse(t);if(!((Array.isArray(d.forms)&&d.forms.length)||Array.isArray(d.widgets)))throw new Error('não é um projeto do Designer de Interfaces');wsOpenDoc(d,{name:String(name||'').replace(/\.json$/i,'')})}catch(e){toast('Não foi possível abrir: '+e.message,5000)}}};
 
 /* ================= um aplicativo, dois tipos de interface (egui e ratatui) ================= */
-const SUITE={pages:{egui:'egui.html',ratatui:'ratatui.html'},pendingOpen:null};
+const SUITE={pages:{egui:'egui.html',ratatui:'ratatui.html',site:'site.html'},pendingOpen:null};
 const WSA={normalize:d=>normalizeProject(d),blank:()=>{const p={version:2,app:'ratatui-designer',name:'Novo projeto',theme:'vscode',forms:[TPL.blank()]};p.forms[0].name='Principal';return p}};
 /* ================= projetos abertos (abas de projeto) =================
    Vários projetos abertos ao mesmo tempo, egui e ratatui juntos, guardados neste navegador.
@@ -368,9 +368,9 @@ function wsRename(id){const w=wsRead();const e=wsEntry(w,id);if(!e)return;const 
 /* ----- barra de abas de projeto ----- */
 function renderProjBar(){const bar=$('#projbar');if(!bar||document.activeElement?.classList.contains('pren'))return;const w=wsRead();
  bar.innerHTML=w.list.map(e=>{const d=wsDirtyE(e),on=e.id===WS.id,c=e.cloud&&e.cloud.path;
-  const tip=`${e.kind==='egui'?'Interface egui (janelas)':'Interface ratatui (terminal)'} — ${c?'nuvem: '+e.cloud.path:'só neste navegador'}${d?' — alterações não salvas':''}`;
+  const tip=`${{egui:'Interface egui (janelas)',ratatui:'Interface ratatui (terminal)',site:'Site (HTML + Bootstrap)'}[e.kind]||e.kind} — ${c?'nuvem: '+e.cloud.path:'só neste navegador'}${d?' — alterações não salvas':''}`;
   return `<div class="ptab${on?' on':''}${d?' dirty':''}" data-id="${e.id}" draggable="true" title="${esc(tip)}" role="tab" aria-selected="${on}" tabindex="0"><span class="pk k-${e.kind}">${e.kind}</span><span class="pc">${c?'☁':''}</span><span class="pn">${esc(wsLabel(e))}</span><span class="pd" aria-label="não salvo">●</span><button class="px" type="button" title="Fechar projeto" aria-label="Fechar ${esc(wsLabel(e))}">×</button></div>`}).join('')+
-  `<button id="pnew" type="button" title="Nova interface (egui ou ratatui)" aria-label="Novo projeto">+</button><button id="popen" type="button" title="${cloudOK()?'Abrir da nuvem':'Abrir arquivo .json'}">${cloudOK()?'Abrir da nuvem…':'Abrir…'}</button>`;
+  `<button id="pnew" type="button" title="Nova interface (egui, ratatui ou site)" aria-label="Novo projeto">+</button><button id="popen" type="button" title="${cloudOK()?'Abrir da nuvem':'Abrir arquivo .json'}">${cloudOK()?'Abrir da nuvem…':'Abrir…'}</button>`;
  bar.querySelectorAll('.ptab').forEach(t=>{const id=t.dataset.id;
   t.onclick=ev=>{if(ev.target.closest('.px'))return wsClose(id);if(!ev.target.closest('.pren'))wsActivate(id)};
   t.onauxclick=ev=>{if(ev.button===1){ev.preventDefault();wsClose(id)}};
@@ -403,10 +403,10 @@ async function openProject(path,{replace=false}={}){
  catch(e){toast('Não foi possível abrir: '+e.message,5000);return false}}
 
 /** Tipo de um projeto salvo: 'ratatui' (telas de terminal) ou 'egui' (janelas). */
-const docKind=d=>d&&(d.app==='ratatui-designer'||Array.isArray(d.widgets))?'ratatui':'egui';
+const docKind=d=>d&&d.app==='site-designer'?'site':d&&(d.app==='ratatui-designer'||Array.isArray(d.widgets))?'ratatui':'egui';
 function suiteGo(kind,params){try{localStorage.setItem('ui-designer-mode',kind)}catch(e){}const q=new URLSearchParams(params||{}).toString();location.href=SUITE.pages[kind]+(q?'?'+q:'')}
 function suiteBrand(){const b=$('#brand');b.innerHTML=uiIcon(SUITE_ADAPT.icon,'currentColor')+'<span>Designer de Interfaces</span>'+
- `<span class="suite-sw" role="group" aria-label="Tipo de interface">${['egui','ratatui'].map(k=>`<button type="button" data-k="${k}" class="${k===SUITE_ADAPT.mode?'on':''}" title="${k==='egui'?'Janelas de aplicativo (Rust/egui)':'Telas de terminal (Rust/ratatui)'}">${k}</button>`).join('')}</span>`;
+ `<span class="suite-sw" role="group" aria-label="Tipo de interface">${['egui','ratatui','site'].map(k=>`<button type="button" data-k="${k}" class="${k===SUITE_ADAPT.mode?'on':''}" title="${{egui:'Janelas de aplicativo (Rust/egui)',ratatui:'Telas de terminal (Rust/ratatui)',site:'Sites com Bootstrap (HTML)'}[k]}">${k}</button>`).join('')}</span>`;
  b.querySelectorAll('.suite-sw button').forEach(x=>x.onclick=()=>{if(x.dataset.k!==SUITE_ADAPT.mode)wsSwitchKind(x.dataset.k)})}
 /* botões egui/ratatui: vai para o projeto mais recente desse tipo (ou cria um) */
 function wsSwitchKind(kind){const w=wsRead();const e=w.list.filter(x=>x.kind===kind).sort((a,b)=>(b.used||0)-(a.used||0))[0];if(e)return wsActivate(e.id);wsNew(kind,false)}
@@ -415,6 +415,7 @@ function suiteNewDialog(){
 <div class="suite-pick">
 <label class="suite-card"><input type="radio" name="sk" value="egui"><span><b>Nova interface egui</b><small>Janelas de aplicativo desktop, no estilo do Windows Forms. Gera código Rust com egui.</small></span></label>
 <label class="suite-card"><input type="radio" name="sk" value="ratatui"><span><b>Nova interface ratatui</b><small>Telas de terminal (TUI). Gera código Rust com ratatui.</small></span></label>
+<label class="suite-card"><input type="radio" name="sk" value="site"><span><b>Novo site</b><small>Páginas web com Bootstrap 5: destaque (jumbotron), carrossel, cards, sanfona, abas, formulários. Gera HTML.</small></span></label>
 </div>
 <label style="display:flex;gap:6px;align-items:center;margin-top:12px"><input type="checkbox" id="skex"> Começar com o projeto de exemplo</label>
 <p class="help" style="margin-top:10px">O projeto abre numa aba nova; os outros continuam abertos nas abas de cima.</p>`,
