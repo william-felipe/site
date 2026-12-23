@@ -16,6 +16,10 @@ protegida pelo Cloudflare Access (só eu entro).
   que o build da aplicação publica, e vira um botão de download para cada um.
   O campo `icone` (da aplicação e de cada download) é o nome de um ícone do
   [Bootstrap Icons](https://icons.getbootstrap.com/), sem o prefixo `bi-`.
+  O campo opcional `planejamento` (caminho deste site, ex.:
+  `tarefas.html#designio`) vira o botão **Planejamento**, que abre a página de
+  Tarefas já na aplicação: cada cartão das Tarefas tem como âncora o nome sem
+  acentos, em minúsculas e com hífens.
 - Cada aplicação tem o **seu próprio Worker** no Cloudflare, ligado ao
   repositório dela: a cada push no branch principal o Cloudflare compila e
   publica a versão nova. Não há GitHub Actions nem token envolvidos.
@@ -153,6 +157,20 @@ protegida pelo Cloudflare Access (só eu entro).
   Toda chamada confere o token do Access, e cada e-mail só vê os seus arquivos.
 - Projetos da versão anterior (Forms Designer, `designer/{e-mail}/{id}.json`)
   vão sozinhos para a pasta "Forms Designer" na primeira vez que a lista é aberta.
+
+## Desígnio
+
+- O Desígnio (CAD de modelagem plana) é uma aplicação separada, com o seu próprio
+  Worker `designio` ligado ao repositório `william-felipe/designio`, em
+  `https://designio.felipe-william.workers.dev/`. É o mesmo programa do computador
+  compilado para o navegador (WebAssembly).
+- Os arquivos (moldes `.mvt`, exportações DXF/PDF/PLT/SVG, imagens) ficam no bucket R2
+  `designio-arquivos` (binding `ARQUIVOS`), em pastas, pela API `/api/arquivos/*` do
+  Worker dele, que confere o token do Access. No programa: *Arquivo › Arquivos na nuvem*.
+- O planejamento dele está em `pagina/tarefas.json` (resumo do `docs/roteiro.md` do
+  repositório `designio`).
+- Configuração (bucket, Worker, Access e `ACCESS_AUD`): `docs/web.md` do repositório
+  `designio`.
 
 ## Configuração no Cloudflare
 

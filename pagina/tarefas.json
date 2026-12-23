@@ -1,5 +1,61 @@
 [
   {
+    "nome": "Desígnio",
+    "icone": "scissors",
+    "resumo": "CAD para modelagem plana de roupas e acessórios, com simulação 3D, produção e versão no navegador. O roteiro completo fica em docs/roteiro.md do repositório designio.",
+    "fases": [
+      {
+        "nome": "Interface e assistentes",
+        "tarefas": [
+          { "texto": "R0 — Retorno do teste da 0.2.0", "feito": true },
+          { "texto": "R1 — Pontas soltas da interface", "feito": true },
+          { "texto": "R16 — Interface nova (menus, faixa, Itens/Propriedades, Configurações, Assistentes)", "feito": false },
+          { "texto": "R17 — Janelas dos assistentes (pence, bolsos, pique, prega, braguilha, cós)", "feito": false },
+          { "texto": "RF — Revisão final das ferramentas", "feito": false }
+        ]
+      },
+      {
+        "nome": "Modelagem",
+        "tarefas": [
+          { "texto": "R6 — Graduação por comprimento e vínculos", "feito": true },
+          { "texto": "R14 — Trocar um molde sem perder a simulação", "feito": true },
+          { "texto": "R12 — Bolsos: faca, embutido e gerador de bolsos", "feito": false },
+          { "texto": "R9 — Paramétrico", "feito": false },
+          { "texto": "R10 — Interpretação e acessórios", "feito": false }
+        ]
+      },
+      {
+        "nome": "Simulação 3D",
+        "tarefas": [
+          { "texto": "R4 — Desempenho da simulação", "feito": false },
+          { "texto": "R5 — Pregas, dobras, barra e forro na simulação", "feito": false },
+          { "texto": "R15 — Colocação das peças no manequim", "feito": false },
+          { "texto": "R11 — Manequim próprio, poses, altura e peso", "feito": false }
+        ]
+      },
+      {
+        "nome": "Arquivos e produção",
+        "tarefas": [
+          { "texto": "R2 — Importação DXF", "feito": false },
+          { "texto": "R3 — Saída PDF", "feito": false },
+          { "texto": "R7 — Encaixe avançado", "feito": false },
+          { "texto": "R8 — Entrega (instalador, logs, atualização)", "feito": false }
+        ]
+      },
+      {
+        "nome": "Versão no navegador",
+        "tarefas": [
+          { "texto": "Compilar o programa para o navegador (WebAssembly)", "feito": true },
+          { "texto": "Arquivos na nuvem: abrir, salvar, exportar, enviar e baixar (bucket R2)", "feito": true },
+          { "texto": "Worker com a API de arquivos protegida pelo Access", "feito": true },
+          { "texto": "Criar o bucket designio-arquivos e o Worker designio no Cloudflare", "feito": false },
+          { "texto": "Proteger o Worker com o Access e configurar o ACCESS_AUD", "feito": false },
+          { "texto": "Testar no navegador: abrir, salvar, exportar e simulação 3D", "feito": false }
+        ]
+      }
+    ]
+  },
+  {
     "nome": "Organizador automático de arquivos",
     "icone": "folder-check",
     "resumo": "Lê Desktop, Documentos e o scanner e organiza os arquivos pelas pessoas, entidades e propriedades citadas. 100% offline.",
