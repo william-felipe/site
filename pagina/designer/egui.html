@@ -16,7 +16,7 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow:hidden;user-select:none}
 button,input,select,textarea{font:inherit;color:inherit}
-#app{display:grid;grid-template-rows:auto auto minmax(0,1fr) 24px;height:100vh}
+#app{display:grid;grid-template-rows:auto auto auto minmax(0,1fr) 24px;height:100vh}
 /* menubar */
 #menubar{display:flex;align-items:center;gap:2px;padding:0 6px;background:var(--panel);border-bottom:1px solid var(--line);height:30px}
 #menubar .brand{white-space:nowrap;font-weight:600;color:var(--acc);margin-right:10px;display:flex;align-items:center;gap:6px}
@@ -156,11 +156,46 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;paddi
 .suite-card b{display:block;margin-bottom:3px}.suite-card small{color:var(--dim);font-size:12px;line-height:1.35}
 .fr .kd{font-size:11px;padding:0 6px;border-radius:8px;border:1px solid var(--line);color:var(--dim)}
 .fr .kd.k-egui{color:#007acc;border-color:#007acc}.fr .kd.k-ratatui{color:#0f7b6c;border-color:#0f7b6c}
+/* abas de projeto */
+#projbar{display:flex;align-items:flex-end;gap:2px;padding:4px 6px 0;background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin;min-height:32px}
+#projbar .ptab{display:flex;align-items:center;gap:6px;max-width:240px;height:28px;padding:0 4px 0 9px;border:1px solid var(--line);border-bottom:none;border-radius:6px 6px 0 0;background:var(--panel);color:var(--dim);cursor:pointer;white-space:nowrap;flex-shrink:0;position:relative;outline:none}
+#projbar .ptab:hover{color:var(--ink);background:var(--hov)}
+#projbar .ptab.on{background:var(--panel2);color:var(--ink);font-weight:600;box-shadow:inset 0 2px 0 var(--acc);margin-bottom:-1px;height:29px}
+#projbar .ptab:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+#projbar .ptab .pn{overflow:hidden;text-overflow:ellipsis}
+#projbar .ptab .pk{font-size:10px;font-weight:500;padding:0 5px;border-radius:7px;border:1px solid currentColor;line-height:14px}
+#projbar .pk.k-egui{color:#007acc}#projbar .pk.k-ratatui{color:#0f7b6c}
+#projbar .ptab .pc{font-size:11px;color:var(--dim)}#projbar .ptab .pc:empty{display:none}
+#projbar .ptab .pd{display:none;color:var(--acc);font-size:10px}
+#projbar .ptab.dirty .pd{display:inline}#projbar .ptab.dirty:hover .pd{display:none}
+#projbar .ptab .px{width:20px;height:20px;border:none;background:none;border-radius:4px;cursor:pointer;color:var(--dim);font-size:15px;line-height:1;padding:0;display:grid;place-items:center;visibility:hidden}
+#projbar .ptab:hover .px,#projbar .ptab.on .px{visibility:visible}#projbar .ptab.dirty:not(:hover) .px{display:none}
+#projbar .ptab .px:hover{background:var(--line);color:var(--ink)}
+#projbar .ptab.dl::before,#projbar .ptab.dr::after{content:"";position:absolute;top:3px;bottom:3px;width:2px;background:var(--acc)}
+#projbar .ptab.dl::before{left:-2px}#projbar .ptab.dr::after{right:-2px}
+#projbar .pren{width:150px;height:22px;padding:0 4px;border:1px solid var(--acc);border-radius:3px;background:var(--panel2)}
+#projbar #pnew,#projbar #popen{height:26px;margin-bottom:2px;border:1px solid transparent;background:none;border-radius:4px;cursor:pointer;color:var(--dim);flex-shrink:0;white-space:nowrap}
+#projbar #pnew{width:28px;font-size:18px;line-height:1}#projbar #popen{padding:0 8px;font-size:12px}
+#projbar #pnew:hover,#projbar #popen:hover{background:var(--hov);color:var(--ink)}
+/* navegador da nuvem */
+.fbtop{display:flex;gap:8px;align-items:center;margin-bottom:8px}.fbtop .crumbs{flex:1;margin:0}
+.fbtop input{width:200px;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:3px;background:var(--panel2)}
+.fbt .fbsort{display:flex;gap:4px;align-items:center;color:var(--dim);font-size:12px}.fbt .fbsort select{height:26px;border:1px solid var(--line);border-radius:3px;background:var(--panel2)}
+.crumbs button.drop,.fr.drop{outline:2px dashed var(--acc);outline-offset:-2px;background:var(--selb)}
+.fr.sel{background:var(--selb);box-shadow:inset 3px 0 0 var(--acc)}.fr:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.fr .op{font-size:10px;padding:0 5px;border-radius:7px;background:var(--acc);color:#fff;margin-left:4px;vertical-align:1px}
+.fr .ac{visibility:hidden}.fr:hover .ac,.fr.sel .ac,.fr:focus .ac,.fr:focus-within .ac{visibility:visible}
+.fr .fren{width:100%;height:24px;padding:0 6px;border:1px solid var(--acc);border-radius:3px;background:var(--panel2)}
+.fr .fconf{display:flex;gap:6px;align-items:center;font-size:12px;white-space:nowrap}.fr .fconf small{color:var(--dim)}
+.fr .fconf button{height:24px;padding:0 9px;border:1px solid var(--line);border-radius:3px;cursor:pointer;background:var(--panel)}
+.fr .fconf .yes{background:#c42b1c;border-color:#c42b1c;color:#fff}.fr.confirm{background:rgba(196,43,28,.08)}
+.btn.danger{background:#c42b1c;border-color:#c42b1c;color:#fff}.btn:disabled{opacity:.5;cursor:default}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="menubar"><span class="brand" id="brand"></span></div>
+  <div id="projbar" role="tablist" aria-label="Projetos abertos"></div>
   <div id="toolbar"></div>
   <div id="main">
     <div class="pane" id="toolboxPane">
@@ -206,18 +241,173 @@ kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;paddi
 <script>
 {
 const SUITE_ADAPT={mode:'egui',icon:'xmenu',
- newLocal(example){beginChange();if(example)defaultProject();else{PJ={version:1,name:'Novo projeto',theme:PJ.theme,gridSize:8,forms:[TPL.blank()]};PJ.forms[0].name='Form1'}
-  PJ=normalize(PJ);S.formId=PJ.forms[0].id;S.sel=[];clDetach();renderAll();persist();toast(example?'Nova interface egui (exemplo)':'Nova interface egui')},
- openText(t,name){try{const pj=JSON.parse(t);if(!pj.forms||!pj.forms.length)throw new Error('formato');beginChange();PJ=normalize(pj);clDetach();S.formId=PJ.forms[0].id;S.sel=[];renderAll();persist();toast('Projeto aberto: '+name)}catch(e){toast('Arquivo inválido: não é um projeto egui')}}};
+ newLocal(example){wsNew(SUITE_ADAPT.mode,example)},
+ openText(t,name){try{const d=JSON.parse(t);if(!((Array.isArray(d.forms)&&d.forms.length)||Array.isArray(d.widgets)))throw new Error('não é um projeto do Designer de Interfaces');wsOpenDoc(d,{name:String(name||'').replace(/\.json$/i,'')})}catch(e){toast('Não foi possível abrir: '+e.message,5000)}}};
 
 /* ================= um aplicativo, dois tipos de interface (egui e ratatui) ================= */
 const SUITE={pages:{egui:'egui.html',ratatui:'ratatui.html'},pendingOpen:null};
+const WSA={normalize:d=>{if(!d||!Array.isArray(d.forms)||!d.forms.length)throw new Error('não é um projeto egui');return normalize(JSON.parse(JSON.stringify(d)))},blank:()=>{const p={version:1,name:'Novo projeto',theme:'fluent',gridSize:8,forms:[TPL.blank()]};p.forms[0].name='Form1';return p}};
+/* ================= projetos abertos (abas de projeto) =================
+   Vários projetos abertos ao mesmo tempo, egui e ratatui juntos, guardados neste navegador.
+   ud-ws-v1     {active, list:[{id, kind, name, cloud:{path,base,saved}|null, pristine, sig, used, fresh}]}
+   ud-doc-<id>  o projeto (JSON)        ud-ui-<id>  tela/formulário atual e zoom
+   "saved" e "pristine" são assinaturas (hash) do projeto: na nuvem, a versão salva lá;
+   só no navegador, a versão de quando foi aberto ou criado. */
+const WS_KEY='ud-ws-v1';
+const WS={id:null,undo:{},cloud:null,clReady:false,leaving:false,drag:null};
+const sig=s=>{let h1=0xdeadbeef,h2=0x41c6ce57;s=String(s);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+ h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (h2>>>0).toString(36)+(h1>>>0).toString(36)};
+const wsUid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function wsRead(){try{const w=JSON.parse(localStorage.getItem(WS_KEY)||'null');if(w&&Array.isArray(w.list))return w}catch(e){}return {active:null,list:[]}}
+function wsWrite(w){try{localStorage.setItem(WS_KEY,JSON.stringify(w));return true}catch(e){toast('Sem espaço neste navegador: feche alguns projetos.',6000);return false}}
+function wsEdit(fn){const w=wsRead();fn(w);wsWrite(w);return w}
+const wsEntry=(w,id)=>w.list.find(e=>e.id===id);
+const wsDirtyE=e=>!!e&&(e.cloud&&e.cloud.path?e.sig!==e.cloud.saved:e.sig!==e.pristine);
+const wsLabel=e=>e.cloud&&e.cloud.path?baseName(e.cloud.path):(e.name||'Sem nome');
+function wsAuto(){try{const v=localStorage.getItem('ud-cloud-auto');if(v!==null)return v==='1';const o=JSON.parse(localStorage.getItem(SUITE_ADAPT.mode==='egui'?'fd-cloud-cf':'rtd-cloud-v2')||'null');return !!(o&&o.auto)}catch(e){return false}}
+function wsDocText(id){try{return localStorage.getItem('ud-doc-'+id)}catch(e){return null}}
+function wsSetDoc(id,doc){try{localStorage.setItem('ud-doc-'+id,typeof doc==='string'?doc:JSON.stringify(doc));return true}catch(e){toast('Sem espaço neste navegador para guardar o projeto: feche alguns projetos.',6000);return false}}
+function wsForget(id){try{localStorage.removeItem('ud-doc-'+id);localStorage.removeItem('ud-ui-'+id)}catch(e){}delete WS.undo[id]}
+
+/* projetos das versões anteriores (um por modo) viram as primeiras abas */
+function wsMigrate(w){if(w.list.length)return;let done=false;try{done=!!localStorage.getItem('ud-ws-migrated')}catch(e){}if(done)return;
+ for(const [kind,pk,ck] of [['egui','fd-project-v1','fd-cloud-cf'],['ratatui','rtd-project-v2','rtd-cloud-v2']]){let s=null,c=null;
+  try{s=localStorage.getItem(pk);c=JSON.parse(localStorage.getItem(ck)||'null')}catch(e){}if(!s)continue;let name='Projeto';try{name=JSON.parse(s).name||name}catch(e){continue}
+  const id=wsUid();if(!wsSetDoc(id,s))continue;
+  w.list.push({id,kind,name,cloud:c&&c.path?{path:c.path,base:c.base||null,saved:c.saved?sig(c.saved):null}:null,pristine:null,sig:sig(s),used:Date.now()-(kind===SUITE_ADAPT.mode?0:1)})}
+ try{localStorage.setItem('ud-ws-migrated','1')}catch(e){}}
+
+/* cria uma aba ainda sem conteúdo: o editor do tipo certo monta o projeto ao abri-la */
+function wsAdd(w,kind,{doc=null,name='Novo projeto',cloud=null,make=null,fresh=false}={}){const id=wsUid();
+ if(doc!=null&&!wsSetDoc(id,doc))return null;
+ const e={id,kind,name,cloud,pristine:'@load',sig:null,used:Date.now(),fresh,make};const i=w.list.findIndex(x=>x.id===WS.id);
+ w.list.splice(i<0?w.list.length:i+1,0,e);return e}
+
+/* ----- carregar um projeto nesta página ----- */
+function wsUndoStash(){if(WS.id)WS.undo[WS.id]={u:undoS.splice(0),r:redoS.splice(0)};else{undoS.length=0;redoS.length=0}}
+function wsMake(e){if(e.make==='exemplo'){defaultProject();return PJ}return WSA.blank()}
+function wsLoadInto(e){let pj=null;const t=wsDocText(e.id);
+ if(t){try{pj=WSA.normalize(JSON.parse(t))}catch(err){toast('Não foi possível carregar "'+wsLabel(e)+'": '+err.message,6000)}}
+ if(!pj){pj=WSA.normalize(wsMake(e));if(!e.make)e.pristine='@load'}
+ PJ=pj;WS.id=e.id;const u=WS.undo[e.id];if(u){undoS.push(...u.u);redoS.push(...u.r)}
+ const now=JSON.stringify(PJ);if(e.pristine==='@load')e.pristine=sig(now);if(e.cloud&&e.cloud.saved==='@load')e.cloud.saved=PJ.converted?null:sig(now);
+ e.sig=sig(now);e.name=PJ.name||e.name;delete e.make;e.used=Date.now();WS.cloud=e.cloud;wsSetDoc(e.id,now);
+ let ui=null;try{ui=JSON.parse(localStorage.getItem('ud-ui-'+e.id)||'null')}catch(err){}
+ S.formId=ui&&PJ.forms.some(f=>f.id===ui.formId)?ui.formId:PJ.forms[0].id;if(ui&&ui.zoom)S.zoom=clamp(+ui.zoom,.25,4);S.sel=[]}
+function wsApplyCloud(){if(!WS.clReady)return;const c=WS.cloud;CL.path=c?.path||null;CL.base=c?.base||null;CL.saved=c?.saved||null;CL.err='';clearTimeout(CL.timer)}
+/* início: abre a aba ativa (ou a mais recente deste tipo, ou uma nova) */
+function wsInit(){const w=wsRead();wsMigrate(w);
+ let e=wsEntry(w,w.active);if(!e||e.kind!==SUITE_ADAPT.mode)e=w.list.filter(x=>x.kind===SUITE_ADAPT.mode).sort((a,b)=>(b.used||0)-(a.used||0))[0];
+ if(!e)e=wsAdd(w,SUITE_ADAPT.mode,{fresh:true,make:w.list.length?'vazio':'exemplo'});
+ w.active=e.id;wsLoadInto(e);wsWrite(w);wsApplyCloud()}
+/* grava o projeto ativo (chamado por persist) */
+function wsPersistNow(){if(!WS.id)return;const t=JSON.stringify(PJ);wsSetDoc(WS.id,t);
+ try{localStorage.setItem('ud-ui-'+WS.id,JSON.stringify({formId:S.formId,zoom:S.zoom}))}catch(e){}
+ wsEdit(w=>{const e=wsEntry(w,WS.id);if(e){e.name=PJ.name||e.name;e.sig=sig(t);if(e.fresh&&e.sig!==e.pristine)e.fresh=false}});renderProjBar()}
+function wsFlush(){if(typeof saveT!=='undefined')clearTimeout(saveT);wsPersistNow()}
+function wsStoreCloud(){try{localStorage.setItem('ud-cloud-auto',CL.auto?'1':'0')}catch(e){}
+ if(!WS.id)return;const c=CL.path?{path:CL.path,base:CL.base,saved:CL.saved}:null;WS.cloud=c;wsEdit(w=>{const e=wsEntry(w,WS.id);if(e){e.cloud=c;if(c)e.fresh=false}});renderProjBar()}
+/* troca de aba: no mesmo editor troca na hora; do outro tipo, abre o outro editor */
+function wsActivate(id){if(id===WS.id)return;wsFlush();const w=wsRead();const e=wsEntry(w,id);if(!e)return;w.active=id;e.used=Date.now();wsWrite(w);
+ if(e.kind!==SUITE_ADAPT.mode)return wsNav(e.kind);
+ closeMenus?.();wsUndoStash();wsLoadInto(e);wsEdit(x=>{const y=wsEntry(x,id);if(y)Object.assign(y,e)});wsApplyCloud();
+ if(typeof setZoom==='function')setZoom(S.zoom);renderAll();renderCloud();renderProjBar();clCheckRemote()}
+function wsNav(kind){wsFlush();WS.leaving=true;try{localStorage.setItem('ui-designer-mode',kind)}catch(e){}location.href=SUITE.pages[kind]}
+function wsNew(kind,example){wsFlush();let e;wsEdit(w=>{e=wsAdd(w,kind,{make:example?'exemplo':'vazio',name:example?'Projeto de exemplo':'Novo projeto',fresh:!example})});
+ if(kind===SUITE_ADAPT.mode){wsActivate(e.id);toast(example?`Nova interface ${kind} (exemplo)`:`Nova interface ${kind}`)}else{wsEdit(w=>{w.active=e.id});wsNav(kind)}}
+/* abre um documento numa aba nova (ou na aba que já tem esse arquivo da nuvem) */
+function wsOpenDoc(doc,{name,cloud=null,replace=false}={}){const kind=docKind(doc);wsFlush();const w=wsRead();
+ let e=cloud&&w.list.find(x=>x.cloud&&x.cloud.path===cloud.path);
+ if(e){if(wsDirtyE(e)&&!replace){toast('Este arquivo já está aberto, com alterações que não foram para a nuvem.',5000)}
+  else{if(e.id===WS.id&&kind===SUITE_ADAPT.mode){beginChange();PJ=WSA.normalize(doc);S.formId=PJ.forms.some(f=>f.id===S.formId)?S.formId:PJ.forms[0].id;S.sel=[];
+    CL.path=cloud.path;CL.base=cloud.base;CL.saved=PJ.converted?null:sig(JSON.stringify(PJ));CL.err='';clStore();renderAll();persist();toast('Recarregado: '+cloud.path);return true}
+   wsSetDoc(e.id,doc);e.cloud={...cloud,saved:'@load'};e.pristine='@load'}}
+ else{const cur=wsEntry(w,WS.id);if(cur&&cur.fresh&&!wsDirtyE(cur)&&cur.kind===SUITE_ADAPT.mode){w.list=w.list.filter(x=>x!==cur);wsForget(cur.id);WS.id=null}
+  e=wsAdd(w,kind,{doc,name:name||doc.name||'Projeto',cloud:cloud?{...cloud,saved:'@load'}:null});if(!e){wsWrite(w);return false}}
+ w.active=e.id;wsWrite(w);wsActivate(e.id);
+ if(e.kind===SUITE_ADAPT.mode){toast(PJ.converted?'Tela do editor antigo convertida. Salve para gravar no formato novo.':'Aberto: '+(cloud?cloud.path:name||wsLabel(e)),PJ.converted?6000:2500);if(PJ.converted)renderCloud()}return true}
+
+/* ----- fechar e excluir ----- */
+function wsCloseNow(id){wsFlush();let next=null;wsEdit(w=>{const i=w.list.findIndex(x=>x.id===id);if(i<0)return;w.list.splice(i,1);
+  if(id===WS.id){next=[...w.list].sort((x,y)=>(y.used||0)-(x.used||0))[0]||null;if(!next)next=wsAdd(w,SUITE_ADAPT.mode,{fresh:true,make:'vazio'});w.active=next.id}});
+ wsForget(id);if(id===WS.id){WS.id=null;undoS.length=0;redoS.length=0;wsActivate(next.id)}else renderProjBar()}
+function wsClose(id=WS.id){const w=wsRead();const e=wsEntry(w,id);if(!e)return;if(id===WS.id)wsFlush();
+ if(!wsDirtyE(wsEntry(wsRead(),id)))return wsCloseNow(id);
+ const nm=esc(wsLabel(e)),linked=!!(e.cloud&&e.cloud.path),ok=cloudOK(),here=id===WS.id;
+ const btns=[['Cancelar'],['Fechar sem salvar',()=>{wsCloseNow(id)},'danger']];
+ if(!here)btns.push(['Ir para o projeto',()=>{wsActivate(id)},true]);
+ else{btns.push(['Baixar .json e fechar',()=>{CMD.save();setTimeout(()=>wsCloseNow(id),300)}]);
+  if(ok)btns.push([linked?'Salvar na nuvem e fechar':'Salvar na nuvem…',async()=>{if(linked){if(await putProject(CL.path,{base:CL.base}))wsCloseNow(id);return}setTimeout(()=>openBrowser('save',null,{after:()=>wsCloseNow(id)}),30)},true])}
+ modal('Fechar projeto',`<p>O projeto <b>${nm}</b> tem alterações que ${linked?'não foram salvas na nuvem':'não foram salvas em nenhum lugar fora deste navegador'}.</p><p class="help">Ao fechar sem salvar, essas alterações se perdem.</p>`,btns)}
+function wsCloseOthers(id){const w=wsRead();const others=w.list.filter(x=>x.id!==id);const dirty=others.filter(wsDirtyE);
+ const go=()=>{wsFlush();wsEdit(x=>{x.list=x.list.filter(y=>y.id===id);x.active=id});others.forEach(x=>wsForget(x.id));if(id!==WS.id)wsActivate(id);else renderProjBar()};
+ if(!dirty.length)return go();modal('Fechar os outros projetos',`<p>${dirty.length===1?'Um projeto tem':dirty.length+' projetos têm'} alterações não salvas: <b>${dirty.map(x=>esc(wsLabel(x))).join(', ')}</b>.</p>`,[['Cancelar'],['Fechar mesmo assim',go,'danger']])}
+function wsDelete(id=WS.id){const e=wsEntry(wsRead(),id);if(!e)return;const linked=!!(e.cloud&&e.cloud.path)&&cloudOK();
+ modal('Excluir projeto',`<p>Excluir o projeto <b>${esc(wsLabel(e))}</b>? A aba será fechada e o projeto apagado deste navegador.</p>
+${linked?`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="wsdc" checked> Excluir também da nuvem (<b>${esc(e.cloud.path)}</b>)</label>`:e.cloud&&e.cloud.path?`<p class="help">O arquivo na nuvem (${esc(e.cloud.path)}) não será apagado: a nuvem não está disponível aqui.</p>`:''}
+<p class="help" style="margin-top:8px">Não dá para desfazer.</p>`,
+  [['Cancelar'],['Excluir',async()=>{if(linked&&$('#wsdc')?.checked){try{await api('/file?path='+encP(e.cloud.path),{method:'DELETE'})}catch(err){toast('Não foi possível excluir da nuvem: '+err.message,6000);return true}}
+   wsCloseNow(id);toast('Projeto excluído')},'danger']])}
+/* arquivos apagados ou movidos na nuvem: atualiza as abas que os têm abertos */
+function wsCloudGone(path,isDir){const hit=x=>x.cloud&&x.cloud.path&&(x.cloud.path===path||(isDir&&x.cloud.path.startsWith(path)));const w=wsRead();const tabs=w.list.filter(hit);let kept=0;
+ tabs.forEach(x=>{if(wsDirtyE(x)){kept++;wsEdit(y=>{const z=wsEntry(y,x.id);if(z){z.cloud=null;z.pristine=null}});if(x.id===WS.id){WS.cloud=null;wsApplyCloud();renderCloud()}}else wsCloseNow(x.id)});
+ renderProjBar();if(kept)toast(kept===1?'O projeto aberto tinha alterações: ele continua aberto, agora só neste navegador.':'Os projetos abertos com alterações continuam abertos, agora só neste navegador.',6000);return tabs.length}
+function wsCloudMoved(from,to,isDir){wsEdit(w=>w.list.forEach(x=>{if(!x.cloud||!x.cloud.path)return;if(x.cloud.path===from)x.cloud.path=to;else if(isDir&&x.cloud.path.startsWith(from))x.cloud.path=to+x.cloud.path.slice(from.length)}));
+ const e=wsEntry(wsRead(),WS.id);if(e&&e.cloud&&CL.path!==e.cloud.path){CL.path=e.cloud.path;WS.cloud=e.cloud;api('/file?path='+encP(CL.path)).then(f=>{CL.base=f.updated_at;clStore()}).catch(()=>{});renderCloud()}renderProjBar()}
+const wsOpenPaths=()=>new Set(wsRead().list.filter(x=>x.cloud&&x.cloud.path).map(x=>x.cloud.path));
+function wsRename(id){const w=wsRead();const e=wsEntry(w,id);if(!e)return;const tab=document.querySelector(`#projbar .ptab[data-id="${id}"] .pn`);if(!tab)return;
+ const linked=!!(e.cloud&&e.cloud.path)&&cloudOK();const inp=document.createElement('input');inp.className='pren';inp.value=wsLabel(e);inp.maxLength=80;tab.replaceWith(inp);inp.focus();inp.select();let done=false;
+ const fin=async ok=>{if(done)return;done=true;inp.classList.remove('pren');const v=inp.value.trim();if(!ok||!v||v===wsLabel(e))return renderProjBar();
+  if(linked){const parent=e.cloud.path.split('/').slice(0,-1).join('/');const to=(parent?parent+'/':'')+v;try{const j=await api('/move',{method:'POST',body:JSON.stringify({from:e.cloud.path,to})});wsCloudMoved(e.cloud.path,j.path,false);toast('Arquivo renomeado na nuvem')}catch(err){toast(err.message,5000)}}
+  if(id===WS.id){PJ.name=v;persist();renderAll()}else{wsEdit(x=>{const y=wsEntry(x,id);if(y)y.name=v});try{const t=wsDocText(id);if(t){const d=JSON.parse(t);d.name=v;wsSetDoc(id,d)}}catch(err){}}
+  renderProjBar()};
+ inp.onkeydown=ev=>{ev.stopPropagation();if(ev.key==='Enter')fin(true);if(ev.key==='Escape')fin(false)};inp.onblur=()=>fin(true);inp.onpointerdown=ev=>ev.stopPropagation()}
+
+/* ----- barra de abas de projeto ----- */
+function renderProjBar(){const bar=$('#projbar');if(!bar||document.activeElement?.classList.contains('pren'))return;const w=wsRead();
+ bar.innerHTML=w.list.map(e=>{const d=wsDirtyE(e),on=e.id===WS.id,c=e.cloud&&e.cloud.path;
+  const tip=`${e.kind==='egui'?'Interface egui (janelas)':'Interface ratatui (terminal)'} — ${c?'nuvem: '+e.cloud.path:'só neste navegador'}${d?' — alterações não salvas':''}`;
+  return `<div class="ptab${on?' on':''}${d?' dirty':''}" data-id="${e.id}" draggable="true" title="${esc(tip)}" role="tab" aria-selected="${on}" tabindex="0"><span class="pk k-${e.kind}">${e.kind}</span><span class="pc">${c?'☁':''}</span><span class="pn">${esc(wsLabel(e))}</span><span class="pd" aria-label="não salvo">●</span><button class="px" type="button" title="Fechar projeto" aria-label="Fechar ${esc(wsLabel(e))}">×</button></div>`}).join('')+
+  `<button id="pnew" type="button" title="Nova interface (egui ou ratatui)" aria-label="Novo projeto">+</button><button id="popen" type="button" title="${cloudOK()?'Abrir da nuvem':'Abrir arquivo .json'}">${cloudOK()?'Abrir da nuvem…':'Abrir…'}</button>`;
+ bar.querySelectorAll('.ptab').forEach(t=>{const id=t.dataset.id;
+  t.onclick=ev=>{if(ev.target.closest('.px'))return wsClose(id);if(!ev.target.closest('.pren'))wsActivate(id)};
+  t.onauxclick=ev=>{if(ev.button===1){ev.preventDefault();wsClose(id)}};
+  t.ondblclick=ev=>{if(!ev.target.closest('.px'))wsRename(id)};
+  t.onkeydown=ev=>{if(ev.target!==t)return;if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();wsActivate(id)}else if(ev.key==='F2'){ev.preventDefault();wsRename(id)}else if(ev.key==='Delete'){ev.preventDefault();wsClose(id)}
+   else if(ev.key==='ArrowRight'||ev.key==='ArrowLeft'){ev.preventDefault();(ev.key==='ArrowRight'?t.nextElementSibling:t.previousElementSibling)?.focus?.()}};
+  t.oncontextmenu=ev=>{ev.preventDefault();CMD.wsc_ren=()=>wsRename(id);CMD.wsc_close=()=>wsClose(id);CMD.wsc_others=()=>wsCloseOthers(id);CMD.wsc_del=()=>wsDelete(id);CMD.wsc_go=()=>wsActivate(id);
+   openDD(ev.clientX,ev.clientY,[['Abrir','wsc_go'],['Renomear','wsc_ren','F2'],'-',['Fechar','wsc_close'],['Fechar os outros','wsc_others'],'-',['Excluir projeto…','wsc_del']])};
+  t.ondragstart=ev=>{WS.drag=id;ev.dataTransfer.effectAllowed='move';try{ev.dataTransfer.setData('text/plain',id)}catch(e){}};
+  t.ondragover=ev=>{if(!WS.drag||WS.drag===id)return;ev.preventDefault();const r=t.getBoundingClientRect();t.classList.toggle('dl',ev.clientX<r.left+r.width/2);t.classList.toggle('dr',ev.clientX>=r.left+r.width/2)};
+  t.ondragleave=()=>t.classList.remove('dl','dr');
+  t.ondrop=ev=>{ev.preventDefault();const after=t.classList.contains('dr');t.classList.remove('dl','dr');const from=WS.drag;WS.drag=null;if(!from||from===id)return;
+   wsEdit(w=>{const i=w.list.findIndex(x=>x.id===from);if(i<0)return;const [m]=w.list.splice(i,1);let j=w.list.findIndex(x=>x.id===id);w.list.splice(after?j+1:j,0,m)});renderProjBar()};
+  t.ondragend=()=>{WS.drag=null}});
+ $('#pnew').onclick=()=>CMD.newProject();$('#popen').onclick=()=>cloudOK()?CMD.clOpen():CMD.open();
+ bar.querySelector('.ptab.on')?.scrollIntoView?.({block:'nearest',inline:'nearest'})}
+addEventListener('storage',ev=>{if(ev.key===WS_KEY)renderProjBar()});
+addEventListener('pagehide',()=>{try{wsFlush()}catch(e){}});
+const cloudOK=()=>{try{return !!(CL.avail||CL.ok)}catch(e){return false}};
+
+/* abriu (ou voltou para) um projeto da nuvem: confere se mudou lá */
+async function clCheckRemote(){if(!cloudOK()||!CL.path)return;const id=WS.id,path=CL.path;
+ try{const f=await api('/file?path='+encP(path));if(WS.id!==id||CL.path!==path)return;
+  if(f.updated_at!==CL.base&&!clDirty()){const pj=WSA.normalize(f.doc);beginChange();PJ=pj;if(!PJ.forms.some(x=>x.id===S.formId))S.formId=PJ.forms[0].id;S.sel=[];CL.base=f.updated_at;CL.saved=sig(JSON.stringify(PJ));clStore();renderAll();persist();toast('Atualizado com a versão da nuvem: '+path)}
+  else if(f.updated_at!==CL.base)toast('Este arquivo mudou na nuvem. Ao salvar você poderá escolher qual versão manter.',6000)}
+ catch(e){if(e.status===404&&WS.id===id){CL.path=null;CL.base=null;CL.saved=null;clStore();renderCloud();toast('O arquivo '+path+' não existe mais na nuvem. O projeto continua aberto, só neste navegador.',6000)}}}
+async function openProject(path,{replace=false}={}){
+ try{const j=await api('/file?path='+encP(path));if(!j.doc||typeof j.doc!=='object')throw new Error('arquivo vazio');if(!((Array.isArray(j.doc.forms)&&j.doc.forms.length)||Array.isArray(j.doc.widgets)))throw new Error('não é um projeto do Designer de Interfaces');
+  return wsOpenDoc(j.doc,{name:baseName(j.path),cloud:{path:j.path,base:j.updated_at},replace})}
+ catch(e){toast('Não foi possível abrir: '+e.message,5000);return false}}
+
 /** Tipo de um projeto salvo: 'ratatui' (telas de terminal) ou 'egui' (janelas). */
 const docKind=d=>d&&(d.app==='ratatui-designer'||Array.isArray(d.widgets))?'ratatui':'egui';
 function suiteGo(kind,params){try{localStorage.setItem('ui-designer-mode',kind)}catch(e){}const q=new URLSearchParams(params||{}).toString();location.href=SUITE.pages[kind]+(q?'?'+q:'')}
 function suiteBrand(){const b=$('#brand');b.innerHTML=uiIcon(SUITE_ADAPT.icon,'currentColor')+'<span>Designer de Interfaces</span>'+
  `<span class="suite-sw" role="group" aria-label="Tipo de interface">${['egui','ratatui'].map(k=>`<button type="button" data-k="${k}" class="${k===SUITE_ADAPT.mode?'on':''}" title="${k==='egui'?'Janelas de aplicativo (Rust/egui)':'Telas de terminal (Rust/ratatui)'}">${k}</button>`).join('')}</span>`;
- b.querySelectorAll('.suite-sw button').forEach(x=>x.onclick=()=>{if(x.dataset.k!==SUITE_ADAPT.mode)suiteGo(x.dataset.k)})}
+ b.querySelectorAll('.suite-sw button').forEach(x=>x.onclick=()=>{if(x.dataset.k!==SUITE_ADAPT.mode)wsSwitchKind(x.dataset.k)})}
+/* botões egui/ratatui: vai para o projeto mais recente desse tipo (ou cria um) */
+function wsSwitchKind(kind){const w=wsRead();const e=w.list.filter(x=>x.kind===kind).sort((a,b)=>(b.used||0)-(a.used||0))[0];if(e)return wsActivate(e.id);wsNew(kind,false)}
 function suiteNewDialog(){
  modal('Nova interface',`<p style="margin:0 0 10px">Que tipo de interface você quer desenhar?</p>
 <div class="suite-pick">
@@ -225,9 +415,9 @@ function suiteNewDialog(){
 <label class="suite-card"><input type="radio" name="sk" value="ratatui"><span><b>Nova interface ratatui</b><small>Telas de terminal (TUI). Gera código Rust com ratatui.</small></span></label>
 </div>
 <label style="display:flex;gap:6px;align-items:center;margin-top:12px"><input type="checkbox" id="skex"> Começar com o projeto de exemplo</label>
-<p class="help" style="margin-top:10px">O projeto atual continua guardado neste navegador (e na nuvem, se você o salvou lá).</p>`,
+<p class="help" style="margin-top:10px">O projeto abre numa aba nova; os outros continuam abertos nas abas de cima.</p>`,
   [['Cancelar'],['Criar',()=>{const k=document.querySelector('input[name=sk]:checked')?.value||SUITE_ADAPT.mode;const ex=$('#skex').checked;
-   if(k===SUITE_ADAPT.mode)SUITE_ADAPT.newLocal(ex);else suiteGo(k,{novo:ex?'exemplo':'vazio'})},true]]);
+   wsNew(k,ex)},true]]);
  document.querySelector(`input[name=sk][value="${SUITE_ADAPT.mode}"]`).checked=true}
 
 /* ================= utilidades ================= */
@@ -1085,7 +1275,7 @@ const rootClient=()=>LAY.root;
 function snap(){return JSON.stringify(PJ)}
 function beginChange(){undoS.push(snap());if(undoS.length>200)undoS.shift();redoS.length=0}
 let saveT=0;
-function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('fd-project-v1',JSON.stringify(PJ));localStorage.setItem('fd-ui-v1',JSON.stringify({formId:S.formId,zoom:S.zoom,grid:S.grid,snap:S.snap,guides:S.guides}))}catch(e){}if(typeof clSchedule==='function')clSchedule()},300)}
+function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{try{wsPersistNow();localStorage.setItem('fd-ui-v1',JSON.stringify({formId:S.formId,zoom:S.zoom,grid:S.grid,snap:S.snap,guides:S.guides}))}catch(e){}if(typeof clSchedule==='function')clSchedule()},300)}
 function changed(full=true){renderStage();renderOutline();if(full)renderProps();renderStatus();persist()}
 function undo(){if(!undoS.length)return toast('Nada para desfazer');redoS.push(snap());PJ=JSON.parse(undoS.pop());fixSel();renderAll()}
 function redo(){if(!redoS.length)return toast('Nada para refazer');undoS.push(snap());PJ=JSON.parse(redoS.pop());fixSel();renderAll()}
@@ -1272,7 +1462,7 @@ for(const k of Object.keys(THEMES))CMD['theme_'+k]=()=>{beginChange();PJ.theme=k
 
 /* ================= menus da IDE ================= */
 const MENUS=[
- ['Arquivo',[['Nova interface (egui ou ratatui)...','newProject'],['Abrir projeto...','open','Ctrl+O'],['Salvar projeto (.json)','save','Ctrl+S'],'-',['Novo formulário...','newForm','Ctrl+M'],['Duplicar formulário','dupForm'],['Renomear formulário','renameForm'],['Excluir formulário','delForm'],'-',['Exportar imagem (PNG/JPEG/SVG)...','export','Ctrl+E'],['Copiar imagem do formulário','copyImg','Ctrl+Shift+C'],['Especificação (Markdown)...','spec','Ctrl+Shift+E'],['Pacote para IA (JSON + imagens de todas as abas)...','ia'],['Gerar código egui (Rust)...','egui','Ctrl+G'],['Gerar site (HTML + Bootstrap)...','html']]],
+ ['Arquivo',[['Nova interface (egui ou ratatui)...','newProject'],['Abrir projeto...','open','Ctrl+O'],['Salvar projeto (.json)','save','Ctrl+S'],'-',['Fechar projeto','closeProject'],['Fechar os outros projetos','closeOthers'],['Renomear projeto','renameProject'],['Excluir projeto...','deleteProject'],'-',['Novo formulário...','newForm','Ctrl+M'],['Duplicar formulário','dupForm'],['Renomear formulário','renameForm'],['Excluir formulário','delForm'],'-',['Exportar imagem (PNG/JPEG/SVG)...','export','Ctrl+E'],['Copiar imagem do formulário','copyImg','Ctrl+Shift+C'],['Especificação (Markdown)...','spec','Ctrl+Shift+E'],['Pacote para IA (JSON + imagens de todas as abas)...','ia'],['Gerar código egui (Rust)...','egui','Ctrl+G'],['Gerar site (HTML + Bootstrap)...','html']]],
  ['Editar',[['Desfazer','undo','Ctrl+Z'],['Refazer','redo','Ctrl+Y'],'-',['Recortar','cut','Ctrl+X'],['Copiar','copy','Ctrl+C'],['Colar','paste','Ctrl+V'],['Duplicar','dup','Ctrl+D'],['Excluir','del','Del'],'-',['Selecionar tudo','selAll','Ctrl+A'],['Selecionar contêiner pai','selParent','Esc'],'-',['Editar texto','editText','F2'],['Editar itens...','editItems'],['Bloquear / desbloquear','lock','Ctrl+L']]],
  ['Exibir',[['Grade','grid','',()=>S.grid],['Ajustar à grade','snap','',()=>S.snap],['Linhas de alinhamento','guides','',()=>S.guides],'-',['Aumentar zoom','zin','Ctrl++'],['Diminuir zoom','zout','Ctrl+-'],['Zoom 100%','z100','Ctrl+0'],['Ajustar à janela','zfit'],'-',['Modo visualização','preview','F5',()=>S.preview]]],
  ['Formatar',[['Alinhar à esquerda','alL'],['Centralizar horizontalmente','alC'],['Alinhar à direita','alR'],['Alinhar ao topo','alT'],['Centralizar verticalmente','alM'],['Alinhar à base','alB'],'-',['Mesma largura','sameW'],['Mesma altura','sameH'],['Mesmo tamanho','sameS'],'-',['Distribuir na horizontal','distH'],['Distribuir na vertical','distV'],'-',['Centralizar no contêiner (horizontal)','centerH'],['Centralizar no contêiner (vertical)','centerV'],'-',['Trazer para a frente','front'],['Enviar para trás','back']]],
@@ -1384,7 +1574,7 @@ $('#fileImg').addEventListener('change',e=>{const file=e.target.files[0];if(!fil
 function renderStatus(){const cs=selCtrls(),f=form();$('#st1').textContent=S.draw?'Desenhando no Canvas':S.tool?`Ferramenta: ${S.tool} — clique e arraste no formulário`:S.preview?'Visualização':'Pronto';
  $('#st2').textContent=cs.length===1?`${cs[0].name}: ${cs[0].x}, ${cs[0].y}  ·  ${cs[0].w} × ${cs[0].h}${cs[0].dock!=='None'?'  ·  Dock '+cs[0].dock:''}`:cs.length?`${cs.length} selecionados`:`${f.name}: ${f.w} × ${f.h}`;
  $('#st4').textContent=`${theme().label}  ·  ${Math.round(S.zoom*100)}%`}
-function renderAll(){renderFormTabs();renderStage();renderOutline();renderProps();renderStatus();renderToolbar()}
+function renderAll(){renderProjBar();renderFormTabs();renderStage();renderOutline();renderProps();renderStatus();renderToolbar()}
 
 /* ================= teclado ================= */
 document.addEventListener('keydown',e=>{
@@ -1471,7 +1661,7 @@ function importIcons(done){const inp=document.createElement('input');inp.type='f
   if(ok){beginChange();PJ.icons={...(PJ.icons||{}),...add};XURI.clear();persist();renderStage()}
   toast(`${ok} ícone(s) importado(s)${bad.length?` · ignorados: ${bad.join(', ')}`:''}`,3000);if(done)done()};inp.click()}
 function modal(title,body,buttons){$('#mt').textContent=title;$('#mbody').innerHTML=body;const ft=$('#mfoot');ft.innerHTML='';
- buttons.forEach(([label,fn,pri])=>{const b=document.createElement('button');b.className='btn'+(pri?' pri':'');b.textContent=label;b.onclick=async()=>{if(fn){const keep=await fn();if(keep===true)return}closeModal()};ft.appendChild(b)});$('#modalbg').classList.add('on');setTimeout(()=>ft.lastChild?.focus(),20)}
+ buttons.forEach(([label,fn,pri])=>{const b=document.createElement('button');b.className='btn'+(pri==='danger'?' danger':pri?' pri':'');b.textContent=label;b.onclick=async()=>{if(fn){const keep=await fn();if(keep===true)return}closeModal()};ft.appendChild(b)});$('#modalbg').classList.add('on');setTimeout(()=>ft.lastChild?.focus(),20)}
 function closeModal(){$('#modalbg').classList.remove('on')}
 $('#modalbg').addEventListener('pointerdown',e=>{if(e.target.id==='modalbg')closeModal()});
 function helpDialog(){modal('Atalhos e sintaxe',`<div class="grid2">
@@ -2931,24 +3121,24 @@ function eguiDialog(){const multi=PJ.forms.length>1;
  $('#egw').onchange=fill;fill()}
 
 /* ================= abrir projeto ================= */
-$('#fileOpen').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{try{const pj=JSON.parse(rd.result);if(docKind(pj)!=='egui'){try{sessionStorage.setItem('suite-file',rd.result)}catch(e){}suiteGo(docKind(pj),{arquivo:1,nome:file.name});return}if(!pj.forms||!pj.forms.length)throw new Error('formato');beginChange();PJ=normalize(pj);S.formId=PJ.forms[0].id;S.sel=[];renderAll();persist();toast('Projeto aberto: '+file.name)}catch(err){toast('Arquivo inválido: não é um projeto do Forms Designer')}};rd.readAsText(file);e.target.value=''});
+$('#fileOpen').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;SUITE_ADAPT.openText(await file.text(),file.name)});
 function normalize(pj){pj.app='egui-designer';pj.theme=THEMES[pj.theme]?pj.theme:'fluent';pj.gridSize=num(pj.gridSize,8)||8;pj.forms.forEach(f=>{f.id=f.id||uid();f.controls=(f.controls||[]).filter(c=>C[c.type]);f.controls.forEach(c=>{c.id=c.id||uid();c.p=c.p||{};c.dock=c.dock||'None';c.tab=c.tab||0})});return pj}
 
 /* ================= início ================= */
-try{const s=localStorage.getItem('fd-project-v1');if(s)PJ=normalize(JSON.parse(s));const u=JSON.parse(localStorage.getItem('fd-ui-v1')||'null');if(u)Object.assign(S,{formId:u.formId,zoom:u.zoom||1,grid:u.grid!==false,snap:u.snap!==false,guides:u.guides!==false})}catch(e){PJ=null}
-if(!PJ)defaultProject();if(!PJ.forms.some(f=>f.id===S.formId))S.formId=PJ.forms[0].id;
+try{const u=JSON.parse(localStorage.getItem('fd-ui-v1')||'null');if(u)Object.assign(S,{zoom:u.zoom||1,grid:u.grid!==false,snap:u.snap!==false,guides:u.guides!==false})}catch(e){}
+wsInit();
 buildMenubar();renderToolbox();renderAll();$('#zoomlbl').textContent=Math.round(S.zoom*100)+'%';
 /* ================= nuvem (Cloudflare Pages Functions + D1) =================
    Mesma API e mesma pasta do modo ratatui (/api/designer, tabela "screens").
    Cada arquivo guarda um projeto inteiro. */
 const API=String(window.RTD_API||'/api/designer').replace(/\/+$/,'');
 const CL={avail:false,user:null,path:null,base:null,saved:null,busy:false,err:'',auto:false,timer:0};
-try{const c=JSON.parse(localStorage.getItem('fd-cloud-cf')||'null');if(c){CL.path=c.path||null;CL.base=c.base||null;CL.saved=c.saved||null;CL.auto=!!c.auto}}catch(e){}
-function clStore(){try{localStorage.setItem('fd-cloud-cf',JSON.stringify({path:CL.path,base:CL.base,saved:CL.saved,auto:CL.auto}))}catch(e){}}
+CL.auto=wsAuto();WS.clReady=true;wsApplyCloud();
+function clStore(){wsStoreCloud()}
 const encP=p=>encodeURIComponent(p);
 const baseName=p=>String(p||'').replace(/\/$/,'').split('/').pop();
 const fmtDate=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})};
-const clDirty=()=>!!(CL.avail&&CL.path&&JSON.stringify(PJ)!==CL.saved);
+const clDirty=()=>!!(CL.avail&&CL.path&&sig(JSON.stringify(PJ))!==CL.saved);
 async function api(path,opt={}){let r;
  try{r=await fetch(API+path,{credentials:'same-origin',...opt,headers:{'content-type':'application/json',...(opt.headers||{})}})}
  catch(e){throw Object.assign(new Error('Sem conexão com o servidor.'),{status:0})}
@@ -2965,62 +3155,107 @@ function clSchedule(){if(!CL.avail)return;renderCloud();clearTimeout(CL.timer);i
 function clDetach(){CL.path=null;CL.base=null;CL.saved=null;CL.err='';clStore();renderCloud()}
 async function putProject(path,{base,force,quiet}={}){const snap=JSON.stringify(PJ);CL.busy=true;CL.err='';renderCloud();
  try{const j=await api('/file?path='+encP(path),{method:'PUT',body:JSON.stringify({doc:PJ,base,force})});
-  CL.path=j.path;CL.base=j.updated_at;CL.saved=snap;clStore();if(!quiet)toast('Salvo na nuvem: '+j.path);return true}
+  CL.path=j.path;CL.base=j.updated_at;CL.saved=sig(snap);clStore();if(!quiet)toast('Salvo na nuvem: '+j.path);return true}
  catch(e){
   if(e.status===409&&e.body?.updated_at){CL.err='conflito';
    modal('Conflito de versão',`<p>O arquivo <b>${esc(path)}</b> foi salvo em outro lugar (outra aba ou outro aparelho) depois que você o abriu.</p><p class="help">Na nuvem: ${esc(fmtDate(e.body.updated_at))}</p>`,
-    [['Cancelar'],['Abrir a versão da nuvem',()=>{openProject(path)}],['Salvar como cópia',()=>{setTimeout(()=>openBrowser('save',baseName(path)+' (cópia)'),30)}],['Sobrescrever com a minha',()=>{putProject(path,{force:true})},true]]);return false}
+    [['Cancelar'],['Abrir a versão da nuvem',()=>{openProject(path,{replace:true})}],['Salvar como cópia',()=>{setTimeout(()=>openBrowser('save',baseName(path)+' (cópia)'),30)}],['Sobrescrever com a minha',()=>{putProject(path,{force:true})},true]]);return false}
   CL.err=e.status===409?'':'erro ao salvar';toast(e.message,5000);return false}
  finally{CL.busy=false;renderCloud()}}
-async function openProject(path){
- try{const j=await api('/file?path='+encP(path));if(j.doc&&docKind(j.doc)!=='egui'){suiteGo(docKind(j.doc),{abrir:j.path});return true}if(!j.doc||!Array.isArray(j.doc.forms)||!j.doc.forms.length)throw new Error('não é um projeto do Forms Designer');
-  beginChange();PJ=normalize(j.doc);S.formId=PJ.forms[0].id;S.sel=[];renderAll();persist();
-  CL.path=j.path;CL.base=j.updated_at;CL.saved=JSON.stringify(PJ);CL.err='';clStore();renderCloud();toast('Aberto: '+j.path);return true}
- catch(e){toast('Não foi possível abrir: '+e.message,5000);return false}}
 
-/* ----- navegador de arquivos ----- */
-const FB={mode:'open',prefix:'',data:null};
-try{FB.prefix=localStorage.getItem('rtd-prefix')||''}catch(e){}
-function openBrowser(mode,name){FB.mode=mode;const save=mode==='save';
- modal(save?'Salvar na nuvem':'Abrir da nuvem',`<div class="crumbs" id="fbc"></div><div class="fbt"><button class="btn" id="fbUp" type="button">↑ Pasta acima</button><button class="btn" id="fbNew" type="button">Nova pasta</button><span class="note">${CL.user?'Conectado como '+esc(CL.user):''}</span></div>
-<div class="fbl" id="fbl"><div class="fbe">Carregando…</div></div>
+/* ----- navegador de arquivos da nuvem -----
+   Pasta: um clique entra. Arquivo: um clique seleciona, dois cliques (ou Enter) abrem.
+   Teclado: ↑ ↓ movem, Enter abre, Backspace volta uma pasta, F2 renomeia, Delete exclui.
+   Arraste um arquivo ou pasta para cima de outra pasta (ou de um nível do caminho) para mover. */
+const FB={mode:'open',prefix:'',data:null,sel:null,q:'',sort:'nome',after:null,busy:false};
+try{FB.prefix=localStorage.getItem('rtd-prefix')||'';FB.sort=localStorage.getItem('ud-fb-sort')||'nome'}catch(e){}
+const fbIco=k=>uiIcon(k==='d'?'folder':'doc').replace('<svg','<svg width="16" height="16"');
+const fbNorm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function openBrowser(mode,name,{after=null}={}){FB.mode=mode;FB.after=after;FB.sel=null;FB.q='';const save=mode==='save';
+ modal(save?'Salvar na nuvem':'Abrir da nuvem',`<div class="fbtop"><div class="crumbs" id="fbc"></div><input id="fbq" type="search" placeholder="Filtrar nesta pasta" aria-label="Filtrar nesta pasta"></div>
+<div class="fbt"><button class="btn" id="fbUp" type="button" title="Pasta acima (Backspace)">↑ Acima</button><button class="btn" id="fbNew" type="button">+ Nova pasta</button><button class="btn" id="fbRe" type="button" title="Atualizar">⟳</button>
+<label class="fbsort">Ordenar <select id="fbSort"><option value="nome">por nome</option><option value="data">mais recentes</option></select></label><span class="note">${CL.user?'Conectado como '+esc(CL.user):''}</span></div>
+<div class="fbl" id="fbl" role="listbox" aria-label="Arquivos"><div class="fbe">Carregando…</div></div>
 ${save?`<div class="fbs"><label for="fbN">Nome do arquivo</label><input id="fbN" maxlength="80" placeholder="ex.: cadastro de clientes" value="${esc(name??(CL.path?baseName(CL.path):PJ.name||''))}"></div>`:''}
-<p class="help" style="margin-top:8px">${save?'O arquivo guarda o projeto inteiro (todos os formulários). Clique numa pasta para entrar; clique num arquivo para salvar por cima dele.':'Clique num arquivo para abrir.'}</p>`,
-  save?[['Cancelar'],['Salvar',()=>doSaveAs(),true]]:[['Fechar']]);
- $('#fbUp').onclick=()=>go(FB.prefix.replace(/[^/]*\/$/,''));
- $('#fbNew').onclick=async()=>{const n=prompt('Nome da nova pasta:');if(!n)return;try{await api('/folder?path='+encP(FB.prefix+n.trim()+'/'),{method:'POST'});go(FB.prefix)}catch(e){toast(e.message,5000)}};
- if(save)$('#fbN').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doSaveAs().then(keep=>{if(!keep)closeModal()})}});
- go(FB.prefix)}
-async function go(prefix){FB.prefix=prefix;try{localStorage.setItem('rtd-prefix',prefix)}catch(e){}
+<p class="help" style="margin-top:8px">${save?'O arquivo guarda o projeto inteiro. Clique numa pasta para entrar; clique num arquivo para usar o nome dele (salva por cima).':'Clique numa pasta para entrar. Dois cliques (ou Enter) num arquivo abrem o projeto numa aba nova; se ele já estiver aberto, vai para a aba dele.'} Arraste itens para uma pasta para mover.</p>`,
+  save?[['Cancelar'],['Salvar',()=>doSaveAs(),true]]:[['Cancelar'],['Abrir',()=>fbOpenSel(),true]]);
+ $('#fbUp').onclick=()=>fbUp();$('#fbRe').onclick=()=>go(FB.prefix);
+ $('#fbNew').onclick=()=>fbNewFolder();
+ const so=$('#fbSort');so.value=FB.sort;so.onchange=()=>{FB.sort=so.value;try{localStorage.setItem('ud-fb-sort',FB.sort)}catch(e){}fbRender()};
+ const q=$('#fbq');q.oninput=()=>{FB.q=q.value;fbRender()};q.onkeydown=e=>{e.stopPropagation();if(e.key==='ArrowDown'){e.preventDefault();$('#fbl .fr')?.focus()}if(e.key==='Escape'&&q.value){e.preventDefault();q.value='';FB.q='';fbRender()}};
+ if(save){const n=$('#fbN');n.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();doSaveAs().then(keep=>{if(!keep)closeModal()})}});setTimeout(()=>{n.focus();n.select()},40)}
+ fbButtons();go(FB.prefix)}
+function fbUp(){if(FB.prefix)go(FB.prefix.replace(/[^/]*\/$/,''))}
+function fbButtons(){const b=$('#mfoot')?.lastChild;if(b&&FB.mode==='open')b.disabled=!FB.sel}
+async function go(prefix){FB.prefix=prefix;FB.sel=null;try{localStorage.setItem('rtd-prefix',prefix)}catch(e){}
  const cr=$('#fbc');if(!cr)return;const segs=prefix.split('/').filter(Boolean);
- cr.innerHTML=`<button type="button" data-p="">Nuvem</button>`+segs.map((s,i)=>`<span>›</span><button type="button" data-p="${esc(segs.slice(0,i+1).join('/')+'/')}">${esc(s)}</button>`).join('');
- cr.querySelectorAll('button').forEach(a=>a.onclick=()=>go(a.dataset.p));$('#fbUp').disabled=!prefix;
- const L=$('#fbl');L.innerHTML='<div class="fbe">Carregando…</div>';
- try{FB.data=await api('/list?prefix='+encP(prefix))}catch(e){L.innerHTML=`<div class="fbe">${esc(e.message)}</div>`;if(e.status===404&&prefix)go('');return}
- if(FB.prefix!==prefix)return;const {folders,files}=FB.data;
- if(!folders.length&&!files.length){L.innerHTML='<div class="fbe">Pasta vazia.</div>';return}
- L.innerHTML=folders.map(f=>row('d',f)).join('')+files.map(f=>row('f',f)).join('');
+ cr.innerHTML=`<button type="button" data-p="">☁ Nuvem</button>`+segs.map((s,i)=>`<span>›</span><button type="button" data-p="${esc(segs.slice(0,i+1).join('/')+'/')}">${esc(s)}</button>`).join('');
+ cr.querySelectorAll('button').forEach(a=>{a.onclick=()=>go(a.dataset.p);fbDropTarget(a,a.dataset.p)});$('#fbUp').disabled=!prefix;
+ const L=$('#fbl');L.innerHTML='<div class="fbe">Carregando…</div>';fbButtons();
+ try{FB.data=await api('/list?prefix='+encP(prefix))}catch(e){if(FB.prefix!==prefix)return;L.innerHTML=`<div class="fbe">${esc(e.message)}</div>`;if(e.status===404&&prefix)go('');return}
+ if(FB.prefix!==prefix)return;fbRender()}
+function fbItems(){if(!FB.data)return [];const q=fbNorm(FB.q.trim());const m=it=>!q||fbNorm(it.name).includes(q);
+ const by=FB.sort==='data'?(a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')):(a,b)=>a.name.localeCompare(b.name,'pt-BR',{numeric:true,sensitivity:'base'});
+ return [...FB.data.folders.filter(m).sort(by).map(f=>['d',f]),...FB.data.files.filter(m).sort(by).map(f=>['f',f])]}
+function fbRender(){const L=$('#fbl');if(!L||!FB.data)return;const items=fbItems();const open=wsOpenPaths();
+ if(!items.length){L.innerHTML=`<div class="fbe">${FB.q.trim()?'Nada com esse nome nesta pasta.':'Pasta vazia.'+(FB.mode==='save'?' Digite um nome abaixo para salvar aqui.':'')}</div>`;fbButtons();return}
+ L.innerHTML=items.map(([k,it])=>{const isOpen=k==='f'&&open.has(it.path),cur=k==='f'&&it.path===CL.path;
+  return `<div class="fr${it.path===FB.sel?' sel':''}${cur?' cur':''}" role="option" aria-selected="${it.path===FB.sel}" tabindex="-1" draggable="true" data-k="${k}" data-p="${esc(it.path)}"><span class="ic">${fbIco(k)}</span><span class="nm">${esc(it.name)}${isOpen?` <span class="op" title="${cur?'É o projeto da aba atual':'Já está aberto numa aba'}">${cur?'aba atual':'aberto'}</span>`:''}</span>
+${k==='f'&&it.kind?`<span class="kd k-${it.kind}">${it.kind}</span>`:'<span></span>'}<span class="dt">${k==='d'?it.count+' arquivo'+(it.count===1?'':'s'):fmtDate(it.updated_at)}</span><span class="ac"><button data-a="ren" type="button" title="Renomear (F2) — use / no nome para mover">Renomear</button><button data-a="del" type="button" title="Excluir (Delete)">Excluir</button></span></div>`}).join('');
  L.querySelectorAll('.fr').forEach(r=>{const {k,p}=r.dataset;
-  const pick=()=>{if(k==='d')return go(p);if(FB.mode==='save'){$('#fbN').value=baseName(p);$('#fbN').focus();return}
-   const doOpen=()=>openProject(p).then(ok=>ok&&closeModal());
-   if(clDirty()&&p!==CL.path){if(!confirm(`O arquivo ${CL.path} tem alterações que não foram para a nuvem. Abrir outro mesmo assim?`))return}doOpen()};
-  r.onclick=pick;r.onkeydown=e=>{if(e.key==='Enter'&&e.target===r){e.preventDefault();pick()}};
-  r.querySelectorAll('[data-a]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();itemAction(k,p,b.dataset.a)})})}
-function row(k,it){const cur=k==='f'&&it.path===CL.path;
- return `<div class="fr${cur?' cur':''}" tabindex="0" data-k="${k}" data-p="${esc(it.path)}"><span class="ic">${uiIcon(k==='d'?'folder':'doc').replace('<svg','<svg width="16" height="16"')}</span><span class="nm">${esc(it.name)}</span>
-${k==='f'&&it.kind?`<span class="kd k-${it.kind}">${it.kind}</span>`:'<span></span>'}<span class="dt">${k==='d'?it.count+' arquivo'+(it.count===1?'':'s'):fmtDate(it.updated_at)}</span><span class="ac"><button data-a="ren" type="button" title="Renomear ou mover">Renomear</button><button data-a="del" type="button" title="Excluir">Excluir</button></span></div>`}
-async function itemAction(k,path,a){const isDir=k==='d',name=baseName(path);
- if(a==='ren'){const n=prompt(isDir?'Novo nome (ou caminho) da pasta:':'Novo nome (ou caminho) do arquivo:',name);if(!n||n.trim()===name)return;
-  const parent=path.replace(/\/$/,'').split('/').slice(0,-1).join('/');const dest=(n.includes('/')?n.trim().replace(/^\//,''):(parent?parent+'/':'')+n.trim())+(isDir?'/':'');
-  try{const j=await api('/move',{method:'POST',body:JSON.stringify({from:path,to:dest})});
-   if(CL.path&&(CL.path===path||(isDir&&CL.path.startsWith(path)))){CL.path=isDir?j.path+CL.path.slice(path.length):j.path;try{const f=await api('/file?path='+encP(CL.path));CL.base=f.updated_at}catch(e){}clStore();renderCloud()}
-   toast('Renomeado');go(FB.prefix)}catch(e){toast(e.message,5000)}return}
- if(a==='del'){if(!confirm(isDir?`Excluir a pasta "${name}" e tudo que está dentro dela?`:`Excluir "${name}" da nuvem?`))return;
-  try{await api((isDir?'/folder':'/file')+'?path='+encP(path),{method:'DELETE'});if(CL.path&&(CL.path===path||(isDir&&CL.path.startsWith(path))))clDetach();toast('Excluído');go(FB.prefix)}catch(e){toast(e.message,5000)}}}
-async function doSaveAs(){const n=($('#fbN')?.value||'').trim();if(!n){toast('Digite um nome');$('#fbN')?.focus();return true}
+  r.onclick=ev=>{if(ev.target.closest('[data-a],.fconf,.fren'))return;if(k==='d')return go(p);fbSelect(p);r.focus()};
+  r.ondblclick=ev=>{if(k!=='f'||ev.target.closest('[data-a],.fconf,.fren'))return;fbActivate(k,p)};
+  r.onkeydown=ev=>{if(ev.target!==r)return;ev.stopPropagation();const rows=[...L.querySelectorAll('.fr')],i=rows.indexOf(r);
+   if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();const n=rows[i+(ev.key==='ArrowDown'?1:-1)];if(n){n.focus();if(n.dataset.k==='f')fbSelect(n.dataset.p)}else if(ev.key==='ArrowUp')$('#fbq').focus()}
+   else if(ev.key==='Enter'){ev.preventDefault();fbActivate(k,p)}else if(ev.key==='Backspace'){ev.preventDefault();fbUp()}
+   else if(ev.key==='F2'){ev.preventDefault();fbRename(r,k,p)}else if(ev.key==='Delete'){ev.preventDefault();fbConfirmDel(r,k,p)}};
+  r.onfocus=()=>{if(k==='f'&&FB.sel!==p)fbSelect(p)};
+  r.querySelector('[data-a="ren"]').onclick=ev=>{ev.stopPropagation();fbRename(r,k,p)};
+  r.querySelector('[data-a="del"]').onclick=ev=>{ev.stopPropagation();fbConfirmDel(r,k,p)};
+  r.ondragstart=ev=>{FB.drag={k,p};ev.dataTransfer.effectAllowed='move';try{ev.dataTransfer.setData('text/plain',p)}catch(e){}};r.ondragend=()=>{FB.drag=null};
+  if(k==='d')fbDropTarget(r,p)});
+ fbButtons()}
+function fbSelect(p){FB.sel=p;document.querySelectorAll('#fbl .fr').forEach(r=>{const on=r.dataset.p===p;r.classList.toggle('sel',on);r.setAttribute('aria-selected',on)});
+ if(FB.mode==='save'&&$('#fbN'))$('#fbN').value=baseName(p);fbButtons()}
+function fbActivate(k,p){if(k==='d')return go(p);if(FB.mode==='save'){fbSelect(p);doSaveAs().then(keep=>{if(!keep)closeModal()});return}fbSelect(p);fbOpenSel().then(keep=>{if(!keep)closeModal()})}
+async function fbOpenSel(){const p=FB.sel;if(!p){toast('Escolha um arquivo');return true}if(FB.busy)return true;FB.busy=true;
+ try{const ok=await openProject(p);return !ok}finally{FB.busy=false}}
+function fbDropTarget(el,dest){el.addEventListener('dragover',ev=>{const d=FB.drag;if(!d||d.p===dest||dest.startsWith(d.p)&&d.k==='d')return;ev.preventDefault();el.classList.add('drop')});
+ el.addEventListener('dragleave',()=>el.classList.remove('drop'));
+ el.addEventListener('drop',async ev=>{ev.preventDefault();el.classList.remove('drop');const d=FB.drag;FB.drag=null;if(!d)return;
+  const to=dest+baseName(d.p)+(d.k==='d'?'/':'');if(to===d.p)return;await fbMove(d.k,d.p,to)})}
+async function fbMove(k,from,to){const isDir=k==='d';
+ try{const j=await api('/move',{method:'POST',body:JSON.stringify({from,to})});wsCloudMoved(from,j.path,isDir);if(FB.sel===from)FB.sel=null;toast(isDir?'Pasta movida':'Movido para '+j.path);go(FB.prefix);return true}
+ catch(e){toast(e.message,5000);return false}}
+function fbRename(r,k,p){const nm=r.querySelector('.nm');if(!nm||r.querySelector('.fren'))return;const isDir=k==='d',name=baseName(p);
+ const inp=document.createElement('input');inp.className='fren';inp.value=name;inp.maxLength=120;inp.title='Novo nome. Para mover, use o caminho com /, ex.: Clientes/'+name;nm.replaceWith(inp);inp.focus();inp.select();let done=false;
+ const fin=async ok=>{if(done)return;done=true;const n=inp.value.trim().replace(/\/+$/,'');if(!ok||!n||n===name){fbRender();return}
+  const parent=p.replace(/\/$/,'').split('/').slice(0,-1).join('/');const to=(n.includes('/')?n.replace(/^\//,''):(parent?parent+'/':'')+n)+(isDir?'/':'');
+  if(!(await fbMove(k,p,to)))fbRender()};
+ inp.onkeydown=ev=>{ev.stopPropagation();if(ev.key==='Enter'){ev.preventDefault();fin(true)}if(ev.key==='Escape'){ev.preventDefault();fin(false)}};inp.onblur=()=>fin(true);inp.onclick=ev=>ev.stopPropagation();inp.ondblclick=ev=>ev.stopPropagation()}
+function fbConfirmDel(r,k,p){const ac=r.querySelector('.ac');if(!ac||r.querySelector('.fconf'))return;const isDir=k==='d';
+ const tabs=wsRead().list.filter(x=>x.cloud&&x.cloud.path&&(x.cloud.path===p||(isDir&&x.cloud.path.startsWith(p)))).length;
+ const box=document.createElement('span');box.className='fconf';
+ box.innerHTML=`<span>${isDir?'Excluir a pasta e tudo dentro?':'Excluir da nuvem?'}${tabs?` <small>${tabs===1?'Está aberto numa aba, que será fechada.':tabs+' abas abertas serão fechadas.'}</small>`:''}</span><button type="button" class="yes">Excluir</button><button type="button" class="no">Não</button>`;
+ ac.replaceWith(box);r.classList.add('confirm');box.querySelector('.no').focus();
+ box.querySelector('.no').onclick=ev=>{ev.stopPropagation();fbRender()};box.onkeydown=ev=>{ev.stopPropagation();if(ev.key==='Escape'){ev.preventDefault();fbRender();r.focus()}};
+ box.querySelector('.yes').onclick=async ev=>{ev.stopPropagation();box.querySelector('.yes').disabled=true;
+  try{await api((isDir?'/folder':'/file')+'?path='+encP(p),{method:'DELETE'});if(FB.sel===p)FB.sel=null;wsCloudGone(p,isDir);toast(isDir?'Pasta excluída':'Excluído da nuvem');go(FB.prefix)}
+  catch(e){toast(e.message,5000);fbRender()}}}
+function fbNewFolder(){const L=$('#fbl');if(!L||L.querySelector('.fnew'))return;if(L.querySelector('.fbe'))L.innerHTML='';
+ const r=document.createElement('div');r.className='fr fnew';r.innerHTML=`<span class="ic">${fbIco('d')}</span><input class="fren" maxlength="80" placeholder="Nome da nova pasta" aria-label="Nome da nova pasta"><span></span><span class="dt">Enter cria · Esc cancela</span><span></span>`;
+ L.prepend(r);const inp=r.querySelector('input');inp.focus();let done=false;
+ const fin=async ok=>{if(done)return;done=true;const n=inp.value.trim().replace(/\/+$/,'');if(!ok||!n){fbRender();return}
+  try{const j=await api('/folder?path='+encP(FB.prefix+n+'/'),{method:'POST'});toast('Pasta criada');go(j.path||FB.prefix+n+'/')}catch(e){toast(e.message,5000);fbRender()}};
+ inp.onkeydown=ev=>{ev.stopPropagation();if(ev.key==='Enter'){ev.preventDefault();fin(true)}if(ev.key==='Escape'){ev.preventDefault();fin(false)}};inp.onblur=()=>fin(!!inp.value.trim())}
+async function doSaveAs(){const n=($('#fbN')?.value||'').trim().replace(/\/+$/,'');if(!n){toast('Digite um nome');$('#fbN')?.focus();return true}
  const path=FB.prefix+n.replace(/^\/+/,'');const exists=FB.data?.files?.some(f=>f.path===path);
  if(exists&&path!==CL.path&&!confirm(`Já existe "${n}" nesta pasta. Substituir?`))return true;
- return !(await putProject(path,exists?{force:path!==CL.path,base:CL.base}:{base:null}))}
+ const other=wsRead().list.find(x=>x.id!==WS.id&&x.cloud&&x.cloud.path===path);
+ if(other&&!confirm(`"${n}" está aberto em outra aba. Salvar este projeto por cima dele? A outra aba ficará só neste navegador.`))return true;
+ const ok=await putProject(path,exists?{force:path!==CL.path,base:CL.base}:{base:null});
+ if(ok&&other)wsEdit(w=>{const e=wsEntry(w,other.id);if(e){e.cloud=null;e.pristine=null}});
+ if(ok){renderProjBar();const a=FB.after;FB.after=null;if(a)setTimeout(a,30)}return !ok}
 
 /* ----- comandos, menu e início ----- */
 const NO_CLOUD='A nuvem só funciona no seu site (API /api/designer).';
@@ -3030,24 +3265,22 @@ Object.assign(CMD,{
  clSaveAs:()=>CL.avail?openBrowser('save'):toast(NO_CLOUD),
  clAuto:()=>{CL.auto=!CL.auto;clStore();toast(CL.auto?'Salvamento automático ligado (4 s depois de cada mudança)':'Salvamento automático desligado');clSchedule()},
  clUnlink:()=>{clDetach();toast('Desvinculado: o projeto agora fica só neste navegador')},
- clReload:()=>CL.path&&openProject(CL.path)});
+ clReload:()=>CL.path&&openProject(CL.path,{replace:true})});
 async function cloudInit(){
  try{const j=await api('/ping');CL.avail=true;CL.user=j.user||null}catch(e){return}
  MENUS.splice(MENUS.length-1,0,['Nuvem',[['Abrir da nuvem…','clOpen','Ctrl+Shift+O'],['Salvar na nuvem','clSave','Ctrl+S'],['Salvar na nuvem como…','clSaveAs','Ctrl+Shift+S'],'-',['Recarregar da nuvem','clReload','',null,()=>!!CL.path],['Desvincular (só neste navegador)','clUnlink','',null,()=>!!CL.path],'-',['Salvamento automático','clAuto','',()=>CL.auto]]]);
  document.querySelectorAll('#menubar .mtop').forEach(m=>m.remove());buildMenubar();
  const chip=document.createElement('button');chip.id='cloudchip';chip.className='btn';chip.style.marginLeft='auto';chip.onclick=()=>CMD.clOpen();$('#menubar').appendChild(chip);
- if(CL.path){try{const f=await api('/file?path='+encP(CL.path));
-   if(f.updated_at!==CL.base&&!clDirty()){PJ=normalize(f.doc);if(!PJ.forms.some(x=>x.id===S.formId))S.formId=PJ.forms[0].id;S.sel=[];CL.base=f.updated_at;CL.saved=JSON.stringify(PJ);clStore();renderAll();persist();toast('Atualizado com a versão da nuvem: '+CL.path)}
-   else if(f.updated_at!==CL.base)toast('Este arquivo mudou na nuvem. Ao salvar você poderá escolher qual versão manter.',6000)}
-  catch(e){if(e.status===404){clDetach();toast('O arquivo vinculado não existe mais na nuvem.')}}}
- renderCloud();suiteAfterCloud()}
-window.addEventListener('beforeunload',e=>{if(clDirty()&&!CL.auto){e.preventDefault();e.returnValue=''}});
+ await clCheckRemote();
+ renderCloud();renderProjBar();suiteAfterCloud()}
+window.addEventListener('beforeunload',e=>{if(!WS.leaving&&clDirty()&&!CL.auto){e.preventDefault();e.returnValue=''}});
 if(location.protocol!=='file:')cloudInit();
 
 loadIconPacks();
 window.__fd={iaSpec,iaFiles,iaStates,makeZip,iaPrompt,C,genHTML,CL,genEgui,xicon,iconPicker,importIcons,PJ:()=>PJ,S,CMD,renderAll,specMD,exportSVG,form};
 
 CMD.newProject=suiteNewDialog;
+Object.assign(CMD,{closeProject:()=>wsClose(),closeOthers:()=>wsCloseOthers(WS.id),renameProject:()=>wsRename(WS.id),deleteProject:()=>wsDelete()});
 /* parâmetros vindos do outro editor: ?novo=vazio|exemplo · ?abrir=caminho/na/nuvem · ?arquivo=1 */
 (function suiteParams(){try{localStorage.setItem('ui-designer-mode',SUITE_ADAPT.mode)}catch(e){}
  const q=new URLSearchParams(location.search);if(![...q.keys()].length)return;
@@ -3056,7 +3289,7 @@ CMD.newProject=suiteNewDialog;
  if(q.get('arquivo')){let t=null;try{t=sessionStorage.getItem('suite-file');sessionStorage.removeItem('suite-file')}catch(e){}if(t)SUITE_ADAPT.openText(t,q.get('nome')||'')}
  if(q.get('abrir'))SUITE.pendingOpen=q.get('abrir')})();
 async function suiteAfterCloud(){const p=SUITE.pendingOpen;SUITE.pendingOpen=null;if(!p)return;
- if(clDirty()&&p!==CL.path&&!confirm(`O arquivo ${CL.path} tem alterações que não foram para a nuvem. Abrir ${p} mesmo assim?`))return;openProject(p)}
+ openProject(p)}
 }
 </script>
 </body>
