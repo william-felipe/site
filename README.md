@@ -142,6 +142,20 @@ protegida pelo Cloudflare Access (só eu entro).
 - Projetos da versão anterior (Forms Designer, `designer/{e-mail}/{id}.json`)
   vão sozinhos para a pasta "Forms Designer" na primeira vez que a lista é aberta.
 
+## Desígnio
+
+- O Desígnio (CAD de modelagem plana) é uma aplicação separada, com o seu próprio
+  Worker `designio` ligado ao repositório `william-felipe/designio`, em
+  `https://designio.felipe-william.workers.dev/`. É o mesmo programa do computador
+  compilado para o navegador (WebAssembly).
+- Os arquivos (moldes `.mvt`, exportações DXF/PDF/PLT/SVG, imagens) ficam no bucket R2
+  `designio-arquivos` (binding `ARQUIVOS`), em pastas, pela API `/api/arquivos/*` do
+  Worker dele, que confere o token do Access. No programa: *Arquivo › Arquivos na nuvem*.
+- O planejamento dele está em `pagina/tarefas.json` (resumo do `docs/roteiro.md` do
+  repositório `designio`).
+- Configuração (bucket, Worker, Access e `ACCESS_AUD`): `docs/web.md` do repositório
+  `designio`.
+
 ## Configuração no Cloudflare
 
 - **Build command:** vazio (o `src/index.js` não precisa de build)
