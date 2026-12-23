@@ -6,16 +6,16 @@
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <title>Designer de Interfaces</title>
 <script>
-/* Abre o editor usado da última vez: egui (janelas) ou ratatui (terminal). */
+/* Abre o editor usado da última vez: egui (janelas), ratatui (terminal) ou site (Bootstrap). */
 (function () {
   var m = 'ratatui';
   try { m = localStorage.getItem('ui-designer-mode') || 'ratatui'; } catch (e) {}
-  location.replace((m === 'egui' ? 'egui.html' : 'ratatui.html') + location.search + location.hash);
+  location.replace((m === 'egui' ? 'egui.html' : m === 'site' ? 'site.html' : 'ratatui.html') + location.search + location.hash);
 })();
 </script>
 </head>
 <body style="font-family:system-ui,sans-serif;padding:24px">
 <p>Abrindo o Designer de Interfaces… Se nada acontecer, escolha:
-<a href="egui.html">interface egui (janelas)</a> ou <a href="ratatui.html">interface ratatui (terminal)</a>.</p>
+<a href="egui.html">interface egui (janelas)</a>, <a href="ratatui.html">interface ratatui (terminal)</a> ou <a href="site.html">site (Bootstrap)</a>.</p>
 </body>
 </html>

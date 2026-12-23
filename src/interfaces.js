@@ -77,7 +77,7 @@ async function readJson(request) {
 
 // projeto com telas/janelas ({ forms: [...] }) ou tela do editor antigo ({ widgets: [...] })
 const valido = (doc) => Array.isArray(doc.forms) || Array.isArray(doc.widgets);
-const tipo = (doc) => (doc.app === "ratatui-designer" || Array.isArray(doc.widgets) ? "ratatui" : "egui");
+const tipo = (doc) => (doc.app === "site-designer" ? "site" : doc.app === "ratatui-designer" || Array.isArray(doc.widgets) ? "ratatui" : "egui");
 
 const agora = () => new Date().toISOString();
 
