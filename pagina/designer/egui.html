@@ -263,7 +263,9 @@ function wsWrite(w){try{localStorage.setItem(WS_KEY,JSON.stringify(w));return tr
 function wsEdit(fn){const w=wsRead();fn(w);wsWrite(w);return w}
 const wsEntry=(w,id)=>w.list.find(e=>e.id===id);
 const wsDirtyE=e=>!!e&&(e.cloud&&e.cloud.path?e.sig!==e.cloud.saved:e.sig!==e.pristine);
-const wsLabel=e=>e.cloud&&e.cloud.path?baseName(e.cloud.path):(e.name||'Sem nome');
+/* não usa baseName: no egui ele é declarado depois do início (wsInit) */
+const wsBaseName=p=>String(p||'').replace(/\/$/,'').split('/').pop();
+const wsLabel=e=>e.cloud&&e.cloud.path?wsBaseName(e.cloud.path):(e.name||'Sem nome');
 function wsAuto(){try{const v=localStorage.getItem('ud-cloud-auto');if(v!==null)return v==='1';const o=JSON.parse(localStorage.getItem(SUITE_ADAPT.mode==='egui'?'fd-cloud-cf':'rtd-cloud-v2')||'null');return !!(o&&o.auto)}catch(e){return false}}
 function wsDocText(id){try{return localStorage.getItem('ud-doc-'+id)}catch(e){return null}}
 function wsSetDoc(id,doc){try{localStorage.setItem('ud-doc-'+id,typeof doc==='string'?doc:JSON.stringify(doc));return true}catch(e){toast('Sem espaço neste navegador para guardar o projeto: feche alguns projetos.',6000);return false}}
