@@ -61,6 +61,17 @@ protegida pelo Cloudflare Access (só eu entro).
   `.zip` com todas; a primeira vira `index.html`). O projeto é `forms` de
   páginas com `controls` aninhados e `app: "site-designer"`; usa as mesmas abas
   de projeto e a mesma nuvem dos outros modos.
+- Ícones do Bootstrap (Bootstrap Icons 1.13.2, MIT) no modo site: galeria com
+  busca em português ou inglês (`icones/bootstrap-icons.json` tem os nomes; a
+  fonte vem do CDN), campos de ícone em card, botão, título, alerta, recursos,
+  barra de navegação e redes sociais do rodapé, e `@nome` dentro dos textos. O
+  HTML exportado só inclui a folha de ícones quando usa algum.
+- Display flex: componente Caixa flex e opção "conteúdo lado a lado" na Seção e
+  na Coluna (direção, distribuição, alinhamento, espaço, quebra, dividir por
+  igual, empilhar no celular). Botão adicionado depois de outro botão vai para o
+  lado dele; Editar › Pôr lado a lado com o próximo (Ctrl+Shift+F).
+- Divisor horizontal ou vertical (cor, espessura, estilo, comprimento, texto no
+  meio) e linha vertical entre as colunas de uma Linha.
   Os três arquivos vêm do projeto original, com o meta `robots` a mais. O
   `egui.html` tem também mudanças feitas aqui: TableLayout e "Formulário"
   (rótulos e campos alinhados em tabela), TextAlign nos campos e Font Size do
