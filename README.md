@@ -72,6 +72,19 @@ protegida pelo Cloudflare Access (só eu entro).
   lado dele; Editar › Pôr lado a lado com o próximo (Ctrl+Shift+F).
 - Divisor horizontal ou vertical (cor, espessura, estilo, comprimento, texto no
   meio) e linha vertical entre as colunas de uma Linha.
+- Painéis de app (as peças do layout do Holístico): cabeçalho do app, abas com
+  ícones, grade de cartões, cartão com título e link, cartão com número grande
+  (situação, variação, anel, linha ou cápsulas), anéis de progresso (um dentro
+  do outro), tendência de 7 dias (linha, barras ou cápsulas, com média e cor
+  pela faixa do valor), medidor por faixas, número com meta, barra em partes,
+  lista com marca (letra, ícone ou data) e círculo de marcar, pílulas, seletor
+  de mês, busca arredondada, números lado a lado, metas com trilho, destaque
+  com gradiente, botão em pílula e barra de baixo. No HTML exportado, um script
+  pequeno faz o círculo de marcar, as pílulas, as abas e o seletor de mês
+  funcionarem. Modelo de página "Painel de app".
+- Temas prontos na Aparência (os mesmos do Holístico, mais "Saúde clara"),
+  com todas as cores, fundo da página, fundo dos cartões, texto, títulos,
+  bordas, estilo e canto dos cartões e fundo com efeito.
   Os três arquivos vêm do projeto original, com o meta `robots` a mais. O
   `egui.html` tem também mudanças feitas aqui: TableLayout e "Formulário"
   (rótulos e campos alinhados em tabela), TextAlign nos campos e Font Size do
