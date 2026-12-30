@@ -105,7 +105,15 @@
                 b.append(seta);
                 acoes.append(b);
               }
-            } else {
+            }
+            // Planejamento: um caminho deste site (a página de Tarefas, já na aplicação).
+            if (app.planejamento) {
+              const b = botao("btn-outline-azul", "kanban", "Planejamento",
+                new URL(app.planejamento, location.href).href);
+              b.title = `Planejamento de ${app.nome}`;
+              acoes.append(b);
+            }
+            if (!app.url) {
               c.querySelector(".cartao").classList.add("indisponivel");
               endereco.innerHTML = '<span class="badge text-bg-secondary"><i class="bi bi-hourglass-split me-1"></i>Em breve</span>';
             }
