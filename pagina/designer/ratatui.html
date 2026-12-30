@@ -1031,6 +1031,180 @@ function newScreen(name,title,cols,rows,chrome='terminal',kids=[],o={}){const f=
  const add=(arr,parent)=>arr.forEach(k=>{const {kids:kk,ktab,...c}=k;c.parent=parent;c.tab=ktab||0;if(!c.name)c.name=nextName(c.type,f);f.controls.push(c);if(kk)add(kk,c.id)});add(kids,null);return f}
 
 /* ================= modelos de tela ================= */
+/*<ap-app>*/
+/* ================= Painéis de app (as peças do layout do Holístico) em células =================
+   Cada painel desenha numa "tela" de células (RK). A mesma tela vira a prévia no designer e as
+   linhas (Line/Span) do código ratatui, então o terminal mostra o mesmo que o designer. */
+const RTAC={primary:'LightBlue',success:'Green',warning:'Yellow',danger:'LightRed',info:'Cyan',secondary:'DarkGray',dark:'White'};
+const rtaC=n=>{n=String(n??'').trim();if(!n)return 'LightBlue';if(n[0]==='#')return /^#[\da-f]{6}$/i.test(n)?n:'LightBlue';if(ANSI.includes(n))return n;return RTAC[n]||'LightBlue'};
+const RT_EMO={home:'🏠',user:'👤',heart:'❤',chart:'📈',bell:'🔔',menu:'☰',calendar:'📅',cart:'🛒',clock:'🕑',star:'⭐',search:'🔍',settings:'⚙',play:'▶',globe:'🌐',mail:'✉',chat:'💬',phone:'📱',lock:'🔒',tag:'🏷',list:'☰',grid:'▦',check:'✔',plus:'➕',info:'ℹ',warning:'⚠',edit:'✏',trash:'🗑',eye:'👁',image:'🖼',db:'🛢',link:'🔗',filter:'⛃'};
+const rtaE=m=>{m=String(m??'').trim();return m.startsWith('@')?(RT_EMO[m.slice(1)]||m.slice(1).slice(0,2)):m};
+const DG='DarkGray';
+const rtaL=s=>String(s??'').split('\n').map(x=>x.replace(/\s+$/,'')).filter(x=>x.trim());
+const rtaCells=l=>l.split('|').map(x=>x.trim());
+const rtaStar=s=>{const t=String(s??'').trim();return t.startsWith('*')?[true,t.slice(1).trim()]:[false,t]};
+const rtaNum=s=>{s=String(s??'').trim().replace(/\s|R\$|%/g,'');if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'');return parseFloat(s.replace(',','.'))||0};
+const rtaBr=v=>{if(Math.abs(v-Math.round(v))<1e-4){const s=String(Math.abs(Math.round(v))).replace(/\B(?=(\d{3})+(?!\d))/g,'.');return v<0?'-'+s:s}return v.toFixed(1).replace('.',',')};
+const rtaFaixas=s=>String(s||'').split(/[,;\n]/).map(x=>x.split(':').map(y=>y.trim())).filter(x=>x[0]!==''&&x[1]).map(([l,c])=>[rtaNum(l),c]).sort((a,b)=>b[0]-a[0]);
+const rtaCorFaixa=(v,f,u)=>{for(const [l,c] of f)if(v>=l)return rtaC(c);return f.length?rtaC(f[f.length-1][1]):rtaC(u)};
+const rtaSerie=s=>String(s??'').split(/[|;\s]+/).filter(Boolean).map(rtaNum);
+const S2=(fg,o={})=>({fg:fg||null,bg:o.bg||null,m:(o.b?MB:0)|(o.d?MD:0)|(o.x?MX:0)|(o.r?MR:0)});
+/* tela de células */
+function RK(w,h){w=Math.max(0,w);h=Math.max(0,h);const g=[];for(let y=0;y<h;y++){const r=[];for(let x=0;x<w;x++)r.push({ch:' ',fg:null,bg:null,m:0});g.push(r)}
+ const K={w,h,g,
+  put(x,y,ch,st){if(x<0||y<0||x>=w||y>=h)return;const c=g[y][x];c.ch=ch;if(st){c.fg=st.fg||null;if(st.bg)c.bg=st.bg;c.m=st.m||0}},
+  text(x,y,s,st,max){let i=0;for(const ch of String(s??'')){const k=chW(ch);if(!k)continue;if(max!=null&&i+k>max)break;if(x+i+k>w)break;K.put(x+i,y,ch,st);if(k===2)K.put(x+i+1,y,'',st);i+=k}return i},
+  center(x0,ww,y,s,st){return K.text(x0+Math.max(0,Math.floor((ww-strW(s))/2)),y,s,st,ww)},
+  right(xr,y,s,st){return K.text(Math.max(0,xr-strW(s)),y,s,st)},
+  fill(x,y,ww,hh,bg){for(let j=y;j<y+hh;j++)for(let i=x;i<x+ww;i++)if(i>=0&&j>=0&&i<w&&j<h)g[j][i].bg=bg},
+  hl(x,y,n,ch,st){for(let i=0;i<n;i++)K.put(x+i,y,ch,st)}};
+ return K}
+/* barra horizontal: n colunas, fração cheia */
+const rtaBar=(K,x,y,n,frac,cor,ch='━',vazio='─')=>{const k=Math.round(n*clamp(frac,0,1));for(let i=0;i<n;i++)K.put(x+i,y,i<k?ch:vazio,{fg:i<k?cor:DG})};
+/* ---------- modelos: (p, w, h, estado) → {K, hits:[[x,y,w,h,i]], rowOf:[linha→item]} ---------- */
+const rtaTitle=p=>p.title?(p.seta?String(p.title).replace(/\s*$/,'')+' › ':p.title):p.title;
+function rtaTabsItens(p){return rtaL(p.items).map(l=>{const [i0,n]=rtaCells(l);const [on,i]=rtaStar(i0);return {on,i,n:n||''}})}
+const rtaSel=its=>Math.max(0,its.findIndex(t=>t.on));
+const RTM={
+ AppHeader(p,w,h){const K=RK(w,h);K.text(0,0,p.title,S2(null,{b:true}));if(p.sub)K.text(0,1,p.sub,S2(DG));let x=w;[...rtaL(p.icons)].reverse().forEach(i=>{const e=rtaE(i);x-=strW(e);K.text(x,0,e,S2(null));x-=2});return {K,hits:[]}},
+ AppTabs(p,w,h,st){const K=RK(w,h),its=rtaTabsItens(p),sel=st?.sel??rtaSel(its),N=Math.max(1,its.length),sw=Math.floor(w/N),hits=[],y=h>>1,c=rtaC(p.color);
+  its.forEach((t,k)=>{const x=k*sw,ww=k===N-1?w-x:sw;const lb=p.mode==='Só nome'?t.n:p.mode==='Ícone e nome'?`${rtaE(t.i)} ${t.n}`:rtaE(t.i);const on=k===sel;
+   if(on)K.fill(x,0,ww,h,p.neutra?'Gray':c);K.center(x,ww,y,lb,on?S2('Black',{bg:p.neutra?'Gray':c,b:true}):S2(DG));hits.push([x,0,ww,h,k])});return {K,hits}},
+ AppStat(p,w,h){const K=RK(w,h),cn=p.ncolor?rtaC(p.ncolor):null;let x=K.text(0,0,p.num,S2(cn,{b:true}));if(p.unit)K.text(x+1,0,p.unit,S2(DG));
+  const sc=p.scolor?rtaC(p.scolor):null;let xs=0;if(sc&&p.status){K.text(0,1,'●',S2(sc));xs=2}if(p.status)xs+=K.text(xs,1,p.status,S2(sc,{b:true}))+2;if(p.delta)K.text(xs,1,p.delta,S2(DG));
+  const cv=sc||'Green',pct=clamp(num(p.pct),0,100),ser=rtaSerie(p.serie);
+  if(p.visual==='anel'){const t=`${'○◔◑◕●'[Math.round(pct/25)]} ${Math.round(pct)}%`;K.right(w,0,t,S2(cv,{b:true}))}
+  else if(p.visual==='faisca'&&ser.length>1&&h>2){const mn=Math.min(...ser),mx=Math.max(...ser),d=mx-mn||1,rows=Math.min(2,h-2),y0=h-rows;
+   for(let x=0;x<w;x++){const f=x/(w-1||1)*(ser.length-1),i=Math.floor(f),v=ser[i]+(ser[Math.min(i+1,ser.length-1)]-ser[i])*(f-i);let e=Math.max(1,Math.round((v-mn)/d*rows*8));for(let k=0;k<rows;k++){const q=clamp(e-k*8,0,8);if(q)K.put(x,y0+rows-1-k,EIGHTHS[q],S2(cn||'LightBlue'))}}}
+  else if(p.visual==='capsulas'&&ser.length){const mx=Math.max(1,...ser),n=ser.length,H=Math.min(h,4),x0=w-n*2;ser.forEach((v,i)=>{const x=x0+i*2,k=v/mx,c=rtaC(k>=.85?'primary':k>=.5?'success':k>=.35?'warning':'danger');for(let y=0;y<H;y++)K.put(x,y,'│',S2(DG));K.put(x,Math.round((1-k)*(H-1)),'●',S2(c))})}
+  else if(p.visual==='trilho'&&h>2)rtaBar(K,0,h-1,w,pct/100,cv);return {K,hits:[]}},
+ AppRings(p,w,h){const K=RK(w,h),its=rtaL(p.items).map(l=>{const [n,v,m,c]=rtaCells(l);return {n:n||'',v:rtaNum(v),m:rtaNum(m),c:rtaC(c||'primary')}});let y=0;if(p.center){K.center(0,w,0,p.center,S2(null,{b:true}));y=1}
+  its.forEach(it=>{K.text(0,y,'● ',S2(it.c));K.text(2,y,it.n,S2(null));const m=` / ${rtaBr(it.m)}`;K.right(w,y,m,S2(DG));K.right(w-strW(m),y,rtaBr(it.v),S2(null,{b:true}));rtaBar(K,2,y+1,w-2,it.m>0?it.v/it.m:0,it.c);y+=2});return {K,hits:[]}},
+ AppTrend(p,w,h){const K=RK(w,h),its=rtaL(p.items).map(l=>{const [r0,v]=rtaCells(l);const [hl,r]=rtaStar(r0);return {r,hl,v:rtaNum(v)}}),n=its.length;if(!n||h<3)return {K,hits:[]};
+  const tipo={linha:0,barras:1,capsulas:2}[p.tipo]??0,vals=its.map(i=>i.v),avg=vals.reduce((a,b)=>a+b,0)/n,fx=p.cores==='faixas'?rtaFaixas(p.faixas):[];
+  const mt=p.media?`${p.avgl||'Média'} ${rtaBr(Math.round(avg))}`:'',ml=mt?strW(mt)+1:0,pw=Math.max(n,w-ml),top=p.valores?1:0,bot=h-2;
+  const lo=tipo===0?Math.min(...vals):0,hi=Math.max(1,...vals),sp=hi-lo||1e-6,yOf=v=>bot-Math.round((v-lo)/sp*(bot-top)),xOf=i=>Math.floor((i+.5)*pw/n);
+  if(mt){const ya=yOf(avg);K.hl(0,ya,pw,'┄',S2(DG));K.text(pw+1,ya,mt,S2(DG))}
+  if(tipo===0)for(let i=0;i+1<n;i++){const xa=xOf(i),xb=xOf(i+1),ya=yOf(vals[i]),yb=yOf(vals[i+1]);for(let x=xa+1;x<xb;x++)K.put(x,Math.round(ya+(yb-ya)*(x-xa)/(xb-xa)),'·',S2(DG))}
+  its.forEach((it,i)=>{const x=xOf(i),y=yOf(it.v),c=rtaCorFaixa(it.v,fx,p.color);
+   if(tipo===1){const bw=pw/n>=5?2:1;for(let yy=y;yy<=bot;yy++)K.hl(x-(bw>1?1:0),yy,bw,'█',S2(c))}else{if(tipo===2)for(let yy=top;yy<=bot;yy++)K.put(x,yy,'│',S2(DG));K.put(x,y,'●',S2(c))}
+   if(p.valores&&y>0)K.center(x-3,7,y-1,rtaBr(it.v),S2(c,{b:true}));K.center(x-3,7,h-1,it.r,S2(it.hl?'LightRed':DG))});return {K,hits:[]}},
+ AppRange(p,w,h){const K=RK(w,h),fs=rtaL(p.faixas).map(l=>{const [n,a,c]=rtaCells(l);return {n:n||'',a:rtaNum(a),c:rtaC(c||'primary')}});if(!fs.length)return {K,hits:[]};
+  const v=rtaNum(p.v),mn=num(p.min),mx=fs[fs.length-1].a,cur=fs.find(f=>v<=f.a)||fs[fs.length-1],pos=x=>clamp(Math.round((x-mn)/((mx-mn)||1e-6)*(w-1)),0,w-1);
+  let x=0;if(p.nome)x=K.text(0,0,cur.n,S2(cur.c,{b:true}))+2;K.text(x,0,p.v,S2(null,{b:true}));
+  for(let i=0;i<w;i++){const val=mn+(i+.5)/w*(mx-mn);const f=fs.find(f=>val<=f.a)||fs[fs.length-1];K.put(i,2,'━',S2(f.c))}
+  const hasM=p.media!==''&&p.media!==undefined;if(hasM){const xm=pos(rtaNum(p.media));K.put(xm,1,'▾',S2(DG))}K.put(pos(v),2,'●',S2(null,{b:true}));
+  K.text(0,3,fs[0].n,S2(DG));K.right(w,3,fs[fs.length-1].n,S2(DG));if(hasM){const lb=p.avgl||'Média';const xm=pos(rtaNum(p.media));K.text(clamp(xm-(strW(lb)>>1),strW(fs[0].n)+1,w-strW(fs[fs.length-1].n)-strW(lb)-1),3,lb,S2(cur.c))}return {K,hits:[]}},
+ AppGoal(p,w,h){const K=RK(w,h),v=rtaNum(p.num),me=rtaNum(p.meta),mx=rtaNum(p.max)||Math.max(v,me)*1.3||1,c=rtaC(p.color);const x=K.text(0,0,p.num,S2(null,{b:true}));if(p.unit)K.text(x+1,0,p.unit,S2(DG));
+  if(me>0)K.right(w,0,`○ ${rtaBr(me)} ${p.unit||''}`.trim(),S2(DG));if(p.faixa)K.right(w,1,`◌ ${p.faixa}`,S2(DG));rtaBar(K,0,2,w,v/mx,c);if(me>0)K.put(clamp(Math.round(me/mx*(w-1)),0,w-1),2,'┃',S2(null,{b:true}));
+  K.text(0,3,'0',S2(DG));K.right(w,3,rtaBr(mx),S2(DG));return {K,hits:[]}},
+ AppParts(p,w,h){const K=RK(w,h),its=rtaL(p.items).map(l=>{const [n,v,a,r,c]=rtaCells(l);return {n:n||'',v:v||'',a:rtaNum(a),r:r===undefined||r===''?-1:rtaNum(r),c:rtaC(c||'primary')}});if(!its.length)return {K,hits:[]};let y=0;
+  if(p.chips){its.forEach(it=>{K.text(0,y,'■ ',S2(it.c));K.text(2,y,it.n,S2(it.c));let t=`${Math.round(it.a)}%`+(it.r>=0?` → ${Math.round(it.r)}%`:'');K.right(w,y,t,S2(DG));K.right(w-strW(t)-2,y,it.v,S2(null,{b:true}));y++});y++}
+  const lw=p.rotulos?Math.max(strW(p.l1),strW(p.l2))+1:0,bw=w-lw;
+  const bar=(yy,k,ch)=>{const tot=its.reduce((a,it)=>a+(k?Math.max(0,it.r):it.a),0)||1e-6;let xa=0;its.forEach((it,i)=>{const part=k?Math.max(0,it.r):it.a;const xb=i===its.length-1?bw:Math.round(xa+bw*part/tot);for(let x=Math.round(xa);x<xb;x++)K.put(lw+x,yy,ch,S2(it.c));xa+=bw*part/tot})};
+  if(p.rotulos)K.text(0,y,p.l1,S2(DG));bar(y,0,'█');y++;if(its.some(it=>it.r>=0)){if(p.rotulos)K.text(0,y,p.l2,S2(DG));bar(y,1,'━')}return {K,hits:[]}},
+ AppList(p,w,h,st){const K=RK(w,h),hits=[],rowOf=[];let y=0,k=0;const its=rtaListItens(p),fe=st?.feitos||its.filter(x=>x.g===undefined).map(x=>!!x.f);
+  its.forEach((it,n)=>{if(it.g!==undefined){if(n>0)y++;K.text(0,y,it.g,S2(DG,{b:true}));rowOf[y]=-1;y++;return}
+   if(n>0&&its[n-1].g===undefined){K.hl(0,y,w,'─',S2(DG));rowOf[y]=-1;y++}const c=rtaC(it.c),m=it.m,feito=p.acao==='marcar'&&fe[k];let xt=0;
+   if(m==='ponto'){K.put(1,y,'●',S2(c));xt=4}else if(/^\d{1,2}\/\w+$/.test(m)){const [d,mm]=m.split('/');K.center(0,3,y,d,S2(c,{b:true}));K.center(0,3,y+1,mm.slice(0,3),S2(c));xt=4}
+   else if(m.startsWith('@')){K.text(0,y,rtaE(m),S2(c));xt=4}else if(m){K.text(0,y,` ${m.slice(0,1)} `,S2('Black',{bg:c,b:true}));xt=4}
+   let xr=w;if(p.acao==='marcar'){K.right(xr,y,feito?'(✔)':'( )',S2(c,{b:feito}));xr-=4}else if(p.acao==='botao'){const t=` ${p.btn} `;K.right(xr,y,t,S2('Black',{bg:c,b:true}));xr-=strW(t)+1}else if(p.acao==='seta'){K.right(xr,y,'›',S2(DG));xr-=2}
+   if(it.v)xr-=K.right(xr,y,it.v,S2(null,{b:true}))+1;K.text(xt,y,it.t,feito&&p.riscar?S2(DG,{x:true}):S2(null,{b:true}),Math.max(0,xr-xt));if(it.d)K.text(xt,y+1,it.d,S2(DG),w-xt);
+   rowOf[y]=k;rowOf[y+1]=k;hits.push([0,y,w,2,k]);y+=2;k++});return {K,hits,rowOf}},
+ AppPills(p,w,h,st){const K=RK(w,h),its=rtaL(p.items).map(rtaStar),sel=st?.sel??Math.max(0,its.findIndex(x=>x[0])),c=rtaC(p.color),hits=[];let x=0,y=0;
+  its.forEach(([,t],i)=>{const s=` ${t} `,ww=strW(s);if(x+ww>w&&x>0){x=0;y+=2}K.text(x,y,s,i===sel?S2('Black',{bg:c,b:true}):S2(null,{bg:DG}));hits.push([x,y,ww,1,i]);x+=ww+1});return {K,hits}},
+ AppMonth(p,w,h,st){const K=RK(w,h),mes=st?.mes??(Math.round(num(p.ano,2026))*12+clamp(Math.round(num(p.mes,1)),1,12)-1),y=h>>1,c=rtaC('primary');K.text(1,y,'‹',S2(c,{b:true}));K.right(w-1,y,'›',S2(c,{b:true}));
+  K.center(0,w,y,`${MESES_RT[((mes%12)+12)%12]} de ${Math.floor(mes/12)}`,S2(null,{b:true}));return {K,hits:[[0,0,3,h,0],[w-3,0,3,h,1]]}},
+ AppStats(p,w,h){const K=RK(w,h);let y=0;if(p.linha){K.hl(0,0,w,'─',S2(DG));y=1}const cols=Math.max(1,Math.round(num(p.cols,3))),cw=Math.floor(w/cols);
+  rtaL(p.items).forEach((l,i)=>{const [n,v,d]=rtaCells(l);const x=(i%cols)*cw,yy=y+Math.floor(i/cols)*3;K.text(x,yy,n,S2(DG),cw-1);const xv=K.text(x,yy+1,v||'',S2(null,{b:true}),cw-1);if(d)K.text(x+xv+1,yy+1,d,S2(DG),cw-xv-2)});return {K,hits:[]}},
+ AppSavings(p,w,h){const K=RK(w,h),its=rtaL(p.items).map(l=>{const [n,g,m,pre]=rtaCells(l);const pf=pre?pre+' ':'';return {n:n||'',g:pf+(g||''),m:pf+(m||''),f:clamp(rtaNum(g)/(rtaNum(m)||1),0,1)}}),n=Math.max(1,its.length),cols=clamp(Math.floor(w/18),1,n),cw=Math.floor(w/cols),c=rtaC(p.color);
+  its.forEach((it,i)=>{const x=(i%cols)*cw,y=Math.floor(i/cols)*5;K.text(x,y,it.n,S2(DG),cw-2);K.text(x,y+1,it.g,S2(null,{b:true}),cw-2);rtaBar(K,x,y+2,cw-2,it.f,c);K.text(x,y+3,`${Math.round(it.f*100)}% de ${it.m}`,S2(DG),cw-2)});return {K,hits:[]}},
+ AppBanner(p,w,h){const K=RK(w,h),bg=(RTA_GRAD[p.grad]||RTA_GRAD.aurora),fg='#1f2328';K.fill(0,0,w,h,bg);K.text(2,1,p.title,S2(fg,{bg,b:true}),w-4);let y=3;for(const l of wrapLines(p.text||'',Math.max(1,w-4),true)){if(y>=h-1)break;K.text(2,y,l,S2(fg,{bg}),w-4);y++}
+  const n=clamp(Math.round(num(p.dots)),0,8);if(n)K.center(0,w,h-1,'━'+' •'.repeat(n-1),S2(fg,{bg}));return {K,hits:[]}},
+ AppBottomBar(p,w,h,st){const K=RK(w,h),its=rtaTabsItens(p),sel=st?.sel??rtaSel(its),N=Math.max(1,its.length),bw=w-(p.mais?6:0),sw=Math.floor(bw/N),hits=[],c=rtaC(p.color);K.hl(0,0,bw,'─',S2(DG));
+  its.forEach((t,k)=>{const x=k*sw,ww=k===N-1?bw-x:sw,on=k===sel;if(on&&p.neutra)K.fill(x,1,ww,2,'Gray');const s=on?S2(p.neutra?'Black':c,{b:true,bg:p.neutra?'Gray':null}):S2(null);K.center(x,ww,1,rtaE(t.i),s);K.center(x,ww,2,t.n,s);hits.push([x,0,ww,h,k])});
+  if(p.mais){const x=w-5;K.text(x,0,'╭───╮',S2(DG));K.text(x,1,'│',S2(DG));K.text(x+2,1,'+',S2(null,{b:true}));K.text(x+4,1,'│',S2(DG));K.text(x,2,'╰───╯',S2(DG));hits.push([x,0,5,3,N])}return {K,hits}}};
+const MESES_RT=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const RTA_GRAD={aurora:'#fde68a',ceu:'#dbeafe',menta:'#d1fae5',rosa:'#fce7f3'};
+function rtaListItens(p){return rtaL(p.items).map(l=>{if(/^#/.test(l))return {g:l.replace(/^#\s*/,'')};const [t0,d,v,m,c]=rtaCells(l);const [f,t]=rtaStar(t0);return {t,d:d||'',v:v||'',m:m||'',c:c||p.color||'primary',f}})}
+/* cliques no designer (modo de teste): mudam o item marcado com * */
+const rtaMoveStar=(s,k)=>rtaL(s).map((l,i)=>{const t=l.trim().replace(/^\*\s*/,'');return i===k?'*'+t:t}).join('\n');
+const RTA_HOT={AppTabs:(c,i)=>{c.p.items=rtaMoveStar(c.p.items,i)},AppPills:(c,i)=>{c.p.items=rtaMoveStar(c.p.items,i)},AppBottomBar:(c,i)=>{if(i<rtaL(c.p.items).length)c.p.items=rtaMoveStar(c.p.items,i)},
+ AppList:(c,i)=>{if(c.p.acao!=='marcar')return;let k=0;c.p.items=String(c.p.items).split('\n').map(l=>{if(!l.trim()||/^\s*#/.test(l))return l;const r=k++===i?(/^\s*\*/.test(l)?l.replace(/^\s*\*\s*/,''):'*'+l.trim()):l;return r}).join('\n')},
+ AppMonth:(c,i)=>{let m=clamp(Math.round(num(c.p.mes,1)),1,12)+(i?1:-1),a=Math.round(num(c.p.ano,2026));if(m>12){m=1;a++}if(m<1){m=12;a--}c.p.mes=m;c.p.ano=a}};
+function rtaDraw(c,r,p){const card=!!C[c.type].block;const inn=card?drawBlock({...p,title:rtaTitle(p)},r):(paint(r,pst(p)),r);const res=RTM[c.type](p,inn.w,inn.h);const K=res.K;
+ for(let y=0;y<K.h;y++)for(let x=0;x<K.w;x++){const q=K.g[y][x];const st={fg:q.fg,bg:q.bg,m:q.m};if(q.ch===''){const cc=cell(inn.x+x,inn.y+y);if(cc){cc.ch='';sty(cc,st)}}else if(q.ch!==' '||q.bg||q.m)put(inn.x+x,inn.y+y,q.ch,st)}
+ if(RTA_HOT[c.type])res.hits.forEach(([x,y,w,h,i])=>hot(c,inn.x+x,inn.y+y,w,h,()=>RTA_HOT[c.type](c,i)))}
+const RAC='Painéis (app)';
+const RA_COR=P('color','Cor','select',{options:Object.keys(RTAC),labels:{primary:'Destaque (LightBlue)',success:'Verde',warning:'Amarelo',danger:'Vermelho',info:'Ciano',secondary:'Cinza',dark:'Branco'},cat:'Aparência'});
+const RA_SETA=P('seta','Seta › no título','bool',{cat:'Aparência'});
+const rdef=(t,o)=>def(t,{cat:RAC,render:rtaDraw,...o});
+rdef('AppHeader',{icon:'doc',w:44,h:2,def:{title:'Seu dia',sub:'Terça-feira, 30 de dezembro',icons:'@bell\n@user'},desc:'Cabeçalho do app: título, uma linha embaixo e ícones à direita.',
+ props:[P('title','Título','text',{cat:'Aparência'}),P('sub','Linha de baixo','text',{cat:'Aparência'}),P('icons','Ícones à direita','area',{cat:'Dados',desc:'Um por linha: @nome (ex.: @bell) ou um emoji.'})]});
+rdef('AppTabs',{icon:'xpanel',w:44,h:1,def:{items:'*@home | Início\n@heart | Coração\n@clock | Sono\n@star | Metas',mode:'Ícone e nome',color:'primary',neutra:false},desc:'Abas em pílula com ícones. Clique (ou ← →) troca a aba.',
+ props:[P('items','Abas','area',{cat:'Dados',desc:'Uma por linha: @ícone | nome. * = aba ativa.'}),P('mode','Mostrar','select',{options:['Só ícones','Ícone e nome','Só nome'],cat:'Aparência'}),RA_COR,P('neutra','Aba ativa cinza','bool',{cat:'Aparência'})],focus:true});
+rdef('AppStat',{icon:'xgauge2',w:40,h:6,block:' Pontuação de energia ',def:{seta:true,num:'82',unit:'',ncolor:'',status:'Bom',scolor:'success',delta:'▲ 7',visual:'capsulas',pct:72,serie:'45 | 82 | 30 | 95 | 80 | 76 | 78'},desc:'Cartão com número grande, a situação e um desenho: anel (◕ 72%), linha, cápsulas ou barra.',
+ props:[RA_SETA,P('num','Número','text',{cat:'Dados'}),P('unit','Unidade','text',{cat:'Dados'}),P('ncolor','Cor do número','select',{options:['',...Object.keys(RTAC)],labels:{'':'Do texto'},cat:'Aparência'}),P('status','Situação','text',{cat:'Dados'}),P('scolor','Cor da situação','select',{options:[...Object.keys(RTAC),''],labels:{'':'Sem bolinha'},cat:'Aparência'}),P('delta','Variação (ex.: ▲ 7)','text',{cat:'Dados'}),
+  P('visual','Desenho','select',{options:['nenhum','anel','faisca','capsulas','trilho'],labels:{nenhum:'Nenhum',anel:'Anel (◕ 72%)',faisca:'Linha (últimos dias)',capsulas:'Cápsulas por dia',trilho:'Barra embaixo'},cat:'Aparência'}),P('pct','Anel ou barra (%)','num',{cat:'Dados'}),P('serie','Valores da linha ou das cápsulas','text',{cat:'Dados'})]});
+rdef('AppRings',{icon:'xprog',w:40,h:8,block:' Atividade de hoje ',def:{items:'Passos | 7163 | 10000 | success\nMinutos ativos | 61 | 90 | info\nCalorias | 1580 | 2000 | LightMagenta',center:''},desc:'Metas com barra (os anéis do app viram barras no terminal).',
+ props:[P('items','Metas','area',{cat:'Dados',desc:'Uma por linha: nome | valor | meta | cor'}),P('center','Linha de destaque em cima','text',{cat:'Dados'})]});
+rdef('AppTrend',{icon:'xbar',w:46,h:12,block:' Coração: tendência de 7 dias ',def:{seta:true,items:'*16 | 90\n17 | 73\n18 | 92\n19 | 57\n20 | 42\n21 | 71\n22 | 94',tipo:'linha',valores:true,media:true,avgl:'Média',cores:'faixas',faixas:'85:primary, 60:success, 50:warning, 0:danger',color:'primary'},desc:'Tendência de 7 dias: pontos, barras ou cápsulas, com a média e cor pela faixa.',
+ props:[RA_SETA,P('items','Dias','area',{cat:'Dados',desc:'Um por linha: rótulo | valor. * no rótulo = destaque.'}),P('tipo','Desenho','select',{options:['linha','barras','capsulas'],labels:{linha:'Pontos ligados',barras:'Barras',capsulas:'Cápsulas'},cat:'Aparência'}),P('valores','Mostrar os valores','bool',{cat:'Aparência'}),P('media','Linha da média','bool',{cat:'Aparência'}),P('avgl','Nome da média','text',{cat:'Aparência'}),
+  P('cores','Cores','select',{options:['faixas','unica'],labels:{faixas:'Pela faixa do valor',unica:'Uma cor só'},cat:'Aparência'}),P('faixas','Faixas (a partir de: cor)','text',{cat:'Aparência'}),RA_COR]});
+rdef('AppRange',{icon:'xgauge2',w:40,h:6,block:' Fibras ',def:{v:'70',faixas:'Muito baixo | 50 | danger\nBaixo | 80 | warning\nAdequado | 120 | primary',min:0,media:'75',avgl:'Média',nome:true},desc:'Medidor por faixas com o nome da faixa e a marca do valor.',
+ props:[P('v','Valor','text',{cat:'Dados'}),P('faixas','Faixas','area',{cat:'Dados',desc:'Da menor para a maior: nome | até | cor'}),P('min','Começa em','num',{cat:'Dados'}),P('media','Média (vazio = sem)','text',{cat:'Dados'}),P('avgl','Nome da média','text',{cat:'Aparência'}),P('nome','Nome da faixa em destaque','bool',{cat:'Aparência'})]});
+rdef('AppGoal',{icon:'xgauge2',w:40,h:6,block:' Comida de hoje ',def:{num:'930',unit:'Cal',meta:'1600',faixa:'1.440 – 1.760',max:'2080',color:'success'},desc:'Número com meta: barra até o fim e a marca ┃ da meta.',
+ props:[P('num','Valor','text',{cat:'Dados'}),P('unit','Unidade','text',{cat:'Dados'}),P('meta','Meta','text',{cat:'Dados'}),P('faixa','Faixa recomendada','text',{cat:'Dados'}),P('max','Fim da barra','text',{cat:'Dados'}),RA_COR]});
+rdef('AppParts',{icon:'xbar',w:44,h:8,block:' Nutrientes ',def:{seta:true,items:'Carboidrato | 108,8 g | 41 | 55 | LightMagenta\nGordura | 47,1 g | 39 | 25 | LightRed\nProteína | 54,2 g | 20 | 20 | warning',chips:true,rotulos:true,l1:'Atual',l2:'Recomendado'},desc:'Partes de um total: atual e recomendado.',
+ props:[RA_SETA,P('items','Partes','area',{cat:'Dados',desc:'nome | valor mostrado | % atual | % recomendado | cor'}),P('chips','Linha por parte','bool',{cat:'Aparência'}),P('rotulos','Nomes das barras','bool',{cat:'Aparência'}),P('l1','Barra de cima','text',{cat:'Aparência'}),P('l2','Barra de baixo','text',{cat:'Aparência'})]});
+rdef('AppList',{icon:'xtree',w:46,h:15,def:{items:'# Hoje\n*Tomar vitamina D | 08:00 | | @heart | success\nPagar a conta de luz | Vence hoje | R$ 182,40 | L | warning\nConsulta com a cardiologista | 15:30 · Clínica Bem | | 30/dez | primary\n# Amanhã\nComprar frutas | Lista do mercado | | F | info',acao:'marcar',btn:'Paguei',riscar:true,color:'primary'},desc:'Lista do app. Com "marcar", clique (ou Enter) marca e desmarca.',
+ props:[P('items','Itens','area',{cat:'Dados',desc:'título | detalhe | valor | marca | cor. Marca: letra, @ícone, 30/dez ou ponto. * = marcado. # Grupo.'}),P('acao','À direita','select',{options:['seta','marcar','botao','nada'],labels:{seta:'Seta ›',marcar:'Marcar ( )',botao:'Botão',nada:'Nada'},cat:'Comportamento'}),P('btn','Texto do botão','text',{cat:'Aparência'}),P('riscar','Riscar o marcado','bool',{cat:'Aparência'}),RA_COR],focus:true});
+rdef('AppPills',{icon:'xradio',w:44,h:1,def:{items:'*Todos\nGastos\nEntradas\nCartão\nPix',color:'primary'},desc:'Pílulas de filtro: uma escolhida (clique ou ← →).',
+ props:[P('items','Pílulas','area',{cat:'Dados',desc:'Uma por linha. * = escolhida.'}),RA_COR],focus:true});
+rdef('AppMonth',{icon:'xpanel',w:30,h:1,def:{mes:12,ano:2026},desc:'Seletor de mês ‹ ›: clique nas setas ou ← →.',props:[P('mes','Mês (1 a 12)','num',{cat:'Dados'}),P('ano','Ano','num',{cat:'Dados'})],focus:true});
+rdef('AppStats',{icon:'xpanel',w:46,h:3,def:{items:'Consumo | 11,2 | km/l\nCusto por km | R$ 0,58 | \nCombustível | R$ 3.480 | 12 meses',cols:3,linha:true},desc:'Números lado a lado.',
+ props:[P('items','Números','area',{cat:'Dados',desc:'nome | número | detalhe'}),P('cols','Colunas','num',{cat:'Layout'}),P('linha','Linha em cima','bool',{cat:'Aparência'})]});
+rdef('AppSavings',{icon:'xgauge2',w:44,h:4,def:{items:'Viagem | 1.200 | 3.000 | R$\nReserva | 8.400 | 10.000 | R$',color:'success'},desc:'Metas (caixinhas): quanto foi guardado.',
+ props:[P('items','Metas','area',{cat:'Dados',desc:'nome | guardado | meta | prefixo'}),RA_COR]});
+rdef('AppBanner',{icon:'doc',w:46,h:8,def:{title:'Ontem foi incrível!',text:'Você andou 2,5 vezes mais do que no dia anterior. Continue assim.',grad:'aurora',dots:4},desc:'Destaque com fundo colorido e as bolinhas do carrossel.',
+ props:[P('title','Título','text',{cat:'Aparência'}),P('text','Texto','area',{cat:'Dados'}),P('grad','Fundo','select',{options:['aurora','ceu','menta','rosa'],labels:{aurora:'Amarelo',ceu:'Céu',menta:'Menta',rosa:'Rosa'},cat:'Aparência'}),P('dots','Bolinhas','num',{cat:'Aparência'})]});
+rdef('AppBottomBar',{icon:'xpanel',w:46,h:3,def:{items:'*@home | Início\n@user | Juntos\n@globe | Descobrir\n@play | Treinos',mais:true,color:'primary',neutra:false},desc:'Barra de baixo com atalhos e o botão +. Clique (ou ← →) troca a tela.',
+ props:[P('items','Atalhos','area',{cat:'Dados',desc:'@ícone | nome. * = atual.'}),P('mais','Botão +','bool',{cat:'Aparência'}),RA_COR,P('neutra','Atalho ativo cinza','bool',{cat:'Aparência'})],focus:true});
+CATS.splice(CATS.indexOf('Gráficos')+1,0,RAC);
+
+/* ---------- código ratatui ---------- */
+function rtaLineRs(K,y){const sp=[];let cur=null;const row=K.g[y];let end=row.length;while(end>0&&row[end-1].ch===' '&&!row[end-1].bg&&!row[end-1].m)end--;
+ for(let x=0;x<end;x++){const q=row[x];if(q.ch==='')continue;const k=`${q.fg}|${q.bg}|${q.m}`;if(cur&&cur.k===k)cur.t+=q.ch;else{cur={k,t:q.ch,st:{fg:q.fg,bg:q.bg,m:q.m}};sp.push(cur)}}
+ if(!sp.length)return 'Line::default()';const one=s=>!s.st.fg&&!s.st.bg&&!s.st.m?`Span::raw(${rs(s.t)})`:`Span::styled(${rs(s.t)}, ${rstyle(s.st)})`;
+ return sp.length===1&&!sp[0].st.fg&&!sp[0].st.bg&&!sp[0].st.m?`Line::from(${rs(sp[0].t)})`:`Line::from(vec![${sp.map(one).join(', ')}])`}
+const rtaLinesRs=K=>Array.from({length:K.h},(_,y)=>rtaLineRs(K,y));
+/* tamanho por dentro do bloco (no designer) */
+function rtaInnerSize(c){const p=c.p;if(!C[c.type].block)return [c.w,c.h];const r=blockInner({...p,title:rtaTitle(p)},{x:0,y:0,w:c.w,h:c.h});return [r.w,r.h]}
+function emitAppR({c,p,n,A,ind,out,addId,fields,inits,clickArms,keyArms,foc,blockExpr,I}){const t=c.type,I2=ind+I,[w,h]=rtaInnerSize(c);
+ out.push(`${ind}// painel de app desenhado em ${w}×${h} células (o que passar da área é cortado)`);
+ if(C[t].block){const b=blockExpr({...p,title:rtaTitle(p)},ind,null);if(b){out.push(`${ind}let ${n}_bloco = ${b};`,`${ind}let ${n}_inner = ${n}_bloco.inner(${A});`,`${ind}frame.render_widget(${n}_bloco, ${A});`)}else out.push(`${ind}let ${n}_inner = ${A};`)}
+ else out.push(`${ind}let ${n}_inner = ${A};`);
+ const para=lns=>`Paragraph::new(vec![\n${lns.map(l=>`${I2}${l},`).join('\n')}\n${ind}])`;
+ const hitsOut=(v,hits)=>hits.forEach(([x,y,ww,hh,i])=>out.push(`${ind}self.alvos.push((em(${n}_inner, ${x}, ${y}, ${ww}, ${hh}), Id::${v}, ${i}));`));
+ const selKeys=(v,max)=>{keyArms.push(`Id::${v} => match k.code {\n    KeyCode::Left => { self.${n} = self.${n}.saturating_sub(1); return Acao::Nada; }\n    KeyCode::Right => { self.${n} = (self.${n} + 1).min(${max}); return Acao::Nada; }\n    _ => {}\n},`)};
+ if(t==='AppTabs'||t==='AppPills'||t==='AppBottomBar'){const v=addId(c);const its=t==='AppPills'?rtaL(p.items).map(rtaStar):rtaTabsItens(p);const N=its.length,s0=t==='AppPills'?Math.max(0,its.findIndex(x=>x[0])):rtaSel(its);
+  fields.push(`${n}: usize,`);inits.push(`${n}: ${s0},`);foc(v);const res=RTM[t](p,w,h,{sel:s0});
+  out.push(`${ind}let ${n}_linhas = match self.${n} {`);for(let k=0;k<N;k++){const K=RTM[t](p,w,h,{sel:k}).K;out.push(`${I2}${k===N-1?'_':k} => vec![`,...rtaLinesRs(K).map(l=>`${I2}${I}${l},`),`${I2}],`)}if(!N)out.push(`${I2}_ => vec![],`);out.push(`${ind}};`);
+  out.push(`${ind}frame.render_widget(Paragraph::new(${n}_linhas)${styleCall(pst(p))}, ${n}_inner);`);hitsOut(v,res.hits);selKeys(v,Math.max(0,N-1));
+  clickArms.push(t==='AppBottomBar'&&p.mais?`Id::${v} => {\n    if i == ${N} {\n        // TODO: botão + tocado\n    } else {\n        self.${n} = i;\n    }\n}`:`Id::${v} => self.${n} = i,`);return}
+ if(t==='AppList'){const its=rtaListItens(p).filter(x=>x.g===undefined);const v=addId(c);foc(v);fields.push(`${n}: Vec<bool>,`);inits.push(`${n}: vec![${its.map(x=>String(!!x.f)).join(', ')}],`);
+  const A0=RTM.AppList(p,w,h,{feitos:its.map(()=>false)}),A1=RTM.AppList(p,w,h,{feitos:its.map(()=>true)});const L0=rtaLinesRs(A0.K),L1=rtaLinesRs(A1.K);
+  out.push(`${ind}let ${n}_linhas = vec![`);L0.forEach((l,y)=>{if(l===L1[y]||A0.rowOf[y]===undefined||A0.rowOf[y]<0)out.push(`${I2}${l},`);else out.push(`${I2}if self.${n}[${A0.rowOf[y]}] {`,`${I2}${I}${L1[y]}`,`${I2}} else {`,`${I2}${I}${l}`,`${I2}},`)});out.push(`${ind}];`);
+  out.push(`${ind}frame.render_widget(Paragraph::new(${n}_linhas)${styleCall(pst(p))}, ${n}_inner);`);hitsOut(v,A0.hits);
+  clickArms.push(p.acao==='marcar'?`Id::${v} => {\n    if let Some(f) = self.${n}.get_mut(i) {\n        *f = !*f;\n    }\n}`:`Id::${v} => {\n    // TODO: item i da lista tocado\n}`);return}
+ if(t==='AppMonth'){const v=addId(c);foc(v);const m0=Math.round(num(p.ano,2026))*12+clamp(Math.round(num(p.mes,1)),1,12)-1;fields.push(`/// mês escolhido: ano * 12 + mês - 1`,`${n}: i32,`);inits.push(`${n}: ${m0},`);const y=h>>1,col=rcol(rtaC('primary'));
+  out.push(`${ind}let ${n}_meses = [${MESES_RT.map(rs).join(', ')}];`,`${ind}let ${n}_texto = format!("{} de {}", ${n}_meses[self.${n}.rem_euclid(12) as usize], self.${n}.div_euclid(12));`,
+   `${ind}let ${n}_linha = Rect { y: ${n}_inner.y + ${y}, height: 1, ..${n}_inner };`,`${ind}frame.render_widget(Line::from(Span::styled(${n}_texto, Style::new().add_modifier(Modifier::BOLD))).centered(), ${n}_linha);`,
+   `${ind}frame.render_widget(Line::from(vec![Span::raw(" "), Span::styled("‹", Style::new().fg(${col}).add_modifier(Modifier::BOLD))]), ${n}_linha);`,`${ind}frame.render_widget(Line::from(vec![Span::styled("›", Style::new().fg(${col}).add_modifier(Modifier::BOLD)), Span::raw(" ")]).right_aligned(), ${n}_linha);`);
+  out.push(`${ind}self.alvos.push((em(${n}_inner, 0, 0, 3, ${h}), Id::${v}, 0));`,`${ind}self.alvos.push((Rect { x: ${n}_inner.right().saturating_sub(3), width: 3.min(${n}_inner.width), ..${n}_inner }, Id::${v}, 1));`);
+  keyArms.push(`Id::${v} => match k.code {\n    KeyCode::Left => { self.${n} -= 1; return Acao::Nada; }\n    KeyCode::Right => { self.${n} += 1; return Acao::Nada; }\n    _ => {}\n},`);clickArms.push(`Id::${v} => {\n    if i == 0 {\n        self.${n} -= 1;\n    } else {\n        self.${n} += 1;\n    }\n}`);return}
+ const K=RTM[t](p,w,h).K;out.push(`${ind}frame.render_widget(${para(rtaLinesRs(K))}${styleCall(pst(p))}, ${n}_inner);`)}
+/*</ap-app>*/
 const TPL={
  blank:()=>newScreen('Tela'+(PJ?PJ.forms.length+1:1),'Nova tela',80,24),
  monitor:()=>newScreen('Monitor','monitor — servidor-01',100,30,'terminal',[
@@ -1086,6 +1260,19 @@ const TPL={
  ],{notes:'Diálogo de confirmação por cima da lista. Esc ou "Cancelar" fecha.'})
 };
 const TPL_INFO=[['blank','Tela em branco','Terminal 80×24 vazio'],['monitor','Painel de monitor','Menu, abas, lista, medidores, gráfico e tabela'],['cadastro','Formulário','Campos, opções, caixas e botões'],['arquivos','Gerenciador de arquivos','Dois painéis e teclas F, estilo clássico'],['git','Cliente git','Painéis empilhados e diff colorido'],['dialogo','Diálogo','Popup de confirmação sobre a tela']];
+/*<ap-tpl>*/
+TPL.painel=()=>newScreen('PainelApp','Seu dia',48,56,'terminal',[
+ mk('AppHeader',1,0,46,2,{},{name:'cabecalho'}),
+ mk('AppTabs',1,3,46,1,{},{name:'abas'}),
+ mk('AppStat',1,5,46,6,{},{name:'energia'}),
+ mk('AppRings',1,11,46,8,{},{name:'atividade'}),
+ mk('AppTrend',1,19,46,12,{},{name:'coracao'}),
+ mk('AppPills',1,32,46,1,{items:'*Hoje\nAmanhã\nSemana'},{name:'filtro'}),
+ mk('AppList',1,34,46,15,{},{name:'tarefas'}),
+ mk('AppMonth',9,50,30,1,{},{name:'mes'}),
+ mk('AppBottomBar',1,52,46,3,{},{name:'navegacao'})]);
+TPL_INFO.push(['painel','Painel de app','Cartões, metas, tendência e lista (como no Holístico)']);
+/*</ap-tpl>*/
 function defaultProject(){PJ={version:2,app:'ratatui-designer',name:'Meu app de terminal',theme:'vscode',forms:[]};PJ.forms=[TPL.monitor(),TPL.cadastro(),TPL.arquivos(),TPL.git(),TPL.dialogo()];return PJ}
 
 /* ================= layout (em células) ================= */
@@ -1753,6 +1940,7 @@ function genScreenR(s,ctx){const f=s.f,I='    ';
   const withBlock=(expr,foco)=>{const b=blk(foco);return b?`${expr}\n${I2}.block(${b})`:expr};
   const innerOf=(foco)=>{const b=blk(foco);if(!b){out.push(`${ind}let ${n}_inner = ${A};`);return}out.push(`${ind}let ${n}_bloco = ${b};`,`${ind}let ${n}_inner = ${n}_bloco.inner(${A});`,`${ind}frame.render_widget(${n}_bloco${styleCall(st)?`.style(${rstyle(st)})`:''}, ${A});`)};
   const foc=v=>{out.push(`${ind}let ${n}_foco = self.foco == Some(Id::${v});`);out.push(`${ind}self.ordem.push(Id::${v});`);return `${n}_foco`};
+  if(RTM[t]){emitAppR({c,p,n,A,ind,out,addId,fields,inits,clickArms,keyArms,foc,blockExpr,I});return}
   switch(t){
   case 'Block':{const b=blk();out.push(`${ind}let ${n}_bloco = ${b||'Block::new()'}${styleCall(st)};`,`${ind}let ${n}_inner = ${n}_bloco.inner(${A});`,`${ind}frame.render_widget(${n}_bloco, ${A});`);emitKids(c.id+':0',`${n}_inner`,ind,out);break}
   case 'TableLayout':{const b=blk();out.push(`${ind}// tabela de layout: colunas "${p.columns||'Auto, *'}"; as linhas têm a altura do maior widget`,`${ind}let ${n}_bloco = ${b||'Block::new()'}${styleCall(st)};`,`${ind}let ${n}_inner = ${n}_bloco.inner(${A});`,`${ind}frame.render_widget(${n}_bloco, ${A});`);
