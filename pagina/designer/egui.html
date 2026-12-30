@@ -1058,6 +1058,961 @@ def('TableLayout',{cat:'Contêineres',icon:'grid',w:340,h:150,overflow:true,def:
 def('Formulário',{cat:'Contêineres',icon:'xtext',preset:true,w:360,h:150,desc:'Cria um formulário pronto: uma TableLayout com um rótulo e um campo por linha, já alinhados. Você digita os nomes dos campos.'});
 
 const CATS=['Controles comuns','Contêineres','Menus e barras','Dados','Desenho e anotações'];
+/*<ap-app>*/
+/* ================= Painéis de app (as peças do layout do Holístico) =================
+   Desenho no designer (SVG) com as mesmas medidas dos helpers ap_* do código Rust. */
+const AP_CORES=['primary','success','warning','danger','info','secondary'];
+const AP_COR_LBL={primary:'Destaque do tema',success:'Verde (sucesso)',warning:'Amarelo (atenção)',danger:'Laranja (perigo)',info:'Azul-petróleo (informação)',secondary:'Cinza'};
+const apCol=n=>{n=String(n??'').trim();if(/^#[\da-f]{6}$/i.test(n))return T.mono?T.text:n;if(T.mono)return n==='secondary'?T.dim:T.text;
+ return {success:'#2f9e44',warning:'#f59f00',danger:'#e8590c',info:'#1098ad',secondary:T.dim,dark:T.text}[n]||T.accent};
+const apTrack=()=>T.grid,apBg=()=>T.ctrl;
+const apL=s=>String(s??'').split('\n').map(x=>x.replace(/\s+$/,'')).filter(x=>x.trim());
+const apCells=l=>l.split('|').map(x=>x.trim());
+const apStar=s=>{const t=String(s??'').trim();return t.startsWith('*')?[true,t.slice(1).trim()]:[false,t]};
+const apNum=s=>{s=String(s??'').trim().replace(/\s|R\$|%/g,'');if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s))s=s.replace(/\./g,'');return parseFloat(s.replace(',','.'))||0};
+const apBr=v=>{if(Math.abs(v-Math.round(v))<1e-4){const s=String(Math.abs(Math.round(v))).replace(/\B(?=(\d{3})+(?!\d))/g,'.');return v<0?'-'+s:s}return v.toFixed(1).replace('.',',')};
+const apFaixas=s=>String(s||'').split(/[,;\n]/).map(x=>x.split(':').map(y=>y.trim())).filter(x=>x[0]!==''&&x[1]).map(([l,c])=>[apNum(l),c]).sort((a,b)=>b[0]-a[0]);
+const apCorFaixa=(v,f,u)=>{for(const [l,c] of f)if(v>=l)return apCol(c);return f.length?apCol(f[f.length-1][1]):apCol(u)};
+const apSerie=s=>String(s??'').split(/[|;\s]+/).filter(Boolean).map(apNum);
+const apF=(s,b)=>({...FONT,s,b:!!b});
+/* texto com âncora no topo (como Align2::LEFT_TOP do egui) */
+const apT=(x,y,s,size,fill,o={})=>tx(x,y+size*.62,s,{font:apF(size,o.b),fill,anchor:o.anchor});
+const apC=(x,y,s,size,fill,o={})=>tx(x,y,s,{font:apF(size,o.b),fill,anchor:o.anchor});
+const apW=(s,size)=>String(s??'').length*size*.56;
+const apCard=(w,h,on)=>on?rr(0,0,w,h,apBg(),T.border,Math.min(14,T.r*3.5||14)):'';
+function apHead(p,w){if(!p.title&&!p.seta)return 14;let s=apC(16,22,p.title||'',15,T.text,{b:true});if(p.seta)s+=apC(w-16,21,'›',24,T.dim,{anchor:'end'});apHead.s=s;return 42}
+const apHeadS=(p,w)=>{apHead.s='';const y=apHead(p,w);return [y,apHead.s]};
+function apArc(cx,cy,r,wd,frac,col){let s=`<circle cx="${R1(cx)}" cy="${R1(cy)}" r="${R1(r)}" fill="none" stroke="${apTrack()}" stroke-width="${R1(wd)}"/>`;frac=clamp(frac,0,1);if(frac<=0)return s;
+ const c=2*Math.PI*r;return s+`<circle cx="${R1(cx)}" cy="${R1(cy)}" r="${R1(r)}" fill="none" stroke="${col}" stroke-width="${R1(wd)}" stroke-linecap="round" stroke-dasharray="${R1(c*frac)} ${R1(c)}" transform="rotate(-90 ${R1(cx)} ${R1(cy)})"/>`}
+/* ícone do designer (@nome) ou texto (letra, emoji) */
+function apIco(m,cx,cy,size,col){m=String(m??'').trim();if(m.startsWith('@')){const n=m.slice(1);if(ICONS[n]||xicon(n))return ico(n,cx-size/2,cy-size/2,size,col,1.8);return apC(cx,cy,EMO[n]||n,size,col,{anchor:'middle'})}return apC(cx,cy,m,size,col,{anchor:'middle'})}
+const apEmo=m=>{m=String(m??'').trim();return m.startsWith('@')?(EMO[m.slice(1)]||m.slice(1)):m};
+const APV={nenhum:0,anel:1,faisca:2,capsulas:3,trilho:4};
+const AP_SEL_COR=P('color','Cor','select',{options:AP_CORES,labels:AP_COR_LBL,cat:'Aparência'});
+const AP_CARD=P('card','Dentro de um cartão','bool',{cat:'Aparência'});
+const AP_TIT=P('title','Título','text',{cat:'Aparência'}),AP_SETA=P('seta','Seta › no título (abre)','bool',{cat:'Aparência'});
+const APC='Painéis (app)';
+def('AppHeader',{cat:APC,icon:'home',w:328,h:56,def:{title:'Seu dia',sub:'Terça-feira, 30 de dezembro',icons:'@bell\n@user\n@menu'},desc:'Cabeçalho do app: título grande, uma linha embaixo e ícones à direita.',
+ props:[AP_TIT,P('sub','Linha de baixo','text',{cat:'Aparência'}),P('icons','Ícones à direita','list',{cat:'Dados',help:'Um por linha: @nome do ícone (ex.: @bell) ou um emoji.'})],
+ render:(c,w,h,p)=>{const yt=p.sub?h/2-10:h/2;let s=apC(0,yt,p.title,26,T.text,{b:true});if(p.sub)s+=apC(0,yt+24,p.sub,13,T.dim);let x=w-22;[...apL(p.icons)].reverse().forEach(i=>{s+=apIco(i,x,h/2,20,T.text);x-=44});return s}});
+def('AppTabs',{cat:APC,icon:'grid',w:328,h:48,def:{items:'*@home | Início\n@heart | Coração\n@clock | Sono\n@star | Metas\n@chart | Dados',mode:'Só ícones',color:'primary',neutra:false},desc:'Abas em pílula com ícones (como no app de saúde).',
+ props:[P('items','Abas','list',{cat:'Dados',help:'Uma por linha: @ícone | nome. * = aba ativa.'}),P('mode','Mostrar','select',{options:['Só ícones','Ícone e nome','Só nome'],cat:'Aparência'}),AP_SEL_COR,P('neutra','Aba ativa branca (como cartão)','bool',{cat:'Aparência'})],
+ render:(c,w,h,p)=>{const its=apL(p.items).map(l=>{const [i0,n]=apCells(l);const [on,i]=apStar(i0);return {on,i,n:n||''}});const N=Math.max(1,its.length),sw=(w-8)/N;let s=rr(0,0,w,h,apTrack(),'none',h/2);
+  its.forEach((t,k)=>{const x=4+k*sw,cx=x+sw/2,cy=h/2;const fg=t.on?(p.neutra?T.text:T.accentText):T.dim;if(t.on)s+=rr(x,4,sw,h-8,p.neutra?apBg():apCol(p.color),'none',(h-8)/2);
+   if(p.mode==='Só nome')s+=apC(cx,cy,t.n,14,fg,{anchor:'middle',b:t.on});else if(p.mode==='Ícone e nome'){const tw=apW(t.n,14)+24;s+=apIco(t.i,cx-tw/2+9,cy,17,fg)+apC(cx-tw/2+24,cy,t.n,14,fg,{b:t.on})}else s+=apIco(t.i,cx,cy,19,fg)});return s}});
+def('AppStat',{cat:APC,icon:'chart',w:300,h:150,def:{title:'Pontuação de energia',seta:true,num:'82',unit:'',ncolor:'',status:'Bom',scolor:'success',delta:'▲ 7',visual:'capsulas',pct:72,serie:'45 | 82 | 30 | 95 | 80 | 76 | 78',card:true},desc:'Cartão com um número grande, a situação e um desenho ao lado (anel, linha, cápsulas ou barra).',
+ props:[AP_TIT,AP_SETA,P('num','Número grande','text',{cat:'Dados'}),P('unit','Unidade','text',{cat:'Dados'}),P('ncolor','Cor do número','select',{options:['',...AP_CORES],labels:{'':'Do texto',...AP_COR_LBL},cat:'Aparência'}),P('status','Situação','text',{cat:'Dados'}),P('scolor','Cor da situação','select',{options:[...AP_CORES,''],labels:{...AP_COR_LBL,'':'Sem bolinha'},cat:'Aparência'}),P('delta','Variação (ex.: ▲ 7)','text',{cat:'Dados'}),
+  P('visual','Desenho','select',{options:['nenhum','anel','faisca','capsulas','trilho'],labels:{nenhum:'Nenhum',anel:'Anel',faisca:'Linha (últimos dias)',capsulas:'Cápsulas por dia',trilho:'Barra embaixo'},cat:'Aparência'}),P('pct','Anel ou barra (%)','num',{cat:'Dados'}),P('serie','Valores da linha ou das cápsulas','text',{cat:'Dados',help:'Separados por | ou espaço.'}),AP_CARD],
+ render:(c,w,h,p)=>{const [top,hd]=apHeadS(p,w);let s=apCard(w,h,p.card)+hd;const cn=p.ncolor?apCol(p.ncolor):T.text;s+=apT(16,top,p.num,36,cn,{b:true});const nw=apW(p.num,36)*.95;
+  if(p.unit)s+=apC(16+nw+6,top+30,p.unit,14,T.dim);const ys=top+54;let xs=16;const sc=p.scolor?apCol(p.scolor):T.text;
+  if(p.scolor&&p.status){s+=`<circle cx="${xs+5}" cy="${ys}" r="5" fill="${sc}"/>`;xs+=15}if(p.status){s+=apC(xs,ys,p.status,14,sc,{b:true});xs+=apW(p.status,14)+8}
+  if(p.delta){const dw=apW(p.delta,12)+14;s+=rr(xs,ys-10,dw,20,'none',T.border,10)+apC(xs+dw/2,ys,p.delta,12,T.dim,{anchor:'middle'})}
+  const cv=p.scolor?apCol(p.scolor):apCol('success'),pct=clamp(num(p.pct),0,100),ser=apSerie(p.serie);
+  if(p.visual==='anel'){const cx=w-52,cy=top+32;s+=apArc(cx,cy,30,7,pct/100,cv)+apC(cx,cy,Math.round(pct)+'%',14,T.text,{anchor:'middle',b:true})}
+  else if(p.visual==='faisca'&&ser.length>1){const mn=Math.min(...ser),mx=Math.max(...ser),d=mx-mn||1,x0=16,x1=w-16,y0=top+70;s+=`<polyline points="${ser.map((v,i)=>R1(x0+(x1-x0)*i/(ser.length-1))+','+R1(y0+32-(v-mn)/d*28)).join(' ')}" fill="none" stroke="${p.ncolor?cn:apCol('primary')}" stroke-width="2.2" stroke-linejoin="round"/>`}
+  else if(p.visual==='capsulas'&&ser.length){const mx=Math.max(1,...ser),n=ser.length,alt=64,st=17,x0=w-16-n*st+7;ser.forEach((v,i)=>{const cx=x0+i*st+5,k=v/mx;s+=rr(cx-5,top,10,alt,apTrack(),'none',5)+`<circle cx="${R1(cx)}" cy="${R1(top+alt-2-k*(alt-4))}" r="8" fill="${apCol(k>=.85?'primary':k>=.5?'success':k>=.35?'warning':'danger')}"/>`})}
+  else if(p.visual==='trilho'){s+=rr(16,top+72,w-32,7,apTrack(),'none',3.5)+rr(16,top+72,(w-32)*pct/100,7,cv,'none',3.5)}return s}});
+def('AppRings',{cat:APC,icon:'chart',w:340,h:170,def:{title:'Atividade de hoje',items:'Passos | 7163 | 10000 | success\nMinutos ativos | 61 | 90 | info\nCalorias | 1580 | 2000 | #d63384',center:'',legend:'lado',size:110,card:true},desc:'Anéis de progresso, um dentro do outro, com a legenda.',
+ props:[AP_TIT,P('items','Anéis','list',{cat:'Dados',help:'Um por linha: nome | valor | meta | cor (primary, success... ou #hex).'}),P('center','Texto no meio','text',{cat:'Dados'}),P('legend','Legenda','select',{options:['lado','baixo','nenhuma'],labels:{lado:'Ao lado',baixo:'Embaixo',nenhuma:'Sem legenda'},cat:'Aparência'}),P('size','Tamanho do anel (px)','num',{cat:'Layout'}),AP_CARD],
+ render:(c,w,h,p)=>{const [top,hd]=apHeadS(p,w);let s=apCard(w,h,p.card)+hd;const its=apL(p.items).map(l=>{const [n,v,m,c]=apCells(l);return {n,v:apNum(v),m:apNum(m),c:c||'primary'}});const S=num(p.size)||110,n=Math.max(1,its.length),wd=clamp(30/n,6,10)*S/100,cx=16+S/2,cy=top+S/2;let r=S/2-wd/2-1;
+  its.forEach(it=>{s+=apArc(cx,cy,r,wd,it.m>0?it.v/it.m:0,apCol(it.c));r-=wd+2.5*S/100});if(p.center)s+=apC(cx,cy,p.center,S*.19,T.text,{anchor:'middle',b:true});
+  if(p.legend!=='nenhuma'){let [lx,ly]=p.legend==='lado'?[36+S,cy-its.length*11+11]:[16,top+S+18];its.forEach(it=>{const vt=apBr(it.v);s+=`<circle cx="${lx+5}" cy="${R1(ly)}" r="5" fill="${apCol(it.c)}"/>`+apC(lx+16,ly,vt,15,T.text,{b:true})+apC(lx+16+apW(vt,15)+6,ly,`${it.n} / ${apBr(it.m)}`,13,T.dim);ly+=22})}return s}});
+function apTrendSVG(p,w,h){const [top,hd]=apHeadS(p,w);let s=apCard(w,h,p.card)+hd;const its=apL(p.items).map(l=>{const [r0,v]=apCells(l);const [hl,r]=apStar(r0);return {r,hl,v:apNum(v)}});const n=its.length;if(!n)return s;
+ const tipo={linha:0,barras:1,capsulas:2}[p.tipo]??0,vals=its.map(i=>i.v),avg=vals.reduce((a,b)=>a+b,0)/n,fx=p.cores==='faixas'?apFaixas(p.faixas):[];
+ const mt=p.media?`${p.avgl||'Média'} ${apBr(Math.round(avg))}`:'',cx=p.media?Math.max(52,apW(mt,11)+14):0,x0=16,x1=w-16-(cx?cx+8:0),yT=top+22,yB=h-36;
+ const lo=tipo===0?Math.min(...vals):0,hi=Math.max(1,...vals),sp=hi-lo||1e-6,yOf=v=>yB-(v-lo)/sp*(yB-yT),xOf=i=>x0+(x1-x0)*(i+.5)/n;
+ if(p.media){const ya=yOf(avg);s+=ln(12,ya,x1+4,ya,T.dim,1,'stroke-dasharray="3 4"')+rr(x1+8,ya-10,cx,20,apBg(),T.border,5)+apC(x1+8+cx/2,ya,mt,11,T.dim,{anchor:'middle'})}
+ if(tipo===0)s+=`<polyline points="${its.map((it,i)=>R1(xOf(i))+','+R1(yOf(it.v))).join(' ')}" fill="none" stroke="${apTrack()}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>`;
+ its.forEach((it,i)=>{const x=xOf(i),y=yOf(it.v),c=apCorFaixa(it.v,fx,p.color);
+  if(tipo===1)s+=rr(x-5,y,10,Math.max(3,yB-y),c,'none',5);else if(tipo===2)s+=rr(x-6,yT-6,12,yB-yT+12,apTrack(),'none',6)+`<circle cx="${R1(x)}" cy="${R1(y)}" r="6" fill="${c}"/>`;
+  else s+=`<circle cx="${R1(x)}" cy="${R1(y)}" r="7" fill="${apBg()}"/><circle cx="${R1(x)}" cy="${R1(y)}" r="5.5" fill="${c}"/>`;
+  if(p.valores)s+=apC(x,y-17,apBr(it.v),14,c,{anchor:'middle',b:true});s+=apC(x,h-16,it.r,12,it.hl?apCol('danger'):T.dim,{anchor:'middle'})});return s}
+def('AppTrend',{cat:APC,icon:'chart',w:330,h:200,def:{title:'Coração: tendência de 7 dias',seta:true,items:'*16 | 90\n17 | 73\n18 | 92\n19 | 57\n20 | 42\n21 | 71\n22 | 94',tipo:'linha',valores:true,media:true,avgl:'Média',cores:'faixas',faixas:'85:primary, 60:success, 50:warning, 0:danger',color:'primary',card:true},desc:'Tendência de 7 dias: linha com pontos, barras finas ou cápsulas, com média e cor pela faixa do valor.',
+ props:[AP_TIT,AP_SETA,P('items','Dias','list',{cat:'Dados',help:'Um por linha: rótulo | valor. Rótulo com * fica em destaque (ex.: domingo).'}),P('tipo','Desenho','select',{options:['linha','barras','capsulas'],labels:{linha:'Linha com pontos',barras:'Barras finas',capsulas:'Cápsulas'},cat:'Aparência'}),P('valores','Mostrar os valores','bool',{cat:'Aparência'}),P('media','Linha da média','bool',{cat:'Aparência'}),P('avgl','Nome da média','text',{cat:'Aparência'}),
+  P('cores','Cores','select',{options:['faixas','unica'],labels:{faixas:'Pela faixa do valor',unica:'Uma cor só'},cat:'Aparência'}),P('faixas','Faixas (a partir de: cor)','text',{cat:'Aparência',help:'Do maior para o menor, ex.: 85:primary, 60:success, 50:warning, 0:danger'}),AP_SEL_COR,AP_CARD],
+ render:(c,w,h,p)=>apTrendSVG(p,w,h)});
+def('AppRange',{cat:APC,icon:'chart',w:300,h:170,def:{title:'Fibras',v:'70',faixas:'Muito baixo | 50 | danger\nBaixo | 80 | warning\nAdequado | 120 | primary',min:0,media:'75',avgl:'Média',nome:true,card:true},desc:'Medidor por faixas: o nome da faixa em destaque e a marca do valor na barra.',
+ props:[AP_TIT,P('v','Valor','text',{cat:'Dados'}),P('faixas','Faixas','list',{cat:'Dados',help:'Uma por linha, da menor para a maior: nome | até | cor'}),P('min','Começa em','num',{cat:'Dados'}),P('media','Média (vazio = sem)','text',{cat:'Dados'}),P('avgl','Nome da média','text',{cat:'Aparência'}),P('nome','Nome da faixa em destaque','bool',{cat:'Aparência'}),AP_CARD],
+ render:(c,w,h,p)=>{let [y,hd]=apHeadS(p,w);let s=apCard(w,h,p.card)+hd;const fs=apL(p.faixas).map(l=>{const [n,a,c]=apCells(l);return {n,a:apNum(a),c:c||'primary'}});if(!fs.length)return s;const v=apNum(p.v),mn=num(p.min),mx=fs[fs.length-1].a,cur=fs.find(f=>v<=f.a)||fs[fs.length-1],cor=apCol(cur.c),W=w-32,pos=x=>16+W*clamp((x-mn)/((mx-mn)||1e-6),0,1);
+  if(p.nome){s+=apT(16,y,cur.n,34,cor,{b:true});y+=42}s+=apT(16,y,p.v,22,T.text,{b:true});y+=42;let ini=mn;fs.forEach(f=>{const a=pos(ini),b=pos(f.a);if(b-a>3)s+=rr(a+1.5,y-6,b-a-3,12,apCol(f.c),'none',4);ini=f.a});
+  if(p.media!==''&&p.media!==undefined){const xm=pos(apNum(p.media));s+=ln(xm,y-11,xm,y+11,T.dim,1.5,'stroke-dasharray="3 3"')+apC(xm,y+20,p.avgl||'Média',12,cor,{anchor:'middle'})}
+  s+=`<circle cx="${R1(pos(v))}" cy="${y}" r="10" fill="${cor}"/><circle cx="${R1(pos(v))}" cy="${y}" r="6" fill="${apBg()}"/>`+apC(16,y+20,fs[0].n,12,T.dim)+apC(w-16,y+20,fs[fs.length-1].n,12,T.dim,{anchor:'end'});return s}});
+def('AppGoal',{cat:APC,icon:'chart',w:300,h:150,def:{title:'Comida de hoje',num:'930',unit:'Cal',meta:'1600',faixa:'1.440 – 1.760',max:'2080',color:'success',card:true},desc:'Número com meta: a barra até o fim, a marca da meta e a faixa recomendada.',
+ props:[AP_TIT,P('num','Valor','text',{cat:'Dados'}),P('unit','Unidade','text',{cat:'Dados'}),P('meta','Meta','text',{cat:'Dados'}),P('faixa','Faixa recomendada (texto)','text',{cat:'Dados'}),P('max','Fim da barra','text',{cat:'Dados'}),AP_SEL_COR,AP_CARD],
+ render:(c,w,h,p)=>{const [top,hd]=apHeadS(p,w);let s=apCard(w,h,p.card)+hd;const v=apNum(p.num),me=apNum(p.meta),W=w-32,mx=apNum(p.max)||Math.max(v,me)*1.3||1;s+=apT(16,top,p.num,36,T.text,{b:true})+apC(16,top+46,p.unit,13,T.dim);
+  if(me>0){const t=`${apBr(me)} ${p.unit||''}`;s+=apC(w-16,top+10,t,12,T.dim,{anchor:'end'})+`<circle cx="${R1(w-16-apW(t,12)-10)}" cy="${top+10}" r="5" fill="none" stroke="${T.dim}" stroke-width="1.5"/>`}
+  if(p.faixa)s+=apC(w-16,top+32,p.faixa,12,T.dim,{anchor:'end'})+`<circle cx="${R1(w-16-apW(p.faixa,12)-10)}" cy="${top+32}" r="6" fill="${apTrack()}"/>`;
+  const y=top+72;s+=rr(16,y-4.5,W,9,apTrack(),'none',4.5)+rr(16,y-4.5,W*clamp(v/mx,0,1),9,apCol(p.color),'none',4.5);if(me>0){const xm=16+W*clamp(me/mx,0,1);s+=`<circle cx="${R1(xm)}" cy="${y}" r="8" fill="${apBg()}"/><circle cx="${R1(xm)}" cy="${y}" r="7" fill="none" stroke="${T.dim}" stroke-width="2"/>`}
+  return s+apC(16,y+18,'0',11,T.dim)+apC(w-16,y+18,apBr(mx),11,T.dim,{anchor:'end'})}});
+function apPartesItens(p){return apL(p.items).map(l=>{const [n,v,a,r,c]=apCells(l);return {n,v:v||'',a:apNum(a),r:r===undefined||r===''?-1:apNum(r),c:c||'primary'}})}
+def('AppParts',{cat:APC,icon:'chart',w:320,h:210,def:{title:'Nutrientes',seta:true,items:'Carboidrato | 108,8 g | 41 | 55 | #a855f7\nGordura | 47,1 g | 39 | 25 | #f87171\nProteína | 54,2 g | 20 | 20 | warning',chips:true,rotulos:true,l1:'Atual',l2:'Recomendado',card:true},desc:'Barra em partes com os quadradinhos dos valores e a barra recomendada embaixo.',
+ props:[AP_TIT,AP_SETA,P('items','Partes','list',{cat:'Dados',help:'Uma por linha: nome | valor mostrado | % atual | % recomendado (opcional) | cor'}),P('chips','Quadradinhos com os valores','bool',{cat:'Aparência'}),P('rotulos','Porcentagens','bool',{cat:'Aparência'}),P('l1','Nome da barra de cima','text',{cat:'Aparência'}),P('l2','Nome da barra de baixo','text',{cat:'Aparência'}),AP_CARD],
+ render:(c,w,h,p)=>{let [y,hd]=apHeadS(p,w);let s=apCard(w,h,p.card)+hd;const its=apPartesItens(p);if(!its.length)return s;const W=w-32,n=its.length;
+  if(p.chips){const cw=(W-8*(n-1))/n;its.forEach((it,i)=>{const x=16+i*(cw+8);s+=rr(x,y,cw,54,'none',T.border,12)+apC(x+cw/2,y+15,it.n,12,apCol(it.c),{anchor:'middle'})+apC(x+cw/2,y+36,it.v,18,T.text,{anchor:'middle',b:true})});y+=66}
+  const bar=(y,alt,k,op)=>{const tot=its.reduce((a,it)=>a+(k?Math.max(0,it.r):it.a),0)||1e-6;let xa=16;its.forEach(it=>{const part=k?Math.max(0,it.r):it.a,wa=W*part/tot;if(wa>3){s+=rr(xa,y,wa-3,alt,apCol(it.c),'none',4,1,`opacity="${op}"`);if(p.rotulos)s+=apC(xa+wa-3,k?y+alt+9:y-9,Math.round(part)+'%',11,apCol(it.c),{anchor:'end',b:true})}xa+=wa})};
+  if(p.rotulos){s+=apC(16,y+6,p.l1,12,T.dim);y+=26}bar(y,12,0,1);y+=16;if(its.some(it=>it.r>=0)){bar(y,5,1,.45);if(p.rotulos)s+=apC(16,y+30,p.l2,12,T.dim)}return s}});
+function apListItens(p){return apL(p.items).map(l=>{if(/^#/.test(l))return {g:l.replace(/^#\s*/,'')};const [t0,d,v,m,c]=apCells(l);const [f,t]=apStar(t0);return {t,d:d||'',v:v||'',m:m||'',c:c||p.color||'primary',f}})}
+def('AppList',{cat:APC,icon:'list',w:350,h:262,def:{items:'# Hoje\n*Tomar vitamina D | 08:00 | | @heart | success\nPagar a conta de luz | Vence hoje | R$ 182,40 | L | warning\nConsulta com a cardiologista | 15:30 · Clínica Bem | | 30/dez | primary\n# Amanhã\nComprar frutas | Lista do mercado | | F | info',acao:'marcar',btn:'Paguei',riscar:true,color:'primary'},desc:'Lista do app: letra, ícone ou data na frente; à direita o círculo de marcar, um botão em pílula ou a seta.',
+ props:[P('items','Itens','list',{cat:'Dados',help:'Um por linha: título | detalhe | valor | marca | cor.\nMarca: uma letra (L), @ícone, data (30/dez) ou "ponto". Com * = já marcado.\nLinha com # no começo = grupo (# Hoje).'}),P('acao','À direita','select',{options:['seta','marcar','botao','nada'],labels:{seta:'Seta (abre)',marcar:'Círculo de marcar',botao:'Botão em pílula',nada:'Nada'},cat:'Comportamento'}),P('btn','Texto do botão','text',{cat:'Aparência'}),P('riscar','Riscar o que foi marcado','bool',{cat:'Aparência'}),AP_SEL_COR],
+ render:(c,w,h,p)=>{let s='',y=0,k=0;apListItens(p).forEach((it,n)=>{if(it.g!==undefined){s+=apC(4,y+20,it.g,13,T.dim);y+=30;return}if(n>0)s+=ln(0,y,w,y,T.border);const cy=y+29,cor=apCol(it.c);let dx=0;const m=it.m;
+   if(m==='ponto'){s+=`<circle cx="10" cy="${cy}" r="5" fill="${cor}"/>`;dx=20}else if(/^\d{1,2}\/\w+$/.test(m)){const [d,mm]=m.split('/');s+=rr(4,cy-22,42,44,cor,'none',10,1,'fill-opacity=".16"')+apC(25,cy-5,d,18,cor,{anchor:'middle',b:true})+apC(25,cy+12,mm,11,cor,{anchor:'middle'});dx=54}
+   else if(m){s+=`<circle cx="24" cy="${cy}" r="20" fill="${cor}" fill-opacity=".16"/>`+apIco(m,24,cy,m.startsWith('@')?18:15,cor);dx=52}
+   const xt=4+dx,feito=it.f&&p.acao==='marcar',tc=feito&&p.riscar?T.dim:T.text,yt=it.d?cy-9:cy;s+=apC(xt,yt,it.t,15,tc,{b:true});if(feito&&p.riscar)s+=ln(xt,yt,xt+apW(it.t,15),yt,tc);if(it.d)s+=apC(xt,cy+10,it.d,12.5,T.dim);
+   let xr=w-4;if(p.acao==='marcar'){const c2=xr-20;s+=feito?`<circle cx="${c2}" cy="${cy}" r="19" fill="${cor}"/>`+apC(c2,cy,'✔',16,'#fff',{anchor:'middle'}):`<circle cx="${c2}" cy="${cy}" r="18" fill="none" stroke="${cor}" stroke-width="2"/>`;xr-=50}
+   else if(p.acao==='botao'){const bw=apW(p.btn,13)+28;s+=rr(xr-bw,cy-17,bw,34,cor,'none',17)+apC(xr-bw/2,cy,p.btn,13,'#fff',{anchor:'middle',b:true});xr-=bw+10}else if(p.acao==='seta'){s+=apC(xr-4,cy,'›',24,T.dim,{anchor:'end'});xr-=24}
+   if(it.v)s+=apC(xr,cy,it.v,14,T.text,{anchor:'end',b:true});y+=58;k++});return s}});
+def('AppPills',{cat:APC,icon:'filter',w:350,h:34,def:{items:'*Todos\nGastos\nEntradas\nCartão\nPix',color:'primary'},desc:'Pílulas de filtro: uma escolhida por vez.',
+ props:[P('items','Pílulas','list',{cat:'Dados',help:'Uma por linha. * = escolhida.'}),AP_SEL_COR],
+ render:(c,w,h,p)=>{let s='',x=0,y=0;apL(p.items).forEach(l=>{const [on,t]=apStar(l);const pw=apW(t,13)+30;if(x+pw>w&&x>0){x=0;y+=42}s+=on?rr(x,y,pw,34,apCol(p.color),'none',17)+apC(x+pw/2,y+17,t,13,'#fff',{anchor:'middle',b:true}):rr(x,y,pw,34,'none',T.border,17,1.5)+apC(x+pw/2,y+17,t,13,T.text,{anchor:'middle',b:true});x+=pw+6});return s}});
+def('AppMonth',{cat:APC,icon:'calendar',w:240,h:40,def:{mes:12,ano:2026},desc:'Seletor de mês com as setas ‹ ›.',
+ props:[P('mes','Mês (1 a 12)','num',{cat:'Dados'}),P('ano','Ano','num',{cat:'Dados'})],
+ render:(c,w,h,p)=>{const m=clamp(Math.round(num(p.mes,1)),1,12);return rr(0,0,w,h,apBg(),T.border,h/2)+apC(h/2,h/2,'‹',22,apCol('primary'),{anchor:'middle'})+apC(w-h/2,h/2,'›',22,apCol('primary'),{anchor:'middle'})+apC(w/2,h/2,`${MESES[m-1]} de ${Math.round(num(p.ano,2026))}`,14,T.text,{anchor:'middle',b:true})}});
+def('AppStats',{cat:APC,icon:'grid',w:330,h:62,def:{items:'Consumo | 11,2 | km/l\nCusto por km | R$ 0,58 | \nCombustível | R$ 3.480 | em 12 meses',cols:3,linha:true},desc:'Números lado a lado, cada um com nome e detalhe.',
+ props:[P('items','Números','list',{cat:'Dados',help:'Um por linha: nome | número | detalhe'}),P('cols','Colunas','num',{cat:'Layout'}),P('linha','Linha fina em cima','bool',{cat:'Aparência'})],
+ render:(c,w,h,p)=>{let s='',y=0;if(p.linha){s+=ln(0,0,w,0,T.border);y=12}const cols=Math.max(1,Math.round(num(p.cols,3))),cw=w/cols;apL(p.items).forEach((l,i)=>{const [n,v,d]=apCells(l);const x=(i%cols)*cw,yy=y+Math.floor(i/cols)*48;s+=apC(x,yy+8,n,12,T.dim)+apC(x,yy+28,v||'',17,T.text,{b:true});if(d)s+=apC(x+apW(v,17)+5,yy+29,d,12,T.dim)});return s}});
+def('AppSavings',{cat:APC,icon:'star',w:330,h:96,def:{items:'Viagem | 1.200 | 3.000 | R$\nReserva | 8.400 | 10.000 | R$',color:'success'},desc:'Metas (caixinhas): quanto foi guardado de cada meta.',
+ props:[P('items','Metas','list',{cat:'Dados',help:'Uma por linha: nome | guardado | meta | prefixo (R$, km...)'}),AP_SEL_COR],
+ render:(c,w,h,p)=>{const its=apL(p.items).map(l=>{const [n,g,m,pre]=apCells(l);const pf=pre?pre+' ':'';return {n,g:pf+(g||''),m:pf+(m||''),f:clamp(apNum(g)/(apNum(m)||1),0,1)}});const n=Math.max(1,its.length),cols=clamp(Math.floor(w/150),1,n),rows=Math.ceil(n/cols),cw=(w-12*(cols-1))/cols,ch=(h-12*(rows-1))/rows;let s='';
+  its.forEach((it,i)=>{const x=(i%cols)*(cw+12),y=Math.floor(i/cols)*(ch+12);s+=rr(x,y,cw,ch,apTrack(),'none',12,1,'fill-opacity=".55"')+apC(x+14,y+18,it.n,12.5,T.dim)+apC(x+14,y+42,it.g,18,T.text,{b:true})+rr(x+14,y+57,cw-28,6,apTrack(),'none',3)+rr(x+14,y+57,(cw-28)*it.f,6,apCol(p.color),'none',3)+apC(x+14,y+82,`${Math.round(it.f*100)}% de ${it.m}`,12,T.dim)});return s}});
+const AP_GRAD={aurora:['#fde68a','#bfdbfe'],ceu:['#dbeafe','#ede9fe'],menta:['#d1fae5','#e0f2fe'],rosa:['#fce7f3','#ede9fe']};
+def('AppBanner',{cat:APC,icon:'star',w:330,h:150,def:{title:'Ontem foi incrível!',text:'Você andou 2,5 vezes mais do que no dia anterior. Caminhar é o melhor jeito de cuidar da saúde: continue assim.',grad:'aurora',dots:4},desc:'Cartão de destaque com fundo em gradiente e as bolinhas de carrossel.',
+ props:[AP_TIT,P('text','Texto','area',{cat:'Dados'}),P('grad','Fundo','select',{options:['aurora','ceu','menta','rosa'],labels:{aurora:'Amarelo e azul',ceu:'Céu',menta:'Menta',rosa:'Rosa'},cat:'Aparência'}),P('dots','Bolinhas (0 = nenhuma)','num',{cat:'Aparência'})],
+ render:(c,w,h,p)=>{const [a,b]=AP_GRAD[p.grad]||AP_GRAD.aurora,gid='apg'+(c.id||'x').replace(/\W/g,'');let s=`<defs><linearGradient id="${gid}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="${w}" height="${h}" rx="18" fill="url(#${gid})"/>`;
+  s+=apT(22,22,p.title,21,'#1f2328',{b:true});const words=String(p.text||'').split(/\s+/);let line='',y=58+15*.62;const mw=w-44;for(const wd of words){const t=line?line+' '+wd:wd;if(apW(t,15)>mw&&line){s+=tx(22,y,line,{font:apF(15),fill:'#1f2328'});line=wd;y+=21}else line=t}if(line)s+=tx(22,y,line,{font:apF(15),fill:'#1f2328'});
+  const n=clamp(Math.round(num(p.dots)),0,8);if(n){let x=w/2-(22+(n-1)*12)/2;const yy=h-16;for(let i=0;i<n;i++){if(!i){s+=rr(x,yy-3,20,6,'#ffffff','none',3);x+=26}else{s+=`<circle cx="${R1(x+3)}" cy="${yy}" r="3" fill="#000" fill-opacity=".18"/>`;x+=12}}}return s}});
+def('AppBottomBar',{cat:APC,icon:'home',w:340,h:64,def:{items:'*@home | Início\n@user | Juntos\n@globe | Descobrir\n@play | Exercícios',mais:true,color:'primary',neutra:false},desc:'Barra de baixo do app, com o botão redondo + ao lado.',
+ props:[P('items','Atalhos','list',{cat:'Dados',help:'Um por linha: @ícone | nome. * = tela atual.'}),P('mais','Botão redondo +','bool',{cat:'Aparência'}),AP_SEL_COR,P('neutra','Atalho ativo cinza (pílula)','bool',{cat:'Aparência'})],
+ render:(c,w,h,p)=>{const d=h-8,bw=w-(p.mais?d+10:0);let s=rr(0,4,bw,h-8,apBg(),T.border,(h-8)/2);const its=apL(p.items).map(l=>{const [i0,n]=apCells(l);const [on,i]=apStar(i0);return {on,i,n:n||''}});const N=Math.max(1,its.length),sw=(bw-8)/N;
+  its.forEach((t,k)=>{const x=4+k*sw,cx=x+sw/2,cy=h/2;if(t.on&&p.neutra)s+=rr(x,8,sw,h-16,apTrack(),'none',(h-16)/2);const fg=t.on&&!p.neutra?apCol(p.color):T.text;s+=apIco(t.i,cx,cy-8,18,fg)+apC(cx,cy+12,t.n,11,fg,{anchor:'middle',b:t.on})});
+  if(p.mais){const cx=w-d/2,cy=h/2;s+=`<circle cx="${R1(cx)}" cy="${cy}" r="${R1(d/2-.5)}" fill="${apBg()}" stroke="${T.border}"/>`+apC(cx,cy,'+',26,T.text,{anchor:'middle'})}return s}});
+CATS.splice(CATS.indexOf('Dados')+1,0,APC);
+
+/* ---------- código egui dos painéis ---------- */
+const apRsCor=v=>rs(String(v??'').trim()||'primary');
+const EG_APP={
+ AppHeader:({p,r,E,i,id})=>{E(i,`if let Some(_k) = ap_cabecalho(ui, ${r}, ${rs(id)}, ${rs(p.title||'')}, ${rs(p.sub||'')}, &[${apL(p.icons).map(x=>rs(apEmo(x))).join(', ')}]) {`);E(i+1,'// TODO: ícone _k tocado');E(i,'}')},
+ AppTabs:({c,p,r,E,i,id,field})=>{const its=apL(p.items).map(l=>{const [i0,n]=apCells(l);const [on,ic]=apStar(i0);return {on,ic,n:n||''}});const fv=field(c.name+'_aba','usize',String(Math.max(0,its.findIndex(t=>t.on))));
+  E(i,`ap_abas(ui, ${r}, ${rs(id)}, &[${its.map(t=>`(${rs(apEmo(t.ic))}, ${rs(t.n)})`).join(', ')}], ${({'Só ícones':0,'Ícone e nome':1,'Só nome':2})[p.mode]??0}, &mut ${fv}, ${apRsCor(p.color)}, ${!!p.neutra});`)},
+ AppStat:({p,r,E,i,id})=>{const ex=`ap_numero(ui, ${r}, ${rs(id)}, ${rs(p.title||'')}, ${!!p.seta}, ${rs(p.num||'')}, ${rs(p.unit||'')}, ${rs(p.ncolor||'')}, ${rs(p.status||'')}, ${rs(p.scolor||'')}, ${rs(p.delta||'')}, ${APV[p.visual]??0}, ${fl(clamp(num(p.pct),0,100))}, &[${apSerie(p.serie).map(fl).join(', ')}], ${!!p.card})`;
+  if(p.seta){E(i,`if ${ex}.clicked() {`);E(i+1,`// TODO: abrir ${p.title||'detalhes'}`);E(i,'}')}else E(i,ex+';')},
+ AppRings:({p,r,E,i})=>{const its=apL(p.items).map(l=>{const [n,v,m,c]=apCells(l);return `(${rs(n||'')}, ${fl(apNum(v))}, ${fl(apNum(m))}, ${apRsCor(c)})`});E(i,`ap_aneis(ui, ${r}, ${rs(p.title||'')}, &[${its.join(', ')}], ${rs(p.center||'')}, ${({lado:0,baixo:1,nenhuma:2})[p.legend]??0}, ${fl(num(p.size)||110)}, ${!!p.card});`)},
+ AppTrend:({p,r,E,i,id})=>{const its=apL(p.items).map(l=>{const [r0,v]=apCells(l);const [hl,rt]=apStar(r0);return {rt,hl,v:apNum(v)}});const fx=p.cores==='faixas'?apFaixas(p.faixas):[];
+  const ex=`ap_tendencia(ui, ${r}, ${rs(id)}, ${rs(p.title||'')}, ${!!p.seta}, &[${its.map(x=>rs(x.rt)).join(', ')}], &[${its.map(x=>fl(x.v)).join(', ')}], &[${its.map(x=>String(x.hl)).join(', ')}], ${({linha:0,barras:1,capsulas:2})[p.tipo]??0}, ${!!p.valores}, ${rs(p.media?(p.avgl||'Média'):'')}, &[${fx.map(([l,c])=>`(${fl(l)}, ${rs(c)})`).join(', ')}], ${apRsCor(p.color)}, ${!!p.card})`;
+  if(p.seta){E(i,`if ${ex}.clicked() {`);E(i+1,`// TODO: abrir ${p.title||'a tendência'}`);E(i,'}')}else E(i,ex+';')},
+ AppRange:({p,r,E,i})=>{const fs=apL(p.faixas).map(l=>{const [n,a,c]=apCells(l);return `(${rs(n||'')}, ${fl(apNum(a))}, ${apRsCor(c)})`});const md=p.media!==''&&p.media!==undefined?`Some(${fl(apNum(p.media))})`:'None';
+  E(i,`ap_faixa(ui, ${r}, ${rs(p.title||'')}, ${rs(p.v||'')}, ${fl(apNum(p.v))}, ${fl(num(p.min))}, &[${fs.join(', ')}], ${md}, ${rs(p.avgl||'Média')}, ${!!p.nome}, ${!!p.card});`)},
+ AppGoal:({p,r,E,i})=>E(i,`ap_meta(ui, ${r}, ${rs(p.title||'')}, ${rs(p.num||'')}, ${fl(apNum(p.num))}, ${rs(p.unit||'')}, ${fl(apNum(p.meta))}, ${rs(p.faixa||'')}, ${fl(apNum(p.max))}, ${apRsCor(p.color)}, ${!!p.card});`),
+ AppParts:({p,r,E,i})=>E(i,`ap_partes(ui, ${r}, ${rs(p.title||'')}, ${!!p.seta}, &[${apPartesItens(p).map(it=>`(${rs(it.n)}, ${rs(it.v)}, ${fl(it.a)}, ${it.r<0?'-1.0':fl(it.r)}, ${apRsCor(it.c)})`).join(', ')}], ${!!p.chips}, ${!!p.rotulos}, ${rs(p.l1||'')}, ${rs(p.l2||'')}, ${!!p.card});`),
+ AppList:({c,p,r,E,i,id,field})=>{const its=apListItens(p);const rows=its.filter(x=>x.g===undefined);const fv=field(c.name+'_feitos','Vec<bool>',`vec![${rows.map(x=>String(!!x.f)).join(', ')}]`);
+  E(i,`if let Some(_k) = ap_lista(ui, ${r}, ${rs(id)}, &[`);its.forEach(x=>E(i+1,x.g!==undefined?`(${rs('# '+x.g)}, "", "", "", ""),`:`(${rs(x.t)}, ${rs(x.d)}, ${rs(x.v)}, ${rs(apEmo(x.m))}, ${apRsCor(x.c)}),`));
+  E(i,`], ${({seta:0,marcar:1,botao:2,nada:3})[p.acao]??0}, ${rs(p.btn||'')}, ${!!p.riscar}, &mut ${fv}) {`);E(i+1,p.acao==='marcar'?'// TODO: item _k marcado ou desmarcado (o estado já mudou)':'// TODO: item _k tocado');E(i,'}')},
+ AppPills:({c,p,r,E,i,id,field})=>{const its=apL(p.items).map(apStar);const fv=field(c.name+'_escolhida','usize',String(Math.max(0,its.findIndex(x=>x[0]))));E(i,`ap_pilulas(ui, ${r}, ${rs(id)}, &[${its.map(x=>rs(x[1])).join(', ')}], &mut ${fv}, ${apRsCor(p.color)});`)},
+ AppMonth:({c,p,r,E,i,id,field})=>{const fv=field(c.name+'_mes','i32',String(Math.round(num(p.ano,2026))*12+clamp(Math.round(num(p.mes,1)),1,12)-1));E(i,`ap_mes(ui, ${r}, ${rs(id)}, &mut ${fv}); // ${fv.replace('self.','')} = ano * 12 + mês - 1`)},
+ AppStats:({p,r,E,i})=>E(i,`ap_numeros(ui, ${r}, &[${apL(p.items).map(l=>{const [n,v,d]=apCells(l);return `(${rs(n||'')}, ${rs(v||'')}, ${rs(d||'')})`}).join(', ')}], ${Math.max(1,Math.round(num(p.cols,3)))}, ${!!p.linha});`),
+ AppSavings:({p,r,E,i})=>E(i,`ap_metas(ui, ${r}, &[${apL(p.items).map(l=>{const [n,g,m,pre]=apCells(l);const pf=pre?pre+' ':'';return `(${rs(n||'')}, ${rs(pf+(g||''))}, ${rs(pf+(m||''))}, ${fl(Math.round(clamp(apNum(g)/(apNum(m)||1),0,1)*1000)/1000)})`}).join(', ')}], ${apRsCor(p.color)});`),
+ AppBanner:({p,r,E,i})=>E(i,`ap_destaque(ui, ${r}, ${rs(p.title||'')}, ${rs(p.text||'')}, ${({aurora:0,ceu:1,menta:2,rosa:3})[p.grad]??0}, ${clamp(Math.round(num(p.dots)),0,8)});`),
+ AppBottomBar:({c,p,r,E,i,id,field})=>{const its=apL(p.items).map(l=>{const [i0,n]=apCells(l);const [on,ic]=apStar(i0);return {on,ic,n:n||''}});const fv=field(c.name+'_atual','usize',String(Math.max(0,its.findIndex(t=>t.on))));
+  const ex=`ap_barra_baixo(ui, ${r}, ${rs(id)}, &[${its.map(t=>`(${rs(apEmo(t.ic))}, ${rs(t.n)})`).join(', ')}], &mut ${fv}, ${!!p.mais}, ${apRsCor(p.color)}, ${!!p.neutra})`;if(p.mais){E(i,`if ${ex} {`);E(i+1,'// TODO: botão + tocado');E(i,'}')}else E(i,ex+';')}};
+
+const HELPER_APP=`
+// ---------- painéis de app (cartões no estilo do Holístico) ----------
+// Desenhados com o Painter no retângulo de cada controle. As cores aceitam
+// "primary", "success", "warning", "danger", "info", "secondary" ou "#rrggbb".
+
+fn ap_cor(ui: &egui::Ui, nome: &str) -> egui::Color32 {
+    let v = ui.visuals();
+    if let Some(h) = nome.strip_prefix('#') {
+        if h.len() == 6 {
+            if let Ok(n) = u32::from_str_radix(h, 16) {
+                return egui::Color32::from_rgb((n >> 16) as u8, (n >> 8) as u8, n as u8);
+            }
+        }
+    }
+    match nome {
+        "success" => egui::Color32::from_rgb(47, 158, 68),
+        "warning" => egui::Color32::from_rgb(245, 159, 0),
+        "danger" => egui::Color32::from_rgb(232, 89, 12),
+        "info" => egui::Color32::from_rgb(16, 152, 173),
+        "secondary" => v.weak_text_color(),
+        "dark" => v.strong_text_color(),
+        _ => {
+            if v.dark_mode {
+                egui::Color32::from_rgb(76, 160, 255)
+            } else {
+                egui::Color32::from_rgb(0, 103, 192)
+            }
+        }
+    }
+}
+
+/// Cor pela faixa do valor: \`faixas\` do maior limite para o menor; vazia = \`unica\`.
+fn ap_cor_faixa(ui: &egui::Ui, v: f32, faixas: &[(f32, &str)], unica: &str) -> egui::Color32 {
+    for (limite, cor) in faixas {
+        if v >= *limite {
+            return ap_cor(ui, cor);
+        }
+    }
+    match faixas.last() {
+        Some((_, cor)) => ap_cor(ui, cor),
+        None => ap_cor(ui, unica),
+    }
+}
+
+fn ap_trilho(ui: &egui::Ui) -> egui::Color32 {
+    ui.visuals().widgets.inactive.bg_fill
+}
+
+fn ap_fundo(ui: &egui::Ui) -> egui::Color32 {
+    ui.visuals().extreme_bg_color
+}
+
+fn ap_cartao(ui: &egui::Ui, r: egui::Rect) {
+    let v = ui.visuals();
+    ui.painter().rect_filled(r, 14.0, v.extreme_bg_color);
+    ui.painter().rect_stroke(r, 14.0, v.widgets.noninteractive.bg_stroke, egui::StrokeKind::Inside);
+}
+
+/// Título do cartão (e a seta "›" quando abre algo). Devolve onde o conteúdo começa.
+fn ap_cabeca(ui: &egui::Ui, r: egui::Rect, titulo: &str, seta: bool) -> f32 {
+    if titulo.is_empty() && !seta {
+        return r.min.y + 14.0;
+    }
+    let p = ui.painter();
+    let v = ui.visuals();
+    p.text(egui::pos2(r.min.x + 16.0, r.min.y + 22.0), egui::Align2::LEFT_CENTER, titulo, egui::FontId::proportional(15.0), v.strong_text_color());
+    if seta {
+        p.text(egui::pos2(r.max.x - 16.0, r.min.y + 21.0), egui::Align2::RIGHT_CENTER, "›", egui::FontId::proportional(24.0), v.weak_text_color());
+    }
+    r.min.y + 42.0
+}
+
+fn ap_largura(ui: &egui::Ui, texto: &str, tam: f32) -> f32 {
+    ui.painter().layout_no_wrap(texto.to_owned(), egui::FontId::proportional(tam), egui::Color32::WHITE).size().x
+}
+
+/// Arco de progresso a partir do topo, com pontas arredondadas.
+fn ap_arco(p: &egui::Painter, c: egui::Pos2, raio: f32, larg: f32, frac: f32, cor: egui::Color32, fundo: egui::Color32) {
+    p.circle_stroke(c, raio, egui::Stroke::new(larg, fundo));
+    let frac = frac.clamp(0.0, 1.0);
+    if frac <= 0.0 {
+        return;
+    }
+    let n = ((96.0 * frac).ceil() as usize).max(2);
+    let pts: Vec<egui::Pos2> = (0..=n)
+        .map(|i| {
+            let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * frac * i as f32 / n as f32;
+            c + raio * egui::vec2(a.cos(), a.sin())
+        })
+        .collect();
+    p.circle_filled(pts[0], larg / 2.0, cor);
+    p.circle_filled(pts[n], larg / 2.0, cor);
+    p.add(egui::Shape::line(pts, egui::Stroke::new(larg, cor)));
+}
+
+fn ap_clique(ui: &mut egui::Ui, r: egui::Rect, id: &str) -> egui::Response {
+    ui.interact(r, ui.id().with(id), egui::Sense::click())
+}
+
+/// Cartão com número grande. visual: 0 nada, 1 anel, 2 linha, 3 cápsulas, 4 barra.
+#[allow(clippy::too_many_arguments)]
+fn ap_numero(
+    ui: &mut egui::Ui, r: egui::Rect, id: &str, titulo: &str, seta: bool, numero: &str, unidade: &str, cor_numero: &str,
+    situacao: &str, cor_situacao: &str, variacao: &str, visual: u8, pct: f32, serie: &[f32], cartao: bool,
+) -> egui::Response {
+    let resp = ap_clique(ui, r, id);
+    if cartao {
+        ap_cartao(ui, r);
+    }
+    let top = ap_cabeca(ui, r, titulo, seta);
+    let p = ui.painter().clone();
+    let v = ui.visuals().clone();
+    let x = r.min.x + 16.0;
+    let cn = if cor_numero.is_empty() { v.strong_text_color() } else { ap_cor(ui, cor_numero) };
+    let g = p.text(egui::pos2(x, top), egui::Align2::LEFT_TOP, numero, egui::FontId::proportional(36.0), cn);
+    if !unidade.is_empty() {
+        p.text(egui::pos2(g.max.x + 6.0, g.max.y - 8.0), egui::Align2::LEFT_BOTTOM, unidade, egui::FontId::proportional(14.0), v.weak_text_color());
+    }
+    let ys = top + 54.0;
+    let mut xs = x;
+    if !cor_situacao.is_empty() && !situacao.is_empty() {
+        p.circle_filled(egui::pos2(xs + 5.0, ys), 5.0, ap_cor(ui, cor_situacao));
+        xs += 15.0;
+    }
+    if !situacao.is_empty() {
+        let c = if cor_situacao.is_empty() { v.text_color() } else { ap_cor(ui, cor_situacao) };
+        let gs = p.text(egui::pos2(xs, ys), egui::Align2::LEFT_CENTER, situacao, egui::FontId::proportional(14.0), c);
+        xs = gs.max.x + 8.0;
+    }
+    if !variacao.is_empty() {
+        // ▲ e ▼ não estão na fonte padrão do egui: a setinha é desenhada.
+        let (seta, resto) = match variacao.chars().next() {
+            Some('▲') => (1.0_f32, variacao['▲'.len_utf8()..].trim_start()),
+            Some('▼') => (-1.0, variacao['▼'.len_utf8()..].trim_start()),
+            _ => (0.0, variacao),
+        };
+        let extra = if seta != 0.0 { 12.0 } else { 0.0 };
+        let w = ap_largura(ui, resto, 12.0) + 14.0 + extra;
+        let rv = egui::Rect::from_min_size(egui::pos2(xs, ys - 10.0), egui::vec2(w, 20.0));
+        p.rect_stroke(rv, 10.0, v.widgets.noninteractive.bg_stroke, egui::StrokeKind::Inside);
+        if seta != 0.0 {
+            let c = egui::pos2(rv.min.x + 11.0, ys);
+            let pts = vec![c + egui::vec2(-4.0, 3.0 * seta), c + egui::vec2(4.0, 3.0 * seta), c + egui::vec2(0.0, -4.0 * seta)];
+            p.add(egui::Shape::convex_polygon(pts, v.weak_text_color(), egui::Stroke::NONE));
+        }
+        p.text(egui::pos2(rv.center().x + extra / 2.0, ys), egui::Align2::CENTER_CENTER, resto, egui::FontId::proportional(12.0), v.weak_text_color());
+    }
+    let cor_v = if cor_situacao.is_empty() { ap_cor(ui, "success") } else { ap_cor(ui, cor_situacao) };
+    match visual {
+        1 => {
+            let c = egui::pos2(r.max.x - 52.0, top + 32.0);
+            ap_arco(&p, c, 30.0, 7.0, pct / 100.0, cor_v, ap_trilho(ui));
+            p.text(c, egui::Align2::CENTER_CENTER, format!("{}%", pct.round()), egui::FontId::proportional(14.0), v.strong_text_color());
+        }
+        2 if serie.len() > 1 => {
+            let (mn, mx) = serie.iter().fold((f32::MAX, f32::MIN), |a, &b| (a.0.min(b), a.1.max(b)));
+            let d = (mx - mn).max(1e-6);
+            let (x0, x1, y0) = (x, r.max.x - 16.0, top + 70.0);
+            let pts: Vec<egui::Pos2> = serie
+                .iter()
+                .enumerate()
+                .map(|(i, s)| egui::pos2(x0 + (x1 - x0) * i as f32 / (serie.len() - 1) as f32, y0 + 32.0 - (s - mn) / d * 28.0))
+                .collect();
+            let cl = if cor_numero.is_empty() { ap_cor(ui, "primary") } else { cn };
+            p.add(egui::Shape::line(pts, egui::Stroke::new(2.2_f32, cl)));
+        }
+        3 if !serie.is_empty() => {
+            let mx = serie.iter().cloned().fold(1.0_f32, f32::max);
+            let n = serie.len() as f32;
+            let (alt, passo) = (64.0, 17.0);
+            let x0 = r.max.x - 16.0 - n * passo + 7.0;
+            for (i, s) in serie.iter().enumerate() {
+                let cx = x0 + i as f32 * passo + 5.0;
+                let tr = egui::Rect::from_min_size(egui::pos2(cx - 5.0, top), egui::vec2(10.0, alt));
+                p.rect_filled(tr, 5.0, ap_trilho(ui));
+                let k = s / mx;
+                let cor = ap_cor(ui, if k >= 0.85 { "primary" } else if k >= 0.5 { "success" } else if k >= 0.35 { "warning" } else { "danger" });
+                p.circle_filled(egui::pos2(cx, top + alt - 2.0 - k * (alt - 4.0)), 8.0, cor);
+            }
+        }
+        4 => {
+            let tr = egui::Rect::from_min_size(egui::pos2(x, top + 72.0), egui::vec2(r.width() - 32.0, 7.0));
+            p.rect_filled(tr, 3.5, ap_trilho(ui));
+            let mut cheio = tr;
+            cheio.set_width(tr.width() * (pct / 100.0).clamp(0.0, 1.0));
+            p.rect_filled(cheio, 3.5, cor_v);
+        }
+        _ => {}
+    }
+    resp
+}
+
+/// Anéis de progresso, um dentro do outro: (nome, valor, meta, cor). legenda: 0 ao lado, 1 embaixo, 2 sem.
+#[allow(clippy::too_many_arguments)]
+fn ap_aneis(ui: &egui::Ui, r: egui::Rect, titulo: &str, itens: &[(&str, f32, f32, &str)], centro: &str, legenda: u8, tamanho: f32, cartao: bool) {
+    if cartao {
+        ap_cartao(ui, r);
+    }
+    let top = ap_cabeca(ui, r, titulo, false);
+    let p = ui.painter();
+    let v = ui.visuals();
+    let s = tamanho;
+    let n = itens.len().max(1) as f32;
+    let larg = (30.0 / n).clamp(6.0, 10.0) * s / 100.0;
+    let c = egui::pos2(r.min.x + 16.0 + s / 2.0, top + s / 2.0);
+    let mut raio = s / 2.0 - larg / 2.0 - 1.0;
+    for (_, val, meta, cor) in itens {
+        ap_arco(p, c, raio, larg, if *meta > 0.0 { val / meta } else { 0.0 }, ap_cor(ui, cor), ap_trilho(ui));
+        raio -= larg + 2.5 * s / 100.0;
+    }
+    if !centro.is_empty() {
+        p.text(c, egui::Align2::CENTER_CENTER, centro, egui::FontId::proportional(s * 0.19), v.strong_text_color());
+    }
+    if legenda == 2 {
+        return;
+    }
+    let (lx, mut ly) = if legenda == 0 { (r.min.x + 36.0 + s, c.y - itens.len() as f32 * 11.0 + 11.0) } else { (r.min.x + 16.0, top + s + 18.0) };
+    for (nome, val, meta, cor) in itens {
+        p.circle_filled(egui::pos2(lx + 5.0, ly), 5.0, ap_cor(ui, cor));
+        let g = p.text(egui::pos2(lx + 16.0, ly), egui::Align2::LEFT_CENTER, ap_br(*val), egui::FontId::proportional(15.0), v.strong_text_color());
+        p.text(egui::pos2(g.max.x + 6.0, ly), egui::Align2::LEFT_CENTER, format!("{} / {}", nome, ap_br(*meta)), egui::FontId::proportional(13.0), v.weak_text_color());
+        ly += 22.0;
+    }
+}
+
+/// Número em português: 7163 → "7.163", 11.25 → "11,3".
+fn ap_br(v: f32) -> String {
+    if (v - v.round()).abs() < 1e-4 {
+        let s = format!("{}", v.round().abs() as i64);
+        let mut o = String::new();
+        for (i, ch) in s.chars().enumerate() {
+            if i > 0 && (s.len() - i) % 3 == 0 {
+                o.push('.');
+            }
+            o.push(ch);
+        }
+        if v < 0.0 { format!("-{o}") } else { o }
+    } else {
+        format!("{:.1}", v).replace('.', ",")
+    }
+}
+
+/// Tendência de 7 dias. tipo: 0 linha com pontos, 1 barras finas, 2 cápsulas.
+/// \`destaque\` marca os rótulos em vermelho (ex.: domingo). \`media\` vazio = sem linha da média.
+#[allow(clippy::too_many_arguments)]
+fn ap_tendencia(
+    ui: &mut egui::Ui, r: egui::Rect, id: &str, titulo: &str, seta: bool, rotulos: &[&str], valores: &[f32], destaque: &[bool], tipo: u8,
+    mostrar_valores: bool, media: &str, faixas: &[(f32, &str)], cor: &str, cartao: bool,
+) -> egui::Response {
+    let resp = ap_clique(ui, r, id);
+    if cartao {
+        ap_cartao(ui, r);
+    }
+    let top = ap_cabeca(ui, r, titulo, seta);
+    let n = valores.len();
+    if n == 0 {
+        return resp;
+    }
+    let p = ui.painter().clone();
+    let v = ui.visuals().clone();
+    let avg = valores.iter().sum::<f32>() / n as f32;
+    let txt_media = if media.is_empty() { String::new() } else { format!("{} {}", media, ap_br(avg.round())) };
+    let caixa = if media.is_empty() { 0.0 } else { (ap_largura(ui, &txt_media, 11.0) + 14.0).max(52.0) };
+    let (x0, x1) = (r.min.x + 16.0, r.max.x - 16.0 - if caixa > 0.0 { caixa + 8.0 } else { 0.0 });
+    let (y_top, y_bot) = (top + 22.0, r.max.y - 36.0);
+    let lo = if tipo == 0 { valores.iter().cloned().fold(f32::MAX, f32::min) } else { 0.0 };
+    let hi = valores.iter().cloned().fold(f32::MIN, f32::max).max(1.0);
+    let sp = (hi - lo).max(1e-6);
+    let y_de = |val: f32| y_bot - (val - lo) / sp * (y_bot - y_top);
+    let x_de = |i: usize| x0 + (x1 - x0) * (i as f32 + 0.5) / n as f32;
+    if !media.is_empty() {
+        let ya = y_de(avg);
+        p.extend(egui::Shape::dashed_line(&[egui::pos2(r.min.x + 12.0, ya), egui::pos2(x1 + 4.0, ya)], egui::Stroke::new(1.0_f32, v.weak_text_color()), 3.0, 4.0));
+        let rb = egui::Rect::from_min_size(egui::pos2(x1 + 8.0, ya - 10.0), egui::vec2(caixa, 20.0));
+        p.rect_filled(rb, 5.0, ap_fundo(ui));
+        p.rect_stroke(rb, 5.0, v.widgets.noninteractive.bg_stroke, egui::StrokeKind::Inside);
+        p.text(rb.center(), egui::Align2::CENTER_CENTER, &txt_media, egui::FontId::proportional(11.0), v.weak_text_color());
+    }
+    if tipo == 0 {
+        let pts: Vec<egui::Pos2> = valores.iter().enumerate().map(|(i, &val)| egui::pos2(x_de(i), y_de(val))).collect();
+        p.add(egui::Shape::line(pts, egui::Stroke::new(6.0_f32, ap_trilho(ui))));
+    }
+    for (i, &val) in valores.iter().enumerate() {
+        let (x, y) = (x_de(i), y_de(val));
+        let c = ap_cor_faixa(ui, val, faixas, cor);
+        match tipo {
+            1 => {
+                p.rect_filled(egui::Rect::from_min_max(egui::pos2(x - 5.0, y), egui::pos2(x + 5.0, y_bot.max(y + 3.0))), 5.0, c);
+            }
+            2 => {
+                p.rect_filled(egui::Rect::from_min_max(egui::pos2(x - 6.0, y_top - 6.0), egui::pos2(x + 6.0, y_bot + 6.0)), 6.0, ap_trilho(ui));
+                p.circle_filled(egui::pos2(x, y), 6.0, c);
+            }
+            _ => {
+                p.circle_filled(egui::pos2(x, y), 7.0, ap_fundo(ui));
+                p.circle_filled(egui::pos2(x, y), 5.5, c);
+            }
+        }
+        if mostrar_valores {
+            p.text(egui::pos2(x, y - 10.0), egui::Align2::CENTER_BOTTOM, ap_br(val), egui::FontId::proportional(14.0), c);
+        }
+        let cr = if destaque.get(i).copied().unwrap_or(false) { ap_cor(ui, "danger") } else { v.weak_text_color() };
+        p.text(egui::pos2(x, r.max.y - 16.0), egui::Align2::CENTER_CENTER, rotulos.get(i).copied().unwrap_or(""), egui::FontId::proportional(12.0), cr);
+    }
+    resp
+}
+
+/// Medidor por faixas: (nome, até, cor), da menor para a maior.
+#[allow(clippy::too_many_arguments)]
+fn ap_faixa(ui: &egui::Ui, r: egui::Rect, titulo: &str, texto: &str, valor: f32, minimo: f32, faixas: &[(&str, f32, &str)], media: Option<f32>, nome_media: &str, mostrar_nome: bool, cartao: bool) {
+    if cartao {
+        ap_cartao(ui, r);
+    }
+    let mut y = ap_cabeca(ui, r, titulo, false);
+    if faixas.is_empty() {
+        return;
+    }
+    let p = ui.painter();
+    let v = ui.visuals();
+    let maximo = faixas[faixas.len() - 1].1;
+    let atual = faixas.iter().find(|f| valor <= f.1).unwrap_or(&faixas[faixas.len() - 1]);
+    let cor = ap_cor(ui, atual.2);
+    let x = r.min.x + 16.0;
+    let w = r.width() - 32.0;
+    let pos = |val: f32| x + w * ((val - minimo) / (maximo - minimo).max(1e-6)).clamp(0.0, 1.0);
+    if mostrar_nome {
+        p.text(egui::pos2(x, y), egui::Align2::LEFT_TOP, atual.0, egui::FontId::proportional(34.0), cor);
+        y += 42.0;
+    }
+    p.text(egui::pos2(x, y), egui::Align2::LEFT_TOP, texto, egui::FontId::proportional(22.0), v.strong_text_color());
+    y += 42.0;
+    let mut ini = minimo;
+    for f in faixas {
+        let (a, b) = (pos(ini), pos(f.1));
+        if b - a > 3.0 {
+            p.rect_filled(egui::Rect::from_min_max(egui::pos2(a + 1.5, y - 6.0), egui::pos2(b - 1.5, y + 6.0)), 4.0, ap_cor(ui, f.2));
+        }
+        ini = f.1;
+    }
+    if let Some(m) = media {
+        p.extend(egui::Shape::dashed_line(&[egui::pos2(pos(m), y - 11.0), egui::pos2(pos(m), y + 11.0)], egui::Stroke::new(1.5_f32, v.weak_text_color()), 3.0, 3.0));
+        p.text(egui::pos2(pos(m), y + 20.0), egui::Align2::CENTER_CENTER, nome_media, egui::FontId::proportional(12.0), cor);
+    }
+    p.circle_filled(egui::pos2(pos(valor), y), 10.0, cor);
+    p.circle_filled(egui::pos2(pos(valor), y), 6.0, ap_fundo(ui));
+    p.text(egui::pos2(x, y + 20.0), egui::Align2::LEFT_CENTER, faixas[0].0, egui::FontId::proportional(12.0), v.weak_text_color());
+    p.text(egui::pos2(x + w, y + 20.0), egui::Align2::RIGHT_CENTER, faixas[faixas.len() - 1].0, egui::FontId::proportional(12.0), v.weak_text_color());
+}
+
+/// Número com meta: barra até \`maximo\`, com a marca da meta.
+#[allow(clippy::too_many_arguments)]
+fn ap_meta(ui: &egui::Ui, r: egui::Rect, titulo: &str, texto: &str, valor: f32, unidade: &str, meta: f32, faixa: &str, maximo: f32, cor: &str, cartao: bool) {
+    if cartao {
+        ap_cartao(ui, r);
+    }
+    let top = ap_cabeca(ui, r, titulo, false);
+    let p = ui.painter();
+    let v = ui.visuals();
+    let x = r.min.x + 16.0;
+    let w = r.width() - 32.0;
+    p.text(egui::pos2(x, top), egui::Align2::LEFT_TOP, texto, egui::FontId::proportional(36.0), v.strong_text_color());
+    p.text(egui::pos2(x, top + 46.0), egui::Align2::LEFT_CENTER, unidade, egui::FontId::proportional(13.0), v.weak_text_color());
+    let xr = r.max.x - 16.0;
+    if meta > 0.0 {
+        let g = p.text(egui::pos2(xr, top + 10.0), egui::Align2::RIGHT_CENTER, format!("{} {}", ap_br(meta), unidade), egui::FontId::proportional(12.0), v.weak_text_color());
+        p.circle_stroke(egui::pos2(g.min.x - 10.0, top + 10.0), 5.0, egui::Stroke::new(1.5_f32, v.weak_text_color()));
+    }
+    if !faixa.is_empty() {
+        let g = p.text(egui::pos2(xr, top + 32.0), egui::Align2::RIGHT_CENTER, faixa, egui::FontId::proportional(12.0), v.weak_text_color());
+        p.circle_filled(egui::pos2(g.min.x - 10.0, top + 32.0), 6.0, ap_trilho(ui));
+    }
+    let y = top + 72.0;
+    let mx = if maximo > 0.0 { maximo } else { valor.max(meta) * 1.3 };
+    let tr = egui::Rect::from_min_size(egui::pos2(x, y - 4.5), egui::vec2(w, 9.0));
+    p.rect_filled(tr, 4.5, ap_trilho(ui));
+    let mut cheio = tr;
+    cheio.set_width(w * (valor / mx.max(1e-6)).clamp(0.0, 1.0));
+    p.rect_filled(cheio, 4.5, ap_cor(ui, cor));
+    if meta > 0.0 {
+        let xm = x + w * (meta / mx).clamp(0.0, 1.0);
+        p.circle_filled(egui::pos2(xm, y), 8.0, ap_fundo(ui));
+        p.circle_stroke(egui::pos2(xm, y), 7.0, egui::Stroke::new(2.0_f32, v.weak_text_color()));
+    }
+    p.text(egui::pos2(x, y + 18.0), egui::Align2::LEFT_CENTER, "0", egui::FontId::proportional(11.0), v.weak_text_color());
+    p.text(egui::pos2(x + w, y + 18.0), egui::Align2::RIGHT_CENTER, ap_br(mx), egui::FontId::proportional(11.0), v.weak_text_color());
+}
+
+/// Barra em partes: (nome, valor mostrado, % atual, % recomendado ou negativo, cor).
+#[allow(clippy::too_many_arguments)]
+fn ap_partes(ui: &egui::Ui, r: egui::Rect, titulo: &str, seta: bool, itens: &[(&str, &str, f32, f32, &str)], quadros: bool, rotulos: bool, nome1: &str, nome2: &str, cartao: bool) {
+    if cartao {
+        ap_cartao(ui, r);
+    }
+    let mut y = ap_cabeca(ui, r, titulo, seta);
+    if itens.is_empty() {
+        return;
+    }
+    let p = ui.painter();
+    let v = ui.visuals();
+    let x = r.min.x + 16.0;
+    let w = r.width() - 32.0;
+    let n = itens.len() as f32;
+    if quadros {
+        let cw = (w - 8.0 * (n - 1.0)) / n;
+        for (i, it) in itens.iter().enumerate() {
+            let q = egui::Rect::from_min_size(egui::pos2(x + i as f32 * (cw + 8.0), y), egui::vec2(cw, 54.0));
+            p.rect_stroke(q, 12.0, v.widgets.noninteractive.bg_stroke, egui::StrokeKind::Inside);
+            p.text(egui::pos2(q.center().x, q.min.y + 15.0), egui::Align2::CENTER_CENTER, it.0, egui::FontId::proportional(12.0), ap_cor(ui, it.4));
+            p.text(egui::pos2(q.center().x, q.min.y + 36.0), egui::Align2::CENTER_CENTER, it.1, egui::FontId::proportional(18.0), v.strong_text_color());
+        }
+        y += 66.0;
+    }
+    let barra = |y: f32, alt: f32, k: usize, alfa: f32| {
+        let tot: f32 = itens.iter().map(|it| if k == 0 { it.2 } else { it.3.max(0.0) }).sum::<f32>().max(1e-6);
+        let mut xa = x;
+        for it in itens {
+            let part = if k == 0 { it.2 } else { it.3.max(0.0) };
+            let wa = w * part / tot;
+            if wa > 3.0 {
+                p.rect_filled(egui::Rect::from_min_size(egui::pos2(xa, y), egui::vec2(wa - 3.0, alt)), 4.0, ap_cor(ui, it.4).gamma_multiply(alfa));
+                if rotulos {
+                    let yt = if k == 0 { y - 9.0 } else { y + alt + 9.0 };
+                    p.text(egui::pos2(xa + wa - 3.0, yt), egui::Align2::RIGHT_CENTER, format!("{}%", part.round()), egui::FontId::proportional(11.0), ap_cor(ui, it.4));
+                }
+            }
+            xa += wa;
+        }
+    };
+    if rotulos {
+        p.text(egui::pos2(x, y + 6.0), egui::Align2::LEFT_CENTER, nome1, egui::FontId::proportional(12.0), v.weak_text_color());
+        y += 26.0;
+    }
+    barra(y, 12.0, 0, 1.0);
+    y += 16.0;
+    if itens.iter().any(|it| it.3 >= 0.0) {
+        barra(y, 5.0, 1, 0.45);
+        if rotulos {
+            p.text(egui::pos2(x, y + 30.0), egui::Align2::LEFT_CENTER, nome2, egui::FontId::proportional(12.0), v.weak_text_color());
+        }
+    }
+}
+
+/// Marca à esquerda de um item: uma letra, um ícone (emoji), uma data "30/dez" ou "ponto".
+fn ap_marca(ui: &egui::Ui, c: egui::Pos2, marca: &str, cor: egui::Color32) -> f32 {
+    let p = ui.painter();
+    if marca.is_empty() {
+        return 0.0;
+    }
+    if marca == "ponto" {
+        p.circle_filled(c + egui::vec2(6.0, 0.0), 5.0, cor);
+        return 20.0;
+    }
+    if let Some((dia, mes)) = marca.split_once('/') {
+        let q = egui::Rect::from_min_size(egui::pos2(c.x, c.y - 22.0), egui::vec2(42.0, 44.0));
+        p.rect_filled(q, 10.0, cor.gamma_multiply(0.16));
+        p.text(egui::pos2(q.center().x, q.min.y + 17.0), egui::Align2::CENTER_CENTER, dia, egui::FontId::proportional(18.0), cor);
+        p.text(egui::pos2(q.center().x, q.min.y + 34.0), egui::Align2::CENTER_CENTER, mes, egui::FontId::proportional(11.0), cor);
+        return 54.0;
+    }
+    p.circle_filled(c + egui::vec2(20.0, 0.0), 20.0, cor.gamma_multiply(0.16));
+    p.text(c + egui::vec2(20.0, 0.0), egui::Align2::CENTER_CENTER, marca, egui::FontId::proportional(15.0), cor);
+    52.0
+}
+
+/// Lista no estilo do app: (título, detalhe, valor, marca, cor). Título com "#" = grupo.
+/// acao: 0 seta, 1 círculo de marcar, 2 botão em pílula, 3 nada. Devolve o item tocado.
+#[allow(clippy::too_many_arguments)]
+fn ap_lista(ui: &mut egui::Ui, r: egui::Rect, id: &str, itens: &[(&str, &str, &str, &str, &str)], acao: u8, botao: &str, riscar: bool, feitos: &mut [bool]) -> Option<usize> {
+    let mut tocado = None;
+    let mut y = r.min.y;
+    let mut k = 0;
+    let linha = ui.visuals().widgets.noninteractive.bg_stroke;
+    for (n, it) in itens.iter().enumerate() {
+        if let Some(g) = it.0.strip_prefix('#') {
+            ui.painter().text(egui::pos2(r.min.x + 4.0, y + 20.0), egui::Align2::LEFT_CENTER, g.trim(), egui::FontId::proportional(13.0), ui.visuals().weak_text_color());
+            y += 30.0;
+            continue;
+        }
+        let ri = egui::Rect::from_min_size(egui::pos2(r.min.x, y), egui::vec2(r.width(), 58.0));
+        if n > 0 {
+            ui.painter().hline(ri.x_range(), y, linha);
+        }
+        let resp = ap_clique(ui, ri, &format!("{id}_{k}"));
+        if resp.hovered() && acao != 3 {
+            ui.painter().rect_filled(ri, 6.0, ui.visuals().widgets.hovered.weak_bg_fill.gamma_multiply(0.5));
+        }
+        let cor = ap_cor(ui, if it.4.is_empty() { "primary" } else { it.4 });
+        let feito = feitos.get(k).copied().unwrap_or(false);
+        let cy = ri.center().y;
+        let dx = ap_marca(ui, egui::pos2(ri.min.x + 4.0, cy), it.3, cor);
+        let xt = ri.min.x + 4.0 + dx;
+        let v = ui.visuals().clone();
+        let p = ui.painter().clone();
+        let tc = if feito && riscar { v.weak_text_color() } else { v.strong_text_color() };
+        let yt = if it.1.is_empty() { cy } else { cy - 9.0 };
+        let gt = p.text(egui::pos2(xt, yt), egui::Align2::LEFT_CENTER, it.0, egui::FontId::proportional(15.0), tc);
+        if feito && riscar {
+            p.hline(gt.x_range(), gt.center().y, egui::Stroke::new(1.0_f32, tc));
+        }
+        if !it.1.is_empty() {
+            p.text(egui::pos2(xt, cy + 10.0), egui::Align2::LEFT_CENTER, it.1, egui::FontId::proportional(12.5), v.weak_text_color());
+        }
+        let mut xr = ri.max.x - 4.0;
+        match acao {
+            1 => {
+                let c = egui::pos2(xr - 20.0, cy);
+                if feito {
+                    p.circle_filled(c, 19.0, cor);
+                    p.text(c, egui::Align2::CENTER_CENTER, "✔", egui::FontId::proportional(16.0), egui::Color32::WHITE);
+                } else {
+                    p.circle_stroke(c, 18.0, egui::Stroke::new(2.0_f32, cor));
+                }
+                xr -= 50.0;
+            }
+            2 => {
+                let w = ap_largura(ui, botao, 13.0) + 28.0;
+                let q = egui::Rect::from_min_size(egui::pos2(xr - w, cy - 17.0), egui::vec2(w, 34.0));
+                p.rect_filled(q, 17.0, cor);
+                p.text(q.center(), egui::Align2::CENTER_CENTER, botao, egui::FontId::proportional(13.0), egui::Color32::WHITE);
+                xr -= w + 10.0;
+            }
+            0 => {
+                p.text(egui::pos2(xr - 4.0, cy), egui::Align2::RIGHT_CENTER, "›", egui::FontId::proportional(24.0), v.weak_text_color());
+                xr -= 24.0;
+            }
+            _ => {}
+        }
+        if !it.2.is_empty() {
+            p.text(egui::pos2(xr, cy), egui::Align2::RIGHT_CENTER, it.2, egui::FontId::proportional(14.0), v.strong_text_color());
+        }
+        if resp.clicked() {
+            if acao == 1 {
+                if let Some(f) = feitos.get_mut(k) {
+                    *f = !*f;
+                }
+            }
+            tocado = Some(k);
+        }
+        y += 58.0;
+        k += 1;
+    }
+    tocado
+}
+
+/// Pílulas de filtro (uma escolhida).
+fn ap_pilulas(ui: &mut egui::Ui, r: egui::Rect, id: &str, itens: &[&str], sel: &mut usize, cor: &str) {
+    let (mut x, mut y) = (r.min.x, r.min.y);
+    let c = ap_cor(ui, cor);
+    for (i, t) in itens.iter().enumerate() {
+        let w = ap_largura(ui, t, 13.0) + 30.0;
+        if x + w > r.max.x && x > r.min.x {
+            x = r.min.x;
+            y += 42.0;
+        }
+        let q = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(w, 34.0));
+        if ap_clique(ui, q, &format!("{id}_{i}")).clicked() {
+            *sel = i;
+        }
+        let p = ui.painter();
+        let v = ui.visuals();
+        if *sel == i {
+            p.rect_filled(q, 17.0, c);
+            p.text(q.center(), egui::Align2::CENTER_CENTER, *t, egui::FontId::proportional(13.0), egui::Color32::WHITE);
+        } else {
+            p.rect_stroke(q, 17.0, egui::Stroke::new(1.5_f32, v.widgets.noninteractive.bg_stroke.color), egui::StrokeKind::Inside);
+            p.text(q.center(), egui::Align2::CENTER_CENTER, *t, egui::FontId::proportional(13.0), v.text_color());
+        }
+        x += w + 6.0;
+    }
+}
+
+/// Abas em pílula com ícones: (ícone, nome). modo: 0 só ícone, 1 ícone e nome, 2 só nome.
+#[allow(clippy::too_many_arguments)]
+fn ap_abas(ui: &mut egui::Ui, r: egui::Rect, id: &str, itens: &[(&str, &str)], modo: u8, sel: &mut usize, cor: &str, neutra: bool) {
+    let n = itens.len().max(1) as f32;
+    ui.painter().rect_filled(r, r.height() / 2.0, ap_trilho(ui).gamma_multiply(0.6));
+    let w = (r.width() - 8.0) / n;
+    for (i, (ic, nome)) in itens.iter().enumerate() {
+        let q = egui::Rect::from_min_size(egui::pos2(r.min.x + 4.0 + i as f32 * w, r.min.y + 4.0), egui::vec2(w, r.height() - 8.0));
+        let resp = ap_clique(ui, q, &format!("{id}_{i}"));
+        if resp.clicked() {
+            *sel = i;
+        }
+        let resp = if modo == 0 && !nome.is_empty() { resp.on_hover_text(*nome) } else { resp };
+        let _ = resp;
+        let p = ui.painter();
+        let v = ui.visuals();
+        let ativo = *sel == i;
+        let fg = if ativo && !neutra { egui::Color32::WHITE } else if ativo { v.strong_text_color() } else { v.weak_text_color() };
+        if ativo {
+            p.rect_filled(q, q.height() / 2.0, if neutra { ap_fundo(ui) } else { ap_cor(ui, cor) });
+        }
+        let t = match modo {
+            0 => ic.to_string(),
+            2 => nome.to_string(),
+            _ => format!("{ic} {nome}"),
+        };
+        p.text(q.center(), egui::Align2::CENTER_CENTER, t, egui::FontId::proportional(if modo == 0 { 18.0 } else { 14.0 }), fg);
+    }
+}
+
+const AP_MESES: [&str; 12] = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+
+/// Seletor de mês: \`mes\` conta os meses desde o ano 0 (ano * 12 + mês - 1).
+fn ap_mes(ui: &mut egui::Ui, r: egui::Rect, id: &str, mes: &mut i32) {
+    let a = egui::Rect::from_min_size(r.min, egui::vec2(r.height(), r.height()));
+    let b = egui::Rect::from_min_size(egui::pos2(r.max.x - r.height(), r.min.y), egui::vec2(r.height(), r.height()));
+    if ap_clique(ui, a, &format!("{id}_ant")).clicked() {
+        *mes -= 1;
+    }
+    if ap_clique(ui, b, &format!("{id}_prox")).clicked() {
+        *mes += 1;
+    }
+    let p = ui.painter();
+    let v = ui.visuals();
+    p.rect_filled(r, r.height() / 2.0, ap_fundo(ui));
+    p.rect_stroke(r, r.height() / 2.0, v.widgets.noninteractive.bg_stroke, egui::StrokeKind::Inside);
+    let c = ap_cor(ui, "primary");
+    p.text(a.center(), egui::Align2::CENTER_CENTER, "‹", egui::FontId::proportional(22.0), c);
+    p.text(b.center(), egui::Align2::CENTER_CENTER, "›", egui::FontId::proportional(22.0), c);
+    let t = format!("{} de {}", AP_MESES[mes.rem_euclid(12) as usize], mes.div_euclid(12));
+    p.text(r.center(), egui::Align2::CENTER_CENTER, t, egui::FontId::proportional(14.0), v.strong_text_color());
+}
+
+/// Números lado a lado: (nome, número, detalhe).
+fn ap_numeros(ui: &egui::Ui, r: egui::Rect, itens: &[(&str, &str, &str)], colunas: usize, linha: bool) {
+    let p = ui.painter();
+    let v = ui.visuals();
+    let mut y = r.min.y;
+    if linha {
+        p.hline(r.x_range(), y, v.widgets.noninteractive.bg_stroke);
+        y += 12.0;
+    }
+    let cols = colunas.max(1);
+    let w = r.width() / cols as f32;
+    for (i, (nome, num, det)) in itens.iter().enumerate() {
+        let x = r.min.x + (i % cols) as f32 * w;
+        let yy = y + (i / cols) as f32 * 48.0;
+        p.text(egui::pos2(x, yy + 8.0), egui::Align2::LEFT_CENTER, *nome, egui::FontId::proportional(12.0), v.weak_text_color());
+        let g = p.text(egui::pos2(x, yy + 28.0), egui::Align2::LEFT_CENTER, *num, egui::FontId::proportional(17.0), v.strong_text_color());
+        if !det.is_empty() {
+            p.text(egui::pos2(g.max.x + 5.0, yy + 29.0), egui::Align2::LEFT_CENTER, *det, egui::FontId::proportional(12.0), v.weak_text_color());
+        }
+    }
+}
+
+/// Metas (caixinhas): (nome, guardado, meta, fração de 0 a 1).
+fn ap_metas(ui: &egui::Ui, r: egui::Rect, itens: &[(&str, &str, &str, f32)], cor: &str) {
+    let n = itens.len().max(1);
+    let cols = ((r.width() / 150.0).floor() as usize).clamp(1, n);
+    let linhas = n.div_ceil(cols);
+    let w = (r.width() - 12.0 * (cols as f32 - 1.0)) / cols as f32;
+    let h = (r.height() - 12.0 * (linhas as f32 - 1.0)) / linhas as f32;
+    let p = ui.painter();
+    let v = ui.visuals();
+    for (i, (nome, guardado, meta, frac)) in itens.iter().enumerate() {
+        let q = egui::Rect::from_min_size(egui::pos2(r.min.x + (i % cols) as f32 * (w + 12.0), r.min.y + (i / cols) as f32 * (h + 12.0)), egui::vec2(w, h));
+        p.rect_filled(q, 12.0, ap_trilho(ui).gamma_multiply(0.55));
+        let x = q.min.x + 14.0;
+        p.text(egui::pos2(x, q.min.y + 18.0), egui::Align2::LEFT_CENTER, *nome, egui::FontId::proportional(12.5), v.weak_text_color());
+        p.text(egui::pos2(x, q.min.y + 42.0), egui::Align2::LEFT_CENTER, *guardado, egui::FontId::proportional(18.0), v.strong_text_color());
+        let tr = egui::Rect::from_min_size(egui::pos2(x, q.min.y + 60.0), egui::vec2(q.width() - 28.0, 6.0));
+        p.rect_filled(tr, 3.0, ap_trilho(ui));
+        let mut cheio = tr;
+        cheio.set_width(tr.width() * frac.clamp(0.0, 1.0));
+        p.rect_filled(cheio, 3.0, ap_cor(ui, cor));
+        p.text(egui::pos2(x, q.min.y + 82.0), egui::Align2::LEFT_CENTER, format!("{}% de {}", (frac * 100.0).round(), meta), egui::FontId::proportional(12.0), v.weak_text_color());
+    }
+}
+
+/// Retângulo arredondado com gradiente horizontal de \`a\` para \`b\`.
+fn ap_gradiente(p: &egui::Painter, r: egui::Rect, raio: f32, a: egui::Color32, b: egui::Color32) {
+    let raio = raio.min(r.height() / 2.0).min(r.width() / 2.0);
+    let mut pts = Vec::new();
+    let cantos = [
+        (egui::pos2(r.max.x - raio, r.min.y + raio), -90.0_f32),
+        (egui::pos2(r.max.x - raio, r.max.y - raio), 0.0),
+        (egui::pos2(r.min.x + raio, r.max.y - raio), 90.0),
+        (egui::pos2(r.min.x + raio, r.min.y + raio), 180.0),
+    ];
+    for (c, a0) in cantos {
+        for k in 0..=8 {
+            let ang = (a0 + 90.0 * k as f32 / 8.0).to_radians();
+            pts.push(c + raio * egui::vec2(ang.cos(), ang.sin()));
+        }
+    }
+    let cor = |x: f32| {
+        let t = ((x - r.min.x) / r.width()).clamp(0.0, 1.0);
+        egui::Color32::from_rgb(
+            (a.r() as f32 + (b.r() as f32 - a.r() as f32) * t) as u8,
+            (a.g() as f32 + (b.g() as f32 - a.g() as f32) * t) as u8,
+            (a.b() as f32 + (b.b() as f32 - a.b() as f32) * t) as u8,
+        )
+    };
+    let mut m = egui::Mesh::default();
+    m.colored_vertex(r.center(), cor(r.center().x));
+    for q in &pts {
+        m.colored_vertex(*q, cor(q.x));
+    }
+    let n = pts.len() as u32;
+    for i in 0..n {
+        m.add_triangle(0, 1 + i, 1 + (i + 1) % n);
+    }
+    p.add(egui::Shape::mesh(m));
+}
+
+/// Destaque com gradiente. fundo: 0 amarelo e azul, 1 céu, 2 menta, 3 rosa.
+fn ap_destaque(ui: &egui::Ui, r: egui::Rect, titulo: &str, texto: &str, fundo: u8, pontos: usize) {
+    let p = ui.painter();
+    let (a, b) = match fundo {
+        1 => (egui::Color32::from_rgb(219, 234, 254), egui::Color32::from_rgb(237, 233, 254)),
+        2 => (egui::Color32::from_rgb(209, 250, 229), egui::Color32::from_rgb(224, 242, 254)),
+        3 => (egui::Color32::from_rgb(252, 231, 243), egui::Color32::from_rgb(237, 233, 254)),
+        _ => (egui::Color32::from_rgb(253, 230, 138), egui::Color32::from_rgb(191, 219, 254)),
+    };
+    ap_gradiente(p, r, 18.0, a, b);
+    let escuro = egui::Color32::from_rgb(31, 35, 40);
+    p.text(egui::pos2(r.min.x + 22.0, r.min.y + 22.0), egui::Align2::LEFT_TOP, titulo, egui::FontId::proportional(21.0), escuro);
+    let g = p.layout(texto.to_owned(), egui::FontId::proportional(15.0), escuro.gamma_multiply(0.85), r.width() - 44.0);
+    p.galley(egui::pos2(r.min.x + 22.0, r.min.y + 58.0), g, escuro);
+    if pontos > 0 {
+        let total = 22.0 + (pontos as f32 - 1.0) * 12.0;
+        let mut x = r.center().x - total / 2.0;
+        let y = r.max.y - 16.0;
+        for i in 0..pontos {
+            if i == 0 {
+                p.rect_filled(egui::Rect::from_min_size(egui::pos2(x, y - 3.0), egui::vec2(20.0, 6.0)), 3.0, egui::Color32::WHITE);
+                x += 26.0;
+            } else {
+                p.circle_filled(egui::pos2(x + 3.0, y), 3.0, egui::Color32::from_black_alpha(46));
+                x += 12.0;
+            }
+        }
+    }
+}
+
+/// Barra de baixo: (ícone, nome). Devolve true quando o botão "+" é tocado.
+#[allow(clippy::too_many_arguments)]
+fn ap_barra_baixo(ui: &mut egui::Ui, r: egui::Rect, id: &str, itens: &[(&str, &str)], sel: &mut usize, mais: bool, cor: &str, neutra: bool) -> bool {
+    let d = r.height() - 8.0;
+    let barra = egui::Rect::from_min_max(r.min + egui::vec2(0.0, 4.0), egui::pos2(r.max.x - if mais { d + 10.0 } else { 0.0 }, r.max.y - 4.0));
+    let v = ui.visuals().clone();
+    ui.painter().rect_filled(barra, barra.height() / 2.0, ap_fundo(ui));
+    ui.painter().rect_stroke(barra, barra.height() / 2.0, v.widgets.noninteractive.bg_stroke, egui::StrokeKind::Inside);
+    let n = itens.len().max(1) as f32;
+    let w = (barra.width() - 8.0) / n;
+    for (i, (ic, nome)) in itens.iter().enumerate() {
+        let q = egui::Rect::from_min_size(egui::pos2(barra.min.x + 4.0 + i as f32 * w, barra.min.y + 4.0), egui::vec2(w, barra.height() - 8.0));
+        if ap_clique(ui, q, &format!("{id}_{i}")).clicked() {
+            *sel = i;
+        }
+        let p = ui.painter();
+        let ativo = *sel == i;
+        if ativo && neutra {
+            p.rect_filled(q, q.height() / 2.0, ap_trilho(ui));
+        }
+        let fg = if ativo && !neutra { ap_cor(ui, cor) } else { v.text_color() };
+        p.text(egui::pos2(q.center().x, q.center().y - 8.0), egui::Align2::CENTER_CENTER, *ic, egui::FontId::proportional(18.0), fg);
+        p.text(egui::pos2(q.center().x, q.center().y + 12.0), egui::Align2::CENTER_CENTER, *nome, egui::FontId::proportional(11.0), fg);
+    }
+    if !mais {
+        return false;
+    }
+    let c = egui::pos2(r.max.x - d / 2.0, r.center().y);
+    let q = egui::Rect::from_center_size(c, egui::vec2(d, d));
+    let resp = ap_clique(ui, q, &format!("{id}_mais"));
+    let p = ui.painter();
+    p.circle_filled(c, d / 2.0, ap_fundo(ui));
+    p.circle_stroke(c, d / 2.0, v.widgets.noninteractive.bg_stroke);
+    p.text(c, egui::Align2::CENTER_CENTER, "+", egui::FontId::proportional(26.0), v.strong_text_color());
+    resp.clicked()
+}
+
+/// Cabeçalho do app: título grande, linha de baixo e ícones à direita (emoji).
+fn ap_cabecalho(ui: &mut egui::Ui, r: egui::Rect, id: &str, titulo: &str, sub: &str, icones: &[&str]) -> Option<usize> {
+    let mut tocado = None;
+    let v = ui.visuals().clone();
+    let yt = if sub.is_empty() { r.center().y } else { r.center().y - 10.0 };
+    ui.painter().text(egui::pos2(r.min.x, yt), egui::Align2::LEFT_CENTER, titulo, egui::FontId::proportional(26.0), v.strong_text_color());
+    if !sub.is_empty() {
+        ui.painter().text(egui::pos2(r.min.x, yt + 24.0), egui::Align2::LEFT_CENTER, sub, egui::FontId::proportional(13.0), v.weak_text_color());
+    }
+    let mut x = r.max.x - 22.0;
+    for (i, ic) in icones.iter().enumerate().rev() {
+        let c = egui::pos2(x, r.center().y);
+        let resp = ap_clique(ui, egui::Rect::from_center_size(c, egui::vec2(40.0, 40.0)), &format!("{id}_{i}"));
+        if resp.hovered() {
+            ui.painter().circle_filled(c, 20.0, v.widgets.hovered.weak_bg_fill);
+        }
+        if resp.clicked() {
+            tocado = Some(i);
+        }
+        ui.painter().text(c, egui::Align2::CENTER_CENTER, *ic, egui::FontId::proportional(18.0), v.text_color());
+        x -= 44.0;
+    }
+    tocado
+}
+`;
+/*</ap-app>*/
 const isContainer=c=>!!C[c.type]?.clients;
 
 /* ================= propriedades comuns ================= */
@@ -1161,6 +2116,18 @@ const TPL={
  ])
 };
 const TPL_INFO=[['blank','Janela em branco','Form vazio 640×420'],['dialog','Diálogo','Mensagem com botões'],['main','App desktop completo','Menu, barra, status, árvore, abas e tabela'],['login','Login','Formulário de acesso'],['settings','Configurações','Abas e grupos de opções'],['phone','App de celular','Lista de cards e navegação inferior'],['web','Página web / painel','Navegador com dashboard']];
+/*<ap-tpl>*/
+TPL.painel=()=>newForm('PainelApp','Seu dia',390,1120,'phone',[
+ mk('AppHeader',16,12,358,56,{},{name:'cabecalho'}),
+ mk('AppTabs',16,76,358,48,{},{name:'abas'}),
+ mk('AppStat',16,136,358,150,{},{name:'energia'}),
+ mk('AppRings',16,298,358,170,{},{name:'atividade'}),
+ mk('AppTrend',16,480,358,200,{},{name:'coracao'}),
+ mk('AppPills',16,694,358,34,{items:'*Hoje\nAmanhã\nSemana'},{name:'filtro'}),
+ mk('AppList',16,738,358,262,{},{name:'tarefas'}),
+ mk('AppBottomBar',16,1040,358,64,{},{name:'navegacao'})]);
+TPL_INFO.push(['painel','Painel de app','Cartões, anéis, tendência e lista (como no Holístico)']);
+/*</ap-tpl>*/
 function defaultProject(){PJ={version:1,name:'Meu projeto',theme:'fluent',gridSize:8,forms:[]};PJ.forms=[TPL.main(),TPL.login(),TPL.phone(),TPL.settings(),TPL.web()];return PJ}
 
 /* ================= layout ================= */
@@ -1898,7 +2865,7 @@ function genEgui(forms){
  e('    }');e('}');
  parts.forEach(p=>{e('');L.push(p.code)});
  e('');e(HELPERS_BASE);
- if(used.chart)e(HELPER_CHART);if(used.ribbon)e(HELPER_RIBBON);if(used.tabs)e(HELPER_TABS);if(used.fmt)e(HELPER_FMT);if(used.dt)e(HELPER_DT);if(used.bold)e(HELPER_BOLD);if(used.sketch)e(HELPER_SKETCH);if(used.ellipse)e(HELPER_ELLIPSE);
+ if(used.chart)e(HELPER_CHART);if(used.app)e(HELPER_APP);if(used.ribbon)e(HELPER_RIBBON);if(used.tabs)e(HELPER_TABS);if(used.fmt)e(HELPER_FMT);if(used.dt)e(HELPER_DT);if(used.bold)e(HELPER_BOLD);if(used.sketch)e(HELPER_SKETCH);if(used.ellipse)e(HELPER_ELLIPSE);
  lastIconsUsed=!!used.icons;lastBoldUsed=!!used.bold;if(used.icons){e('');e('// ---------- ícones SVG (pacotes do Iconógrafo/Desígnio e importados) ----------');for(const n of used.icons){const xi=xicon(n);e(`/// ${String(xi?.nome||n).replace(/\n/g,' ')}`);e(`const ${iconConst(n)}: &[u8] = ${rawStr(xi?(xi.codigo||xi.svg):'<svg xmlns="http://www.w3.org/2000/svg"/>')};`)}}
  return L.join('\n')}
 
@@ -1975,7 +2942,7 @@ function genForm(f,used){
   const items=()=>flatItems(p.items);
   const fmtLay=()=>{const q=effP(c,f);if(!(q.bold||q.italic||q.underline||q.strike))return '';used.fmt=true;if(q.bold)used.bold=true;const v=uniq(rnames,id+'_formato');E(i,`let mut ${v} = formato_campo(${!!q.bold}, ${!!q.italic}, ${!!q.underline}, ${!!q.strike});`);return `.layouter(&mut ${v})`};
   const tm=tmods(c),rt=x=>tm?`egui::RichText::new(${x})${tm}`:x;
-  switch(c.type){
+  if(EG_APP[c.type]){used.app=true;EG_APP[c.type]({c,p,r,E,i,id,field});}else switch(c.type){
   case 'Button':{const xi=xicon(p.icon);let b=xi?`egui::Button::image_and_text(${iconImg(p.icon,used)}.fit_to_exact_size(egui::vec2(16.0, 16.0)), ${rtx(c,stripAmp(p.text))}).min_size(${r}.size())`:`egui::Button::new(${rtx(c,emo(p.icon,stripAmp(p.text)))}).min_size(${r}.size())`;if(bg)b+=`.fill(${bg})`;else if(p.primary)b+='.fill(ui.visuals().selection.bg_fill)';if(p.pressed)b+='.selected(true)';clicked(`ui.put(${r}, ${b})`);break}
   case 'Label':{if(bg)E(i,`ui.painter().rect_filled(${r}, 0.0, ${bg});`);if(p.border)E(i,`ui.painter().rect_stroke(${r}, 0.0, stroke(ui), egui::StrokeKind::Inside);`);
    const mid=p.valign==='Meio'||(p.valign!=='Topo'&&!String(p.text||'').includes('\n')&&c.h<FONT.s*2.6+8);E(i,`at(ui, ${r}, |ui| ui.with_layout(${lay(p.align,mid)}, |ui| ui.add(egui::Label::new(${rtx(c,stripAmp(p.text))}).wrap())));`);break}

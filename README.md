@@ -82,6 +82,15 @@ protegida pelo Cloudflare Access (só eu entro).
   com gradiente, botão em pílula e barra de baixo. No HTML exportado, um script
   pequeno faz o círculo de marcar, as pílulas, as abas e o seletor de mês
   funcionarem. Modelo de página "Painel de app".
+- Os mesmos painéis de app estão no egui e no ratatui (categoria "Painéis
+  (app)", 15 widgets do AppHeader ao AppBottomBar, com os itens escritos do
+  mesmo jeito do modo site e o modelo de tela "Painel de app"). No egui, o
+  código gerado desenha cada painel com funções `ap_*` (Painter) que vão junto
+  no arquivo; a lista guarda o que foi marcado num `Vec<bool>`, e as abas, as
+  pílulas, a barra de baixo e o mês guardam o que foi escolhido. No ratatui, os
+  painéis viram linhas e spans iguais à prévia, célula por célula; os anéis
+  viram barras de meta, e a lista, as pílulas, as abas, a barra de baixo e o
+  mês respondem a clique e às setas.
 - Temas prontos na Aparência (os mesmos do Holístico, mais "Saúde clara"),
   com todas as cores, fundo da página, fundo dos cartões, texto, títulos,
   bordas, estilo e canto dos cartões e fundo com efeito.
